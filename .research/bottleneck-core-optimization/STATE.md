@@ -728,3 +728,35 @@ unchanged. Next: prototype post-global-top-200 scalar fetch for the plain vector
 case, with a fallback for grouped/vector-output/field-dependent query forms;
 add multi-segment result-parity tests first. Do not run performance timing while
 the unrelated CPU-heavy test remains active.
+
+## 2026-12-25 04:20 — 0116 deferred scalar fetch after global top-k
+
+Implemented and packaged `native/patches/0116-late-vector-topk-materialization.patch`.
+For plain vector queries only, segment id/local row id/score cross the native
+global top-k; selected scalar rows are fetched afterward and restored to global
+rank order. Existing field-dependent, grouped, and vector-output paths retain
+the old materialization path. The expanded native regression covers two
+populated segments, an empty segment, ties across segments, multiple returned
+rows per segment, requested-field correctness, score association, and global
+ordering. `VectorRecallTest.*` passed 9/9, `ForwardRecallTest` 37/37, and
+`InvertRecallTest` 32/32; the Rust storage API regression passed 1/1. The
+separate native `sqlengine_test` target does not compile because its existing
+`MockSegment` leaves several pure `Segment` methods unimplemented; 0116 does not
+modify either interface or mock. Native SDK stamp/ABI checks passed; SDK SHA is
+`8fd1e25ed42c505636deb9b7341ffe7a875ef80e2e21d6ae7199602ec4b296dc`.
+
+Canonical result parity held (`f45455b3…50b9`) and the manifest SHA remained
+`6d8a5f2d…da22`; before/after canonical metadata snapshots matched. Round38
+0115 cache-off materialized 2,200 rows/query (19,800 across 9 queries); Round39
+0116 materialized 200/query (2,200 across 11 queries), an 11x / 90.9% reduction.
+The summed segment fetch spans fell 5.803 s to 0.209 s across runs but overlap
+and are not wall-clock or physical-I/O evidence. End-to-end cache-off p50 was
+281.848 ms vs 280.933 ms; no demonstrated median speedup, and Round39 host load
+was higher. Keep 0116 as a work-elimination improvement, not a latency claim.
+
+A separate cache-on run (36 queries, p50 51.403 ms) emitted only 20 native
+vector-index opens total, versus 20/query cache-off. The read-session cache
+retains the `IndexStore` for 60 s and the daemon enables it; no cache-policy
+change is proposed. Next attribute the recurring 20 Proxima index searches per
+cached query to their 11 segments/sub-indexes and look for duplicated work.
+Detailed evidence and limitations: `findings/0116-late-vector-fetch-20261225.md`.

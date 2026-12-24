@@ -980,6 +980,53 @@ fn persists_filters_and_replaces_complete_files() {
 }
 
 #[test]
+fn vector_search_preserves_ranked_fields_after_flush() {
+    let _guard = m3_test_guard();
+    let home = tempfile::tempdir().expect("workspace");
+    let writer = open_with_hooks(home.path(), false, capped_hooks());
+    let (exact_file, exact) = fixture(
+        Some(&writer),
+        "exact-match",
+        "exact match",
+        vec![1.0, 0.0, 0.0],
+    );
+    writer
+        .replace_fixture_file(&exact_file, std::slice::from_ref(&exact))
+        .expect("write exact match");
+    writer
+        .write(|state| state.fragments.flush())
+        .expect("flush first segment");
+
+    let (orthogonal_file, orthogonal) = fixture(
+        Some(&writer),
+        "orthogonal-match",
+        "orthogonal match",
+        vec![0.0, 1.0, 0.0],
+    );
+    writer
+        .replace_fixture_file(&orthogonal_file, std::slice::from_ref(&orthogonal))
+        .expect("write orthogonal match");
+    writer.close().expect("persist second segment");
+
+    let reader = open(home.path(), true);
+    let hits = reader
+        .search_vector("fixture/fixture-model", &[1.0, 0.0, 0.0], 2, None)
+        .expect("search across segments");
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].document_id, exact.entity.fragments()[0].id.as_str());
+    assert_eq!(hits[0].entity_id, *exact.entity.id());
+    assert_eq!(hits[0].file_id, exact_file.id());
+    assert_eq!(
+        hits[1].document_id,
+        orthogonal.entity.fragments()[0].id.as_str()
+    );
+    assert_eq!(hits[1].entity_id, *orthogonal.entity.id());
+    assert_eq!(hits[1].file_id, orthogonal_file.id());
+    assert!(hits[0].score < hits[1].score);
+    reader.close().expect("close reader");
+}
+
+#[test]
 fn deletion_rejects_an_external_storage_lock_and_succeeds_after_release() {
     let directory = tempfile::tempdir().expect("workspace");
     let home = directory.path().join("index");

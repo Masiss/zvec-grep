@@ -1,0 +1,445 @@
+diff --git a/src/db/common/constants.h b/src/db/common/constants.h
+index 2e02326..454d18c 100644
+--- a/src/db/common/constants.h
++++ b/src/db/common/constants.h
+@@ -29,6 +29,8 @@ const std::string LOCAL_ROW_ID = "_zvec_row_id_";
+ 
+ const std::string GLOBAL_DOC_ID = "_zvec_g_doc_id_";
+ 
++const std::string DEFERRED_SEGMENT_ID = "_zvec_segment_id_";
++
+ const std::string USER_ID = "_zvec_uid_";
+ 
+ const std::string FIELD_SCORE = "_zvec_score";
+diff --git a/src/db/sqlengine/planner/vector_recall_node.cc b/src/db/sqlengine/planner/vector_recall_node.cc
+index 40d941f..57d9d6b 100644
+--- a/src/db/sqlengine/planner/vector_recall_node.cc
++++ b/src/db/sqlengine/planner/vector_recall_node.cc
+@@ -18,6 +18,7 @@
+ #include <sstream>
+ #include <string>
+ #include <arrow/array/builder_binary.h>
++#include <arrow/array/builder_primitive.h>
+ #include <arrow/result.h>
+ #include <zvec/ailego/logger/logger.h>
+ #include <zvec/ailego/pattern/expected.hpp>
+@@ -26,6 +27,7 @@
+ #include <zvec/db/index_params.h>
+ #include <zvec/db/schema.h>
+ #include <zvec/db/type.h>
++#include "db/common/constants.h"
+ #include "db/common/native_access_trace.h"
+ #include "db/common/native_vector_timing_trace.h"
+ #include "db/index/column/vector_column/vector_column_params.h"
+@@ -47,7 +49,17 @@ VectorRecallNode::VectorRecallNode(Segment::Ptr segment,
+       // by only support vector score
+       fetched_columns_(single_stage_search
+                            ? query_info_->get_all_fetched_scalar_field_names()
+-                           : query_info_->get_selected_scalar_field_names()) {
++                           : query_info_->get_selected_scalar_field_names()),
++      defer_selected_fields_(!single_stage_search &&
++                             !query_info_->is_include_vector() &&
++                             !query_info_->group_by()) {
++  if (defer_selected_fields_) {
++    schema_ = arrow::schema(
++        {arrow::field(LOCAL_ROW_ID, arrow::int32(), false),
++         arrow::field(DEFERRED_SEGMENT_ID, arrow::uint32(), false),
++         arrow::field(FIELD_SCORE, arrow::float32(), false)});
++    return;
++  }
+   auto table = segment_->fetch(fetched_columns_, std::vector<int>{});
+   schema_ = table->schema();
+   schema_ = Util::append_field(*schema_, FIELD_SCORE, arrow::float32());
+@@ -70,7 +82,7 @@ VectorRecallNode::VectorRecallNode(Segment::Ptr segment,
+ arrow::AsyncGenerator<std::optional<cp::ExecBatch>> VectorRecallNode::gen() {
+   auto state_ptr = std::make_shared<State>(shared_from_this());
+   return [state_ptr = std::move(state_ptr)]() mutable
+-         -> arrow::Future<std::optional<cp::ExecBatch>> {
++             -> arrow::Future<std::optional<cp::ExecBatch>> {
+     auto &state = *state_ptr;
+     if (!state.iter_) {
+       auto vector_ret = state.self_->prepare();
+@@ -243,6 +255,39 @@ VectorRecallNode::State::collect_batch() {
+       ARROW_RETURN_NOT_OK(group_id_builder.Append(iter_->group_id()));
+     }
+   }
++  auto score_array = builder.Finish();
++  if (!score_array.ok()) {
++    return arrow::Status::ExecutionError("finish builder failed:",
++                                         score_array.status().ToString());
++  }
++  if (self_->defer_selected_fields_) {
++    arrow::Int32Builder local_row_id_builder;
++    arrow::UInt32Builder segment_id_builder;
++    for (int row_id : indices) {
++      ARROW_RETURN_NOT_OK(local_row_id_builder.Append(row_id));
++      ARROW_RETURN_NOT_OK(segment_id_builder.Append(self_->segment_->id()));
++    }
++    auto local_row_ids = local_row_id_builder.Finish();
++    if (!local_row_ids.ok()) {
++      return arrow::Status::ExecutionError(
++          "finish local row id builder failed:",
++          local_row_ids.status().ToString());
++    }
++    auto segment_ids = segment_id_builder.Finish();
++    if (!segment_ids.ok()) {
++      return arrow::Status::ExecutionError("finish segment id builder failed:",
++                                           segment_ids.status().ToString());
++    }
++    std::vector<std::shared_ptr<arrow::Array>> columns;
++    columns.reserve(3);
++    columns.push_back(local_row_ids.MoveValueUnsafe());
++    columns.push_back(segment_ids.MoveValueUnsafe());
++    columns.push_back(score_array.MoveValueUnsafe());
++    return arrow::RecordBatch::Make(self_->schema_,
++                                    static_cast<int64_t>(indices.size()),
++                                    std::move(columns));
++  }
++
+   native_access_trace::Phase access_phase("vector_recall_fetch");
+   const bool trace = native_vector_trace::enabled();
+   const uint64_t fetch_start_ns =
+@@ -264,17 +309,11 @@ VectorRecallNode::State::collect_batch() {
+     return arrow::Status::ExecutionError("combine chunks to batch failed:",
+                                          batch.status().ToString());
+   }
+-  auto score_array = builder.Finish();
+-  if (!score_array.ok()) {
+-    return arrow::Status::ExecutionError("finish builder failed:",
+-                                         score_array.status().ToString());
+-  }
+   auto record_batch = std::move(batch.ValueUnsafe());
+   ARROW_ASSIGN_OR_RAISE(
+       record_batch,
+       record_batch->AddColumn(record_batch->num_columns(), FIELD_SCORE,
+                               score_array.MoveValueUnsafe()));
+-
+   if (self_->query_info_->is_include_vector()) {
+     for (auto &field : self_->query_info_->selected_vector_fields()) {
+       Result<std::shared_ptr<arrow::Array>> array_res;
+diff --git a/src/db/sqlengine/planner/vector_recall_node.h b/src/db/sqlengine/planner/vector_recall_node.h
+index 19b9bd2..f219646 100644
+--- a/src/db/sqlengine/planner/vector_recall_node.h
++++ b/src/db/sqlengine/planner/vector_recall_node.h
+@@ -63,6 +63,7 @@ class VectorRecallNode : public std::enable_shared_from_this<VectorRecallNode> {
+   int batch_size_;
+   const std::vector<std::string> &fetched_columns_;
+   std::shared_ptr<arrow::Schema> schema_;
++  bool defer_selected_fields_{};
+ };
+ 
+ }  // namespace zvec::sqlengine
+\ No newline at end of file
+diff --git a/src/db/sqlengine/sqlengine_impl.cc b/src/db/sqlengine/sqlengine_impl.cc
+index 07530ca..2e97228 100644
+--- a/src/db/sqlengine/sqlengine_impl.cc
++++ b/src/db/sqlengine/sqlengine_impl.cc
+@@ -13,6 +13,7 @@
+ // limitations under the License
+ 
+ #include "db/sqlengine/sqlengine_impl.h"
++#include <sstream>
+ #include <unordered_map>
+ #include <zvec/ailego/internal/platform.h>
+ #include <zvec/ailego/logger/logger.h>
+@@ -20,6 +21,8 @@
+ #include <zvec/db/index_params.h>
+ #include <zvec/db/type.h>
+ #include "db/common/constants.h"
++#include "db/common/native_access_trace.h"
++#include "db/common/native_vector_timing_trace.h"
+ #include "db/index/column/fts_column/fts_ast_rewriter.h"
+ #include "db/index/column/fts_column/fts_pipeline.h"
+ #include "db/index/column/fts_column/fts_query_ast.h"
+@@ -77,6 +80,8 @@ Result<DocPtrList> SQLEngineImpl::execute(
+   // Capture output field schema before query_infos are moved into the planner.
+   auto select_item_meta_ptrs =
+       first_query_info.value()->select_item_schema_ptrs();
++  auto selected_scalar_fields =
++      first_query_info.value()->get_selected_scalar_field_names();
+ 
+   // Build a separate QueryInfo per segment so the optimizer can mutate each
+   // independently.  Reuse first_query_info for segment 0.
+@@ -95,7 +100,8 @@ Result<DocPtrList> SQLEngineImpl::execute(
+     return tl::make_unexpected(Status::InternalError(
+         "Execute plan failed (query): ", reader.error().c_str()));
+   }
+-  return fill_result(select_item_meta_ptrs, reader.value().get());
++  return fill_result(select_item_meta_ptrs, reader.value().get(), segments,
++                     selected_scalar_fields);
+ }
+ 
+ SearchQuery from_group_by(const GroupByVectorQuery &gq) {
+@@ -543,7 +549,22 @@ Status record_batch_to_doc_list(
+ 
+ Result<DocPtrList> SQLEngineImpl::fill_result(
+     const std::vector<FieldAndSchema> &output_fields,
+-    arrow::RecordBatchReader *reader) {
++    arrow::RecordBatchReader *reader, const std::vector<Segment::Ptr> &segments,
++    const std::vector<std::string> &selected_scalar_fields) {
++  const bool has_deferred_rows =
++      reader->schema()->GetFieldIndex(DEFERRED_SEGMENT_ID) >= 0;
++  std::unordered_map<uint32_t, Segment::Ptr> segment_by_id;
++  if (has_deferred_rows) {
++    segment_by_id.reserve(segments.size());
++    for (const auto &segment : segments) {
++      if (!segment_by_id.emplace(segment->id(), segment).second) {
++        return tl::make_unexpected(Status::InternalError(
++            "Duplicate segment id while materializing vector top-k: ",
++            segment->id()));
++      }
++    }
++  }
++
+   DocPtrList docs;
+   std::shared_ptr<RecordBatch> record_batch;
+   while (true) {
+@@ -556,6 +577,123 @@ Result<DocPtrList> SQLEngineImpl::fill_result(
+     if (record_batch == nullptr) {
+       break;
+     }
++
++    if (has_deferred_rows) {
++      auto local_row_ids = std::dynamic_pointer_cast<arrow::Int32Array>(
++          record_batch->GetColumnByName(LOCAL_ROW_ID));
++      auto segment_ids = std::dynamic_pointer_cast<arrow::UInt32Array>(
++          record_batch->GetColumnByName(DEFERRED_SEGMENT_ID));
++      auto scores = std::dynamic_pointer_cast<arrow::FloatArray>(
++          record_batch->GetColumnByName(FIELD_SCORE));
++      if (!local_row_ids || !segment_ids || !scores ||
++          local_row_ids->length() != record_batch->num_rows() ||
++          segment_ids->length() != record_batch->num_rows() ||
++          scores->length() != record_batch->num_rows()) {
++        return tl::make_unexpected(Status::InternalError(
++            "Deferred vector result is missing row metadata or scores"));
++      }
++
++      struct DeferredRows {
++        Segment::Ptr segment;
++        std::vector<int> local_row_ids;
++        std::vector<int64_t> result_positions;
++      };
++      std::unordered_map<uint32_t, DeferredRows> rows_by_segment;
++      rows_by_segment.reserve(segment_by_id.size());
++      size_t current_size = docs.size();
++      docs.resize(current_size + static_cast<size_t>(record_batch->num_rows()));
++      for (int64_t position = 0; position < record_batch->num_rows();
++           ++position) {
++        uint32_t segment_id = segment_ids->Value(position);
++        auto segment_it = segment_by_id.find(segment_id);
++        if (segment_it == segment_by_id.end()) {
++          return tl::make_unexpected(Status::InternalError(
++              "Unknown segment id in deferred vector result: ", segment_id));
++        }
++        auto &rows = rows_by_segment[segment_id];
++        rows.segment = segment_it->second;
++        rows.local_row_ids.push_back(local_row_ids->Value(position));
++        rows.result_positions.push_back(position);
++      }
++
++      for (auto &[segment_id, rows] : rows_by_segment) {
++        const bool trace = native_vector_trace::enabled();
++        const uint64_t fetch_start_ns =
++            trace ? native_vector_trace::monotonic_ns() : 0;
++        auto table = [&]() {
++          native_access_trace::Phase access_phase("vector_post_topk_fetch");
++          return rows.segment->fetch(selected_scalar_fields,
++                                     rows.local_row_ids);
++        }();
++        if (trace) {
++          std::ostringstream details;
++          details << "segment_id=" << segment_id
++                  << " requested_rows=" << rows.local_row_ids.size()
++                  << " columns=" << selected_scalar_fields.size()
++                  << " fetch_ok=" << (table != nullptr ? 1 : 0);
++          native_vector_trace::record("vector_post_topk_fetch", fetch_start_ns,
++                                      details.str());
++        }
++        if (!table) {
++          return tl::make_unexpected(Status::InternalError(
++              "Fetch deferred vector rows failed for segment ", segment_id));
++        }
++        auto fetched_batch = table->CombineChunksToBatch();
++        if (!fetched_batch.ok()) {
++          return tl::make_unexpected(Status::InternalError(
++              "Combine deferred vector rows failed for segment ", segment_id,
++              ": ", fetched_batch.status().ToString()));
++        }
++
++        arrow::FloatBuilder score_builder;
++        for (int64_t position : rows.result_positions) {
++          auto status = score_builder.Append(scores->Value(position));
++          if (!status.ok()) {
++            return tl::make_unexpected(Status::InternalError(
++                "Append deferred vector score failed: ", status.ToString()));
++          }
++        }
++        auto score_array = score_builder.Finish();
++        if (!score_array.ok()) {
++          return tl::make_unexpected(Status::InternalError(
++              "Finish deferred vector score builder failed: ",
++              score_array.status().ToString()));
++        }
++        auto fetched_batch_ptr = std::move(fetched_batch.ValueUnsafe());
++        if (fetched_batch_ptr->num_rows() !=
++            static_cast<int64_t>(rows.local_row_ids.size())) {
++          return tl::make_unexpected(
++              Status::InternalError("Deferred vector fetch returned an "
++                                    "unexpected row count for segment ",
++                                    segment_id));
++        }
++        auto scored_batch = fetched_batch_ptr->AddColumn(
++            fetched_batch_ptr->num_columns(), FIELD_SCORE,
++            score_array.MoveValueUnsafe());
++        if (!scored_batch.ok()) {
++          return tl::make_unexpected(
++              Status::InternalError("Add deferred vector scores failed: ",
++                                    scored_batch.status().ToString()));
++        }
++        auto scored_batch_ptr = std::move(scored_batch.ValueUnsafe());
++
++        DocPtrList segment_docs(rows.local_row_ids.size());
++        for (auto &doc : segment_docs) {
++          doc = std::make_shared<Doc>();
++        }
++        auto status = record_batch_to_doc_list(output_fields, *scored_batch_ptr,
++                                               segment_docs.begin());
++        if (!status.ok()) {
++          return tl::make_unexpected(status);
++        }
++        for (size_t i = 0; i < rows.result_positions.size(); ++i) {
++          docs[current_size + static_cast<size_t>(rows.result_positions[i])] =
++              std::move(segment_docs[i]);
++        }
++      }
++      continue;
++    }
++
+     size_t cur_size = docs.size();
+     docs.resize(docs.size() + record_batch->num_rows());
+     for (int i = 0; i < record_batch->num_rows(); i++) {
+diff --git a/src/db/sqlengine/sqlengine_impl.h b/src/db/sqlengine/sqlengine_impl.h
+index 6022532..d50c31b 100644
+--- a/src/db/sqlengine/sqlengine_impl.h
++++ b/src/db/sqlengine/sqlengine_impl.h
+@@ -61,7 +61,9 @@ class SQLEngineImpl : public SQLEngine {
+  private:
+   Result<DocPtrList> fill_result(
+       const std::vector<FieldAndSchema> &output_fields,
+-      arrow::RecordBatchReader *reader);
++      arrow::RecordBatchReader *reader,
++      const std::vector<Segment::Ptr> &segments,
++      const std::vector<std::string> &selected_scalar_fields);
+ 
+   Result<QueryInfo::Ptr> parse_sql_info(const CollectionSchema &schema,
+                                         const SQLInfo::Ptr &sql_info);
+diff --git a/tests/db/sqlengine/vector_recall_test.cc b/tests/db/sqlengine/vector_recall_test.cc
+index fdc49a5..6a0eb58 100644
+--- a/tests/db/sqlengine/vector_recall_test.cc
++++ b/tests/db/sqlengine/vector_recall_test.cc
+@@ -13,6 +13,7 @@
+ // limitations under the License
+ 
+ #include <cstdint>
++#include <map>
+ #include <memory>
+ #include <gtest/gtest.h>
+ #include "db/sqlengine/sqlengine.h"
+@@ -20,7 +21,96 @@
+ 
+ namespace zvec::sqlengine {
+ 
+-class VectorRecallTest : public RecallTest {};
++class VectorRecallTest : public RecallTest {
++ protected:
++  static Segment::Ptr create_segment(uint32_t segment_id, uint64_t min_doc_id) {
++    const std::string suffix = std::to_string(segment_id);
++    const std::string name = "vector_deferred_segment_" + suffix;
++    const std::string path = GetPath() + "/deferred_segment_" + suffix;
++    FileHelper::CreateDirectory(path);
++
++    auto id_map = IDMap::CreateAndOpen(name, path + "/id_map", true, false);
++    auto delete_store = std::make_shared<DeleteStore>(name);
++    Version version;
++    version.set_schema(*collection_schema_);
++    const std::string manifest_path = path + "/manifest";
++    FileHelper::CreateDirectory(manifest_path);
++    auto version_manager = VersionManager::Create(manifest_path, version);
++    if (!version_manager) {
++      return nullptr;
++    }
++
++    SegmentOptions options;
++    options.read_only_ = false;
++    options.enable_mmap_ = true;
++    options.max_buffer_size_ = 256 * 1024;
++    auto result = Segment::CreateAndOpen(path, *collection_schema_, segment_id,
++                                         min_doc_id, id_map, delete_store,
++                                         version_manager.value(), options);
++    return result ? result.value() : nullptr;
++  }
++};
++
++TEST_F(VectorRecallTest, GlobalTopkPreservesSelectedFieldsAcrossSegments) {
++  auto extra_segment = create_segment(/*segment_id=*/1, /*min_doc_id=*/10000);
++  ASSERT_NE(extra_segment, nullptr);
++  for (uint64_t doc_id : {10000, 10001}) {
++    Doc doc = CreateDoc(doc_id);
++    auto status = extra_segment->insert(doc);
++    ASSERT_TRUE(status.ok()) << status.c_str();
++  }
++  auto empty_segment = create_segment(/*segment_id=*/2, /*min_doc_id=*/10002);
++  ASSERT_NE(empty_segment, nullptr);
++
++  auto query_segments = segments_;
++  query_segments.push_back(extra_segment);
++  query_segments.push_back(empty_segment);
++  SearchQuery query;
++  query.output_fields_ = {"id", "name", "age"};
++  query.topk_ = 4;
++  std::vector<float> feature(4, 9999.5F);
++  query.target_.set_vector(
++      std::string(reinterpret_cast<const char *>(feature.data()),
++                  feature.size() * sizeof(float)));
++  query.target_.field_name_ = "dense";
++
++  auto engine = SQLEngine::create(std::make_shared<Profiler>());
++  auto result = engine->execute(collection_schema_, query, query_segments);
++  ASSERT_TRUE(result.has_value()) << result.error().c_str();
++  const auto &docs = result.value();
++  ASSERT_EQ(docs.size(), 4U);
++  for (size_t i = 1; i < docs.size(); ++i) {
++    EXPECT_LE(docs[i - 1]->score(), docs[i]->score());
++  }
++
++  std::map<std::string, std::shared_ptr<Doc>> docs_by_pk;
++  for (const auto &doc : docs) {
++    ASSERT_TRUE(docs_by_pk.emplace(doc->pk(), doc).second)
++        << "duplicate primary key: " << doc->pk();
++  }
++  struct ExpectedDoc {
++    const char *pk;
++    uint64_t id;
++    const char *name;
++    int32_t age;
++    float score;
++  };
++  const ExpectedDoc expected[] = {
++      {"pk_9999", 9999, "user_99", 99, 1.0F},
++      {"pk_10000", 10000, "user_0", 0, 1.0F},
++      {"pk_9998", 9998, "user_98", 98, 9.0F},
++      {"pk_10001", 10001, "user_1", 1, 9.0F},
++  };
++  for (const auto &expected_doc : expected) {
++    auto it = docs_by_pk.find(expected_doc.pk);
++    ASSERT_NE(it, docs_by_pk.end()) << "missing " << expected_doc.pk;
++    const auto &doc = it->second;
++    EXPECT_EQ(doc->get<uint64_t>("id").value(), expected_doc.id);
++    EXPECT_EQ(doc->get<std::string>("name").value(), expected_doc.name);
++    EXPECT_EQ(doc->get<int32_t>("age").value(), expected_doc.age);
++    EXPECT_FLOAT_EQ(doc->score(), expected_doc.score);
++  }
++}
+ 
+ TEST_F(VectorRecallTest, Basic) {
+   SearchQuery query;
