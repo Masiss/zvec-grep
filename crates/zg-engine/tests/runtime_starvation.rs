@@ -168,10 +168,23 @@ fn real_workspaces_co_resident() -> TestResult {
     let index_root = PathBuf::from(std::env::var("ZG_MEASURE_INDEX_ROOT")?);
     let query_root = PathBuf::from(std::env::var("ZG_MEASURE_QUERY_ROOT")?);
     let query = std::env::var("ZG_MEASURE_QUERY")?;
+    // Optional single-route controls isolate fragment FTS/vector work for the
+    // cold-query diagnostics. With no override, preserve the normal combined
+    // query path.
+    let route_mode = match std::env::var("ZG_MEASURE_ROUTE_MODE") {
+        Ok(value) => match value.as_str() {
+            "fts" => Some(zg_engine::api::context::options::ContextRouteMode::Fts),
+            "vector" => Some(zg_engine::api::context::options::ContextRouteMode::Vector),
+            other => return Err(format!("unknown ZG_MEASURE_ROUTE_MODE: {other}").into()),
+        },
+        Err(std::env::VarError::NotPresent) => None,
+        Err(error) => return Err(Box::new(error)),
+    };
     // Index-only or query-only runs exist so each side can be measured without
     // the other, which is what turns "co-resident" into a factor.
     let skip_index = std::env::var("ZG_MEASURE_SKIP_INDEX").is_ok();
     let skip_query = std::env::var("ZG_MEASURE_SKIP_QUERY").is_ok();
+    let query_once = std::env::var("ZG_MEASURE_QUERY_ONCE").is_ok();
     let seconds: u64 = std::env::var("ZG_MEASURE_SECONDS")
         .ok()
         .and_then(|raw| raw.parse().ok())
@@ -225,7 +238,15 @@ fn real_workspaces_co_resident() -> TestResult {
                 }
                 while !stop.load(Ordering::Relaxed) {
                     let options = zg_engine::api::context::ContextOptions {
-                        query: Some(query.clone()),
+                        query: route_mode.is_none().then(|| query.clone()),
+                        routes: route_mode
+                            .map(|mode| {
+                                vec![zg_engine::api::context::options::ContextRoute {
+                                    mode,
+                                    query: query.clone(),
+                                }]
+                            })
+                            .unwrap_or_default(),
                         root: Some(query_root.clone()),
                         // The default asks the query path to check disk
                         // freshness; `ZG_MEASURE_NO_REFRESH` measures the same
@@ -270,6 +291,9 @@ fn real_workspaces_co_resident() -> TestResult {
                         );
                     }
                     latencies.push((elapsed, outcome.map(|r| r.items.len()).unwrap_or(0)));
+                    if query_once {
+                        break;
+                    }
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
                 (latencies, first_result_error)

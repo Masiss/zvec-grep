@@ -1,0 +1,176 @@
+diff --git a/src/db/index/storage/mmap_forward_store.cc b/src/db/index/storage/mmap_forward_store.cc
+index ed84e04..03e2c79 100644
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -199,13 +199,9 @@ arrow::Status MmapForwardStore::open_ipc(
+     return arrow::Status::Invalid("IPC file has no columns");
+   }
+ 
+-  // Read only the first field to establish record-batch row boundaries. The
+-  // full-schema reader above retains footer/schema metadata for explicit
+-  // get_table() calls, but does not materialize any record-batch arrays.
+-  auto row_count_reader_result =
+-      OpenProjectedIpcReader(file, std::vector<int>{0});
+-  ARROW_RETURN_NOT_OK(row_count_reader_result.status());
+-  auto row_count_reader = std::move(row_count_reader_result).ValueOrDie();
++  // Read row boundaries from IPC record-batch metadata, not from field arrays.
++  // Materializing even one projected field for every batch faults unnecessary
++  // pages of each mmap'd file before a query needs its data.
+ 
+   num_rows_ = 0;
+   chunk_index_map_.clear();
+@@ -213,18 +209,9 @@ arrow::Status MmapForwardStore::open_ipc(
+   is_fixed_batch_size_ = true;
+   const int num_record_batches = ipc_file_reader_->num_record_batches();
+   for (int i = 0; i < num_record_batches; ++i) {
+-    auto batch_result = row_count_reader->ReadRecordBatch(i);
+-    ARROW_RETURN_NOT_OK(batch_result.status());
+-    auto batch = std::move(batch_result).ValueOrDie();
+-    if (batch->num_columns() != 1) {
+-      return arrow::Status::Invalid(
+-          "Projected IPC row-count batch has %d columns", batch->num_columns());
+-    }
+-
+-    if (trace_access) {
+-      row_count_buffer_bytes += RecordBatchBufferBytes(batch);
+-    }
+-    const int64_t batch_length = batch->num_rows();
++    auto batch_length_result = ipc_file_reader_->ReadRecordBatchNumRows(i);
++    ARROW_RETURN_NOT_OK(batch_length_result.status());
++    const int64_t batch_length = std::move(batch_length_result).ValueOrDie();
+     if (batch_length == 0) {
+       return arrow::Status::Invalid("Encountered empty chunk at index %d", i);
+     }
+@@ -255,7 +242,7 @@ arrow::Status MmapForwardStore::open_ipc(
+         native_access_trace::resident_bytes(file_path_);
+     std::ostringstream details;
+     details << "path=" << native_access_trace::quote(file_path_)
+-            << " accessed_column=" << physic_schema_->field(0)->name()
++            << " row_count_source=ipc_record_batch_metadata"
+             << " rows=" << num_rows_ << " batches=" << num_record_batches
+             << " row_count_buffer_bytes=" << row_count_buffer_bytes
+             << " mapped_bytes=" << native_access_trace::file_bytes(file_path_)
+diff --git a/tests/db/index/storage/mmap_store_test.cc b/tests/db/index/storage/mmap_store_test.cc
+index b3a0cdd..a90145d 100644
+--- a/tests/db/index/storage/mmap_store_test.cc
++++ b/tests/db/index/storage/mmap_store_test.cc
+@@ -607,6 +607,36 @@ TEST_F(MmapStoreTest, IPCFetchSingleRow) {
+   }
+ }
+ 
++TEST_F(MmapStoreTest, IPCUnevenBatchRowCountsUseMetadata) {
++  ASSERT_TRUE(WriteUnevenBatchIPC(uneven_ipc_path).ok());
++  auto ipc_store = std::make_shared<MmapForwardStore>(uneven_ipc_path);
++  ASSERT_TRUE(ipc_store->open().ok());
++  ASSERT_NE(ipc_store->ipc_file_reader_, nullptr);
++
++  auto first_batch_rows =
++      ipc_store->ipc_file_reader_->ReadRecordBatchNumRows(0);
++  ASSERT_TRUE(first_batch_rows.ok());
++  EXPECT_EQ(first_batch_rows.ValueOrDie(), 3);
++
++  auto last_batch_rows = ipc_store->ipc_file_reader_->ReadRecordBatchNumRows(1);
++  ASSERT_TRUE(last_batch_rows.ok());
++  EXPECT_EQ(last_batch_rows.ValueOrDie(), 4);
++
++  auto total_rows = ipc_store->ipc_file_reader_->CountRows();
++  ASSERT_TRUE(total_rows.ok());
++  EXPECT_EQ(total_rows.ValueOrDie(), 7);
++
++  auto fetched = ipc_store->fetch({"id"}, std::vector<int>{2, 3, 6});
++  ASSERT_NE(fetched, nullptr);
++  ASSERT_EQ(fetched->num_rows(), 3);
++  auto ids = std::dynamic_pointer_cast<arrow::Int32Array>(
++      fetched->column(0)->chunk(0));
++  ASSERT_NE(ids, nullptr);
++  EXPECT_EQ(ids->Value(0), 2);
++  EXPECT_EQ(ids->Value(1), 3);
++  EXPECT_EQ(ids->Value(2), 6);
++}
++
+ TEST_F(MmapStoreTest, IPCFetchFromLargerLastChunk) {
+   ASSERT_TRUE(WriteUnevenBatchIPC(uneven_ipc_path).ok());
+   auto ipc_store = std::make_shared<MmapForwardStore>(uneven_ipc_path);
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc
+index 00cabf7..d9b9f06 100644
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc
+@@ -1362,21 +1362,35 @@ class RecordBatchFileReaderImpl : public RecordBatchFileReader {
+     return batch_with_metadata;
+   }
+ 
++  Result<int64_t> ReadRecordBatchNumRowsImpl(int i) {
++    if (i < 0 || i >= num_record_batches()) {
++      return Status::IndexError("record batch index out of range: ", i);
++    }
++
++    const FileBlock block = GetRecordBatchBlock(i);
++    ARROW_ASSIGN_OR_RAISE(auto outer_message,
++                          ReadMessage(block.offset, block.metadata_length, file_));
++    const auto message_metadata = outer_message->metadata();
++    const flatbuf::Message* message = nullptr;
++    RETURN_NOT_OK(internal::VerifyMessage(message_metadata->data(),
++                                          message_metadata->size(), &message));
++    if (message->header_type() != flatbuf::MessageHeader_RecordBatch) {
++      return Status::IOError(
++          "Header-type of flatbuffer-encoded Message is not RecordBatch.");
++    }
++    const auto* batch = message->header_as_RecordBatch();
++    if (batch == nullptr) {
++      return Status::IOError("RecordBatch metadata is missing from the IPC message.");
++    }
++    stats_.num_messages.fetch_add(1, std::memory_order_relaxed);
++    return batch->length();
++  }
++
+   Result<int64_t> CountRows() override {
+     int64_t total = 0;
+     for (int i = 0; i < num_record_batches(); i++) {
+-      ARROW_ASSIGN_OR_RAISE(auto outer_message,
+-                            ReadMessageFromBlock(GetRecordBatchBlock(i)));
+-      auto metadata = outer_message->metadata();
+-      const flatbuf::Message* message = nullptr;
+-      RETURN_NOT_OK(
+-          internal::VerifyMessage(metadata->data(), metadata->size(), &message));
+-      auto batch = message->header_as_RecordBatch();
+-      if (batch == nullptr) {
+-        return Status::IOError(
+-            "Header-type of flatbuffer-encoded Message is not RecordBatch.");
+-      }
+-      total += batch->length();
++      ARROW_ASSIGN_OR_RAISE(auto batch_rows, ReadRecordBatchNumRowsImpl(i));
++      total += batch_rows;
+     }
+     return total;
+   }
+@@ -1888,6 +1902,15 @@ class RecordBatchFileReaderImpl : public RecordBatchFileReader {
+   bool swap_endian_;
+ };
+ 
++Result<int64_t> RecordBatchFileReader::ReadRecordBatchNumRows(int i) {
++  auto* impl = dynamic_cast<RecordBatchFileReaderImpl*>(this);
++  if (impl == nullptr) {
++    return Status::NotImplemented(
++        "record-batch metadata row counts require the standard file reader");
++  }
++  return impl->ReadRecordBatchNumRowsImpl(i);
++}
++
+ Result<std::shared_ptr<RecordBatchFileReader>> RecordBatchFileReader::Open(
+     io::RandomAccessFile* file, const IpcReadOptions& options) {
+   ARROW_ASSIGN_OR_RAISE(int64_t footer_offset, file->GetSize());
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.h b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.h
+index 888f59a..58bb63c 100644
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.h
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.h
+@@ -203,6 +203,10 @@ class ARROW_EXPORT RecordBatchFileReader
+   /// \brief Computes the total number of rows in the file.
+   virtual Result<int64_t> CountRows() = 0;
+ 
++  /// \brief Return one record batch's row count from IPC metadata only.
++  /// This does not materialize the record batch body.
++  Result<int64_t> ReadRecordBatchNumRows(int i);
++
+   /// \brief Begin loading metadata for the desired batches into memory.
+   ///
+   /// This method will also begin loading all dictionaries messages into memory.

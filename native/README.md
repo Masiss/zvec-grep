@@ -8,12 +8,27 @@ which does not export these symbols, so the profile is built explicitly and
 selected with `ZVEC_LIB_DIR`.
 
 - Pin: `native/zvec-pin.txt` (`8f6d600db769dcabf92f7af11a8242453b7ae5bf`).
-- Patch stack: `native/patches/` (86 ordered patches, 0001–0090 with retired
+- Patch stack: `native/patches/` (107 ordered patches, 0001–0111 with retired
   numbers). The series covers maintenance-plan/WAL and integrity guards,
   fresh-staging ownership and bulk ingest, rollover/IDMap/Arrow/FTS/scalar
   preparation and recovery, Flat iterator/direct-merge correctness, HNSW
-  bulk/prune/query changes, the code tokenizer/dictionary, and the test-skip
-  switch used by release builds. The patches themselves are the source of truth.
+  bulk/prune/query changes, the code tokenizer/dictionary, lazy projected IPC
+  forward-store reads, read-only mmap isolation, route-aware lazy vector open,
+  read-only HNSW dirty-close suppression, metadata-only IPC batch row counts,
+  batched scalar fetch, and the validated dense-doc-ID metadata fast path.
+- Research status: 0105 remains an unqualified IPC projection candidate; 0106
+  avoids read-only mmap writeback; 0107 defers vector-index open on
+  non-vector routes; 0108 avoids flushing clean read-only HNSW state; 0109
+  reads row counts from IPC metadata; 0110 batches scalar fetch; and 0111
+  eliminates proven-dense read-only doc-ID scans while retaining sparse
+  fallback. Round26 native regressions passed 5/5 and current FTS/vector traces
+  showed zero IPC scans. No general latency speedup is claimed.
+- Numbering note: the archived, off-stack Round22 demand-paging experiment was
+  also historically called 0107. It is `0107-readonly-mmap-demand-paging.patch`
+  (SHA `d5542bbe…`) and is rejected; the current stack's 0107 is
+  `0107-readonly-route-lazy-vector-open.patch`. Use filenames/hashes, not the
+  reused number, to distinguish them. Round22 “fresh clones” were CoW clones
+  of an already-indexed Ricons workspace, not fresh index builds.
 - Build: `native/build.sh [output-dir]`.
 - Verify: `native/verify.sh <output-dir>` (required C API symbols and Linux
   maximum GLIBC 2.31).

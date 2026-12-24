@@ -1,0 +1,796 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+index 87bfda8..4714647 100644
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -49,25 +49,26 @@
+ #include "db/common/constants.h"
+ #include "db/common/file_helper.h"
+ #include "db/common/global_resource.h"
++#include "db/common/native_access_trace.h"
+ #include "db/common/native_timeline.h"
+ #include "db/common/native_write_profile.h"
+ #include "db/common/profiler.h"
+ #include "db/common/typedef.h"
+ #include "db/common/utils.h"
+ #include "db/doc_iterator_internal.h"
++#include "db/index/column/fts_column/fts_pipeline.h"
++#include "db/index/column/fts_column/tokenizer/tokenizer_factory.h"
++#include "db/index/column/inverted_column/inverted_codec.h"
+ #include "db/index/common/delete_store.h"
+ #include "db/index/common/id_map.h"
+ #include "db/index/common/identifier_validation.h"
+ #include "db/index/common/index_filter.h"
+ #include "db/index/common/type_helper.h"
+ #include "db/index/common/version_manager.h"
+-#include "db/index/column/fts_column/fts_pipeline.h"
+-#include "db/index/column/fts_column/tokenizer/tokenizer_factory.h"
+-#include "db/index/column/inverted_column/inverted_codec.h"
+ #include "db/index/segment/segment.h"
+-#include "db/index/segment/staging_prepared.h"
+ #include "db/index/segment/segment_helper.h"
+ #include "db/index/segment/segment_manager.h"
++#include "db/index/segment/staging_prepared.h"
+ #include "db/sqlengine/sqlengine.h"
+ #include "zvec/core/interface/index.h"
+ 
+@@ -992,7 +993,16 @@ CollectionImpl::~CollectionImpl() {
+ }
+ 
+ Status CollectionImpl::open(const CollectionOptions &options) {
++  native_access_trace::Phase access_phase("collection_open");
+   options_ = options;
++  if (native_access_trace::enabled()) {
++    std::string details = "path=" + native_access_trace::quote(path_);
++    details.append(" read_only=");
++    details.push_back(options_.read_only_ ? '1' : '0');
++    details.append(" enable_mmap=");
++    details.push_back(options_.enable_mmap_ ? '1' : '0');
++    native_access_trace::record("collection_open_begin", details);
++  }
+ 
+   const bool stage_marker = has_fresh_staging_marker_ancestor(path_);
+   if (options_.fresh_staging_) {
+@@ -1025,6 +1035,12 @@ Status CollectionImpl::open(const CollectionOptions &options) {
+ 
+   auto profiler = std::make_shared<Profiler>();
+   sql_engine_ = sqlengine::SQLEngine::create(profiler);
++  if (native_access_trace::enabled()) {
++    std::string details = "path=" + native_access_trace::quote(path_);
++    details.append(" status_ok=");
++    details.push_back(s.ok() ? '1' : '0');
++    native_access_trace::record("collection_open_complete", details);
++  }
+ 
+   return s;
+ }
+diff --git a/src/db/common/native_access_trace.h b/src/db/common/native_access_trace.h
+new file mode 100644
+index 0000000..293e78f
+--- /dev/null
++++ b/src/db/common/native_access_trace.h
+@@ -0,0 +1,192 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <mutex>
++#include <string>
++
++#if defined(__linux__)
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <sys/syscall.h>
++#include <fcntl.h>
++#include <time.h>
++#include <unistd.h>
++
++namespace zvec::native_access_trace {
++
++inline const char *trace_path() noexcept {
++  static const char *value = []() noexcept {
++    const char *path = std::getenv("ZVEC_NATIVE_ACCESS_TRACE_FILE");
++    return path != nullptr && path[0] != '\0' ? path : nullptr;
++  }();
++  return value;
++}
++
++inline bool enabled() noexcept {
++  return trace_path() != nullptr;
++}
++
++inline thread_local const char *current_phase = "unscoped";
++
++class Phase {
++ public:
++  explicit Phase(const char *phase) noexcept
++      : previous_(current_phase), active_(enabled()) {
++    if (active_) current_phase = phase;
++  }
++
++  Phase(const Phase &) = delete;
++  Phase &operator=(const Phase &) = delete;
++
++  ~Phase() {
++    if (active_) current_phase = previous_;
++  }
++
++ private:
++  const char *previous_;
++  bool active_;
++};
++
++inline std::string quote(const std::string &value) {
++  std::string result;
++  result.reserve(value.size() + 2);
++  result.push_back('"');
++  for (const char ch : value) {
++    if (ch == '"' || ch == '\\') result.push_back('\\');
++    if (ch == '\n') {
++      result.append("\\n");
++    } else if (ch == '\r') {
++      result.append("\\r");
++    } else {
++      result.push_back(ch);
++    }
++  }
++  result.push_back('"');
++  return result;
++}
++
++inline int64_t file_bytes(const std::string &path) noexcept {
++  struct stat info{};
++  if (::stat(path.c_str(), &info) != 0 || info.st_size < 0) return -1;
++  return static_cast<int64_t>(info.st_size);
++}
++
++// Query file-backed page-cache residency without faulting the pages in. This
++// diagnostic is opt-in and checks residency in fixed-size chunks.
++inline int64_t resident_bytes(const std::string &path) noexcept {
++  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
++  if (fd < 0) return -1;
++
++  struct stat info{};
++  if (::fstat(fd, &info) != 0) {
++    ::close(fd);
++    return -1;
++  }
++  if (info.st_size <= 0) {
++    ::close(fd);
++    return 0;
++  }
++
++  const long page_size = ::sysconf(_SC_PAGESIZE);
++  if (page_size <= 0) {
++    ::close(fd);
++    return -1;
++  }
++  const size_t length = static_cast<size_t>(info.st_size);
++  const size_t page_bytes = static_cast<size_t>(page_size);
++  const size_t page_count = (length + page_bytes - 1) / page_bytes;
++  void *mapping = ::mmap(nullptr, length, PROT_READ, MAP_SHARED, fd, 0);
++  if (mapping == MAP_FAILED) {
++    ::close(fd);
++    return -1;
++  }
++
++  constexpr size_t kPagesPerChunk = 65536;
++  std::array<unsigned char, kPagesPerChunk> state{};
++  size_t resident_pages = 0;
++  for (size_t first_page = 0; first_page < page_count;) {
++    const size_t pages = std::min(kPagesPerChunk, page_count - first_page);
++    const size_t offset = first_page * page_bytes;
++    const size_t chunk_length = std::min(pages * page_bytes, length - offset);
++    auto *address = static_cast<unsigned char *>(mapping) + offset;
++    if (::mincore(address, chunk_length, state.data()) != 0) {
++      ::munmap(mapping, length);
++      ::close(fd);
++      return -1;
++    }
++    for (size_t page = 0; page < pages; ++page) {
++      if ((state[page] & 1U) != 0) ++resident_pages;
++    }
++    first_page += pages;
++  }
++  ::munmap(mapping, length);
++  ::close(fd);
++  const uint64_t bytes = static_cast<uint64_t>(resident_pages) * page_bytes;
++  return static_cast<int64_t>(bytes > length ? length : bytes);
++}
++
++inline void record(const char *event, const std::string &details) noexcept {
++  const char *path = trace_path();
++  if (path == nullptr) return;
++
++  static std::mutex mutex;
++  std::lock_guard<std::mutex> lock(mutex);
++  FILE *file = std::fopen(path, "a");
++  if (file == nullptr) return;
++
++  timespec now{};
++  const uint64_t time_ns =
++      ::clock_gettime(CLOCK_MONOTONIC, &now) == 0
++          ? static_cast<uint64_t>(now.tv_sec) * 1000000000ULL +
++                static_cast<uint64_t>(now.tv_nsec)
++          : 0;
++  const long thread_id = static_cast<long>(::syscall(SYS_gettid));
++  std::fprintf(file,
++               "NATIVE_ACCESS phase=%s event=%s time_ns=%llu tid=%ld %s\n",
++               current_phase, event, static_cast<unsigned long long>(time_ns),
++               thread_id, details.c_str());
++  std::fclose(file);
++}
++
++}  // namespace zvec::native_access_trace
++
++#else
++
++namespace zvec::native_access_trace {
++inline bool enabled() noexcept {
++  return false;
++}
++class Phase {
++ public:
++  explicit Phase(const char *) noexcept {}
++};
++inline int64_t file_bytes(const std::string &) noexcept {
++  return -1;
++}
++inline int64_t resident_bytes(const std::string &) noexcept {
++  return -1;
++}
++inline std::string quote(const std::string &value) {
++  return value;
++}
++inline void record(const char *, const std::string &) noexcept {}
++}  // namespace zvec::native_access_trace
++
++#endif
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+index f625e0e..f399112 100644
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -25,6 +25,7 @@
+ #include <map>
+ #include <memory>
+ #include <mutex>
++#include <sstream>
+ #include <string>
+ #include <unordered_map>
+ #include <unordered_set>
+@@ -46,9 +47,10 @@
+ #include "core/algorithm/hnsw_rabitq/rabitq_params.h"
+ #endif
+ #include "db/common/constants.h"
+-#include "db/common/native_write_profile.h"
+ #include "db/common/file_helper.h"
+ #include "db/common/global_resource.h"
++#include "db/common/native_access_trace.h"
++#include "db/common/native_write_profile.h"
+ #include "db/common/typedef.h"
+ #include "db/index/column/fts_column/fts_column_indexer.h"
+ #include "db/index/column/fts_column/fts_indexer.h"
+@@ -389,9 +391,8 @@ class SegmentImpl : public Segment,
+   void ensure_fts_indexers_loaded() const;
+   void ensure_doc_ids_loaded() const;
+   void ensure_persist_store_opened(size_t index) const;
+-  Status load_vector_index_blocks() const;
+-  // Lazily reloads durable vector indexers for `field` when meta says the
+-  // field is indexed but no indexer is resident (post-unload state).
++  Status load_vector_index_blocks(const std::string &field = {}) const;
++  // Lazily loads durable vector indexers after read-only open or unload.
+   void ensure_vector_indexers_loaded(const std::string &field) const;
+   void ensure_all_vector_indexers_loaded() const;
+   Status init_memory_components();
+@@ -645,6 +646,7 @@ bool SegmentImpl::SegmentIndexFilter::is_filtered(uint64_t id) const {
+ }
+ 
+ Status SegmentImpl::Open(const SegmentOptions &options) {
++  native_access_trace::Phase access_phase("segment_open");
+   options_ = options;
+   options_.enable_mmap_ = version_manager_->get_current_version().enable_mmap();
+ 
+@@ -675,9 +677,12 @@ Status SegmentImpl::Open(const SegmentOptions &options) {
+   fts_index_deferred_ = true;
+   has_fts_ = false;
+ 
+-  // load vector indexes
+-  s = load_vector_index_blocks();
+-  CHECK_RETURN_STATUS(s);
++  // Writable segments need vector indexers for mutation. Read-only
++  // segments defer each vector field until its query route asks for it.
++  if (!options_.read_only_) {
++    s = load_vector_index_blocks();
++    CHECK_RETURN_STATUS(s);
++  }
+ 
+   auto writing_block = segment_meta_->writing_forward_block();
+   if (!writing_block.has_value() && !options_.read_only_) {
+@@ -5628,12 +5633,13 @@ Status SegmentImpl::load_scalar_index_blocks(bool create) {
+   return Status::OK();
+ }
+ 
+-Status SegmentImpl::load_vector_index_blocks() const {
++Status SegmentImpl::load_vector_index_blocks(const std::string &field) const {
+   for (const auto &block : segment_meta_->persisted_blocks()) {
+     if (block.type() == BlockType::VECTOR_INDEX ||
+         block.type() == BlockType::VECTOR_INDEX_QUANTIZE) {
+       // vector block only contained 1 column
+       auto column = block.columns()[0];
++      if (!field.empty() && column != field) continue;
+ 
+       FieldSchema new_field_params =
+           *collection_schema_->get_vector_field(column);
+@@ -5671,8 +5677,30 @@ Status SegmentImpl::load_vector_index_blocks() const {
+ 
+       auto vector_indexer =
+           std::make_shared<VectorColumnIndexer>(index_path, new_field_params);
++      const bool trace_access = native_access_trace::enabled();
++      const int64_t resident_before =
++          trace_access ? native_access_trace::resident_bytes(index_path) : -1;
+       auto s = vector_indexer->open(vector_column_params::ReadOptions{
+           options_.enable_mmap_, false, true});
++      if (trace_access) {
++        const int64_t resident_after =
++            native_access_trace::resident_bytes(index_path);
++        std::ostringstream details;
++        details << "path=" << native_access_trace::quote(index_path)
++                << " field=" << column << " block_id=" << block.id_ << " kind="
++                << (block.type_ == BlockType::VECTOR_INDEX ? "vector"
++                                                           : "quantized")
++                << " mapped_bytes="
++                << native_access_trace::file_bytes(index_path)
++                << " resident_before_bytes=" << resident_before
++                << " resident_after_bytes=" << resident_after
++                << " resident_delta_bytes="
++                << (resident_before >= 0 && resident_after >= 0
++                        ? resident_after - resident_before
++                        : -1)
++                << " open_ok=" << (s.ok() ? 1 : 0);
++        native_access_trace::record("vector_index_open", details.str());
++      }
+       CHECK_RETURN_STATUS(s);
+ 
+       if (block.type_ == BlockType::VECTOR_INDEX) {
+@@ -5804,8 +5832,12 @@ void SegmentImpl::ensure_vector_indexers_loaded(
+   if (vector_indexers_.count(field) || quant_vector_indexers_.count(field)) {
+     return;
+   }
+-  auto s = load_vector_index_blocks();
++  native_access_trace::Phase access_phase("vector_lazy_open");
++  auto s = load_vector_index_blocks(field);
+   if (!s.ok()) {
++    // Do not make a partially-loaded field look ready to later callers.
++    vector_indexers_.erase(field);
++    quant_vector_indexers_.erase(field);
+     LOG_WARN("lazy vector index load failed for segment %lld field %s: %s",
+              static_cast<long long>(id()), field.c_str(), s.message().c_str());
+   }
+diff --git a/src/db/index/storage/lazy_record_batch_reader.h b/src/db/index/storage/lazy_record_batch_reader.h
+index 77592d9..3791e70 100644
+--- a/src/db/index/storage/lazy_record_batch_reader.h
++++ b/src/db/index/storage/lazy_record_batch_reader.h
+@@ -14,9 +14,12 @@
+ // limitations under the License.
+ #pragma once
+ 
++#include <sstream>
++#include <string>
+ #include <arrow/ipc/reader.h>
+ #include <parquet/arrow/reader.h>
+ #include "db/common/constants.h"
++#include "db/common/native_access_trace.h"
+ #include "parquet_buffer_pool.h"
+ 
+ 
+@@ -27,10 +30,14 @@ class IPCRecordBatchReader : public arrow::RecordBatchReader {
+   IPCRecordBatchReader(
+       std::shared_ptr<arrow::ipc::RecordBatchFileReader> reader,
+       std::shared_ptr<arrow::Schema> projected_schema,
+-      std::vector<int> output_to_projected)
++      std::vector<int> output_to_projected, std::string file_path,
++      std::vector<std::string> trace_columns, int64_t resident_before_bytes)
+       : reader_(std::move(reader)),
+         projected_schema_(std::move(projected_schema)),
+         output_to_projected_(std::move(output_to_projected)),
++        file_path_(std::move(file_path)),
++        trace_columns_(std::move(trace_columns)),
++        resident_before_bytes_(resident_before_bytes),
+         num_record_batches_(reader_->num_record_batches()) {}
+ 
+   std::shared_ptr<arrow::Schema> schema() const override {
+@@ -43,9 +50,54 @@ class IPCRecordBatchReader : public arrow::RecordBatchReader {
+       return arrow::Status::OK();
+     }
+ 
++    const int batch_index = current_batch_;
+     ARROW_ASSIGN_OR_RAISE(auto projected_batch,
+                           reader_->ReadRecordBatch(current_batch_));
+     current_batch_++;
++    if (native_access_trace::enabled()) {
++      int64_t buffer_bytes = 0;
++      std::ostringstream field_bytes;
++      for (int column = 0; column < projected_batch->num_columns(); ++column) {
++        int64_t bytes = 0;
++        for (const auto &buffer :
++             projected_batch->column(column)->data()->buffers) {
++          if (buffer) bytes += buffer->size();
++        }
++        buffer_bytes += bytes;
++        if (column != 0) field_bytes << '|';
++        field_bytes << trace_columns_[column] << ':' << bytes;
++      }
++      std::ostringstream details;
++      details << "path=" << native_access_trace::quote(file_path_)
++              << " batch=" << batch_index
++              << " rows=" << projected_batch->num_rows()
++              << " projected_columns=";
++      for (size_t column = 0; column < trace_columns_.size(); ++column) {
++        if (column != 0) details << '|';
++        details << trace_columns_[column];
++      }
++      details << " field_buffer_bytes=" << field_bytes.str()
++              << " projected_buffer_bytes=" << buffer_bytes << " mapped_bytes="
++              << native_access_trace::file_bytes(file_path_);
++      native_access_trace::record("ipc_scan_batch", details.str());
++      rows_read_ += projected_batch->num_rows();
++      if (current_batch_ == num_record_batches_) {
++        const int64_t resident_after =
++            native_access_trace::resident_bytes(file_path_);
++        std::ostringstream completion;
++        completion << "path=" << native_access_trace::quote(file_path_)
++                   << " rows_read=" << rows_read_
++                   << " batches_read=" << current_batch_ << " mapped_bytes="
++                   << native_access_trace::file_bytes(file_path_)
++                   << " resident_before_bytes=" << resident_before_bytes_
++                   << " resident_after_bytes=" << resident_after
++                   << " resident_delta_bytes="
++                   << (resident_before_bytes_ >= 0 && resident_after >= 0
++                           ? resident_after - resident_before_bytes_
++                           : -1);
++        native_access_trace::record("ipc_scan_complete", completion.str());
++      }
++    }
+ 
+     std::vector<std::shared_ptr<arrow::Array>> output_arrays;
+     output_arrays.reserve(projected_schema_->num_fields());
+@@ -72,6 +124,10 @@ class IPCRecordBatchReader : public arrow::RecordBatchReader {
+   std::shared_ptr<arrow::ipc::RecordBatchFileReader> reader_;
+   std::shared_ptr<arrow::Schema> projected_schema_;
+   std::vector<int> output_to_projected_;
++  std::string file_path_;
++  std::vector<std::string> trace_columns_;
++  int64_t resident_before_bytes_{-1};
++  int64_t rows_read_{0};
+   int current_batch_ = 0;
+   int num_record_batches_ = 0;
+ };
+diff --git a/src/db/index/storage/mmap_forward_store.cc b/src/db/index/storage/mmap_forward_store.cc
+index ff2ef9b..ed84e04 100644
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -15,11 +15,13 @@
+ #include "mmap_forward_store.h"
+ #include <algorithm>
+ #include <memory>
++#include <sstream>
+ #include <arrow/acero/options.h>
+ #include <arrow/compute/api.h>
+ #include <arrow/datum.h>
+ #include <arrow/filesystem/localfs.h>
+ #include <zvec/ailego/logger/logger.h>
++#include "db/common/native_access_trace.h"
+ #include "db/index/storage/base_forward_store.h"
+ #include "lazy_record_batch_reader.h"
+ 
+@@ -27,6 +29,30 @@
+ namespace zvec {
+ namespace {
+ 
++int64_t RecordBatchBufferBytes(const std::shared_ptr<arrow::RecordBatch> &batch,
++                               std::vector<int64_t> *field_bytes = nullptr) {
++  int64_t total = 0;
++  if (field_bytes != nullptr) field_bytes->clear();
++  for (int column = 0; column < batch->num_columns(); ++column) {
++    int64_t bytes = 0;
++    for (const auto &buffer : batch->column(column)->data()->buffers) {
++      if (buffer) bytes += buffer->size();
++    }
++    total += bytes;
++    if (field_bytes != nullptr) field_bytes->push_back(bytes);
++  }
++  return total;
++}
++
++std::string JoinColumns(const std::vector<std::string> &columns) {
++  std::ostringstream result;
++  for (size_t i = 0; i < columns.size(); ++i) {
++    if (i != 0) result << '|';
++    result << columns[i];
++  }
++  return result.str();
++}
++
+ struct IpcProjection {
+   std::vector<int> included_fields;
+   // One entry per requested column. LOCAL_ROW_ID is represented by -1.
+@@ -156,6 +182,10 @@ arrow::Status MmapForwardStore::open_parquet(
+ 
+ arrow::Status MmapForwardStore::open_ipc(
+     const std::shared_ptr<arrow::io::RandomAccessFile> &file) {
++  const bool trace_access = native_access_trace::enabled();
++  const int64_t resident_before =
++      trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
++  int64_t row_count_buffer_bytes = 0;
+   auto reader_result = arrow::ipc::RecordBatchFileReader::Open(file);
+   ARROW_RETURN_NOT_OK(reader_result.status());
+   auto ipc_reader = std::move(reader_result).ValueOrDie();
+@@ -191,6 +221,9 @@ arrow::Status MmapForwardStore::open_ipc(
+           "Projected IPC row-count batch has %d columns", batch->num_columns());
+     }
+ 
++    if (trace_access) {
++      row_count_buffer_bytes += RecordBatchBufferBytes(batch);
++    }
+     const int64_t batch_length = batch->num_rows();
+     if (batch_length == 0) {
+       return arrow::Status::Invalid("Encountered empty chunk at index %d", i);
+@@ -217,6 +250,23 @@ arrow::Status MmapForwardStore::open_ipc(
+       static_cast<long long>(fixed_batch_size_),
+       physic_schema_->ToString().c_str());
+ 
++  if (trace_access) {
++    const int64_t resident_after =
++        native_access_trace::resident_bytes(file_path_);
++    std::ostringstream details;
++    details << "path=" << native_access_trace::quote(file_path_)
++            << " accessed_column=" << physic_schema_->field(0)->name()
++            << " rows=" << num_rows_ << " batches=" << num_record_batches
++            << " row_count_buffer_bytes=" << row_count_buffer_bytes
++            << " mapped_bytes=" << native_access_trace::file_bytes(file_path_)
++            << " resident_before_bytes=" << resident_before
++            << " resident_after_bytes=" << resident_after
++            << " resident_delta_bytes="
++            << (resident_before >= 0 && resident_after >= 0
++                    ? resident_after - resident_before
++                    : -1);
++    native_access_trace::record("ipc_open", details.str());
++  }
+   return arrow::Status::OK();
+ }
+ 
+@@ -265,6 +315,9 @@ RecordBatchReaderPtr MmapForwardStore::scan_parquet(
+ 
+ RecordBatchReaderPtr MmapForwardStore::scan_ipc(
+     const std::vector<std::string> &columns) {
++  const bool trace_access = native_access_trace::enabled();
++  const int64_t resident_before =
++      trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+   auto projection_result = MakeIpcProjection(physic_schema_, columns);
+   if (!projection_result.ok()) {
+     LOG_ERROR("Failed to build IPC projection: %s",
+@@ -292,9 +345,27 @@ RecordBatchReaderPtr MmapForwardStore::scan_ipc(
+         physic_schema_->field(physic_schema_->GetFieldIndex(column)));
+   }
+ 
++  std::vector<std::string> trace_columns;
++  if (trace_access) {
++    trace_columns.reserve(included_fields.size());
++    for (const int field_index : included_fields) {
++      trace_columns.push_back(physic_schema_->field(field_index)->name());
++    }
++    std::ostringstream details;
++    details << "path=" << native_access_trace::quote(file_path_)
++            << " requested_columns=" << JoinColumns(columns)
++            << " projected_columns=" << JoinColumns(trace_columns)
++            << " rows=" << num_rows_
++            << " batches=" << ipc_file_reader_->num_record_batches()
++            << " mapped_bytes=" << native_access_trace::file_bytes(file_path_)
++            << " resident_before_bytes=" << resident_before;
++    native_access_trace::record("ipc_scan_open", details.str());
++  }
+   return std::make_shared<IPCRecordBatchReader>(
+       std::move(reader_result).ValueOrDie(), arrow::schema(fields),
+-      std::move(projection.output_to_projected));
++      std::move(projection.output_to_projected),
++      trace_access ? file_path_ : std::string{}, std::move(trace_columns),
++      resident_before);
+ }
+ 
+ TablePtr MmapForwardStore::fetch_parquet(
+@@ -483,6 +554,11 @@ ExecBatchPtr MmapForwardStore::fetch_parquet(
+ 
+ TablePtr MmapForwardStore::fetch_ipc(const std::vector<std::string> &columns,
+                                      const std::vector<int> &indices) {
++  const bool trace_access = native_access_trace::enabled();
++  const int64_t resident_before =
++      trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
++  int64_t projected_buffer_bytes = 0;
++  std::string batch_rows_trace;
+   auto projection_result = MakeIpcProjection(physic_schema_, columns);
+   if (!projection_result.ok()) {
+     LOG_ERROR("Failed to build IPC projection: %s",
+@@ -540,6 +616,31 @@ TablePtr MmapForwardStore::fetch_ipc(const std::vector<std::string> &columns,
+                   batch->num_columns());
+         return nullptr;
+       }
++      std::vector<int64_t> field_buffer_bytes;
++      const int64_t batch_buffer_bytes =
++          trace_access ? RecordBatchBufferBytes(batch, &field_buffer_bytes) : 0;
++      projected_buffer_bytes += batch_buffer_bytes;
++      if (trace_access) {
++        if (!batch_rows_trace.empty()) batch_rows_trace.push_back('|');
++        batch_rows_trace.append(std::to_string(batch_index));
++        batch_rows_trace.push_back(':');
++        batch_rows_trace.append(std::to_string(batch_rows.size()));
++        std::ostringstream details;
++        details << "path=" << native_access_trace::quote(file_path_)
++                << " batch=" << batch_index
++                << " selected_rows=" << batch_rows.size()
++                << " batch_rows=" << batch->num_rows()
++                << " requested_columns=" << JoinColumns(columns)
++                << " projected_buffer_bytes=" << batch_buffer_bytes
++                << " field_buffer_bytes=";
++        for (int field = 0; field < batch->num_columns(); ++field) {
++          if (field != 0) details << '|';
++          details << physic_schema_->field(projection.included_fields[field])
++                         ->name()
++                  << ':' << field_buffer_bytes[field];
++        }
++        native_access_trace::record("ipc_fetch_batch", details.str());
++      }
+       for (int field = 0; field < batch->num_columns(); ++field) {
+         projected_chunks_by_field[field].push_back(batch->column(field));
+       }
+@@ -607,12 +708,34 @@ TablePtr MmapForwardStore::fetch_ipc(const std::vector<std::string> &columns,
+     result_fields.push_back(physic_schema_->field(field_index));
+   }
+ 
++  if (trace_access) {
++    const int64_t resident_after =
++        native_access_trace::resident_bytes(file_path_);
++    std::ostringstream details;
++    details << "path=" << native_access_trace::quote(file_path_)
++            << " requested_columns=" << JoinColumns(columns)
++            << " requested_rows=" << indices.size()
++            << " selected_batches=" << batch_rows_trace
++            << " projected_buffer_bytes=" << projected_buffer_bytes
++            << " mapped_bytes=" << native_access_trace::file_bytes(file_path_)
++            << " resident_before_bytes=" << resident_before
++            << " resident_after_bytes=" << resident_after
++            << " resident_delta_bytes="
++            << (resident_before >= 0 && resident_after >= 0
++                    ? resident_after - resident_before
++                    : -1);
++    native_access_trace::record("ipc_fetch", details.str());
++  }
+   return arrow::Table::Make(arrow::schema(result_fields), result_columns,
+                             static_cast<int64_t>(indices.size()));
+ }
+ 
+ ExecBatchPtr MmapForwardStore::fetch_ipc(
+     const std::vector<std::string> &columns, int index) {
++  const bool trace_access = native_access_trace::enabled();
++  const int64_t resident_before =
++      trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
++  int batch_index = -1;
+   auto projection_result = MakeIpcProjection(physic_schema_, columns);
+   if (!projection_result.ok()) {
+     LOG_ERROR("Failed to build IPC projection: %s",
+@@ -624,7 +747,6 @@ ExecBatchPtr MmapForwardStore::fetch_ipc(
+   std::shared_ptr<arrow::RecordBatch> batch;
+   int64_t row_in_batch = -1;
+   if (!projection.included_fields.empty()) {
+-    int batch_index = -1;
+     if (!find_target_chunk(index, static_cast<int>(chunk_index_map_.size()),
+                            &batch_index, &row_in_batch)) {
+       LOG_ERROR("Failed to find target chunk for index %d", index);
+@@ -683,6 +805,25 @@ ExecBatchPtr MmapForwardStore::fetch_ipc(
+     scalars.emplace_back(std::move(scalar_result).ValueOrDie());
+   }
+ 
++  if (trace_access) {
++    const int64_t resident_after =
++        native_access_trace::resident_bytes(file_path_);
++    std::ostringstream details;
++    details << "path=" << native_access_trace::quote(file_path_)
++            << " requested_columns=" << JoinColumns(columns) << " row=" << index
++            << " batch=" << batch_index
++            << " batch_rows=" << (batch ? batch->num_rows() : 0)
++            << " projected_buffer_bytes="
++            << (batch ? RecordBatchBufferBytes(batch) : 0)
++            << " mapped_bytes=" << native_access_trace::file_bytes(file_path_)
++            << " resident_before_bytes=" << resident_before
++            << " resident_after_bytes=" << resident_after
++            << " resident_delta_bytes="
++            << (resident_before >= 0 && resident_after >= 0
++                    ? resident_after - resident_before
++                    : -1);
++    native_access_trace::record("ipc_fetch_single", details.str());
++  }
+   return std::make_shared<arrow::compute::ExecBatch>(std::move(scalars), 1);
+ }
+ 
+diff --git a/src/db/sqlengine/planner/doc_filter.cc b/src/db/sqlengine/planner/doc_filter.cc
+index 72d9767..d8816a3 100644
+--- a/src/db/sqlengine/planner/doc_filter.cc
++++ b/src/db/sqlengine/planner/doc_filter.cc
+@@ -17,6 +17,7 @@
+ #include <arrow/acero/exec_plan.h>
+ #include <arrow/table.h>
+ #include <zvec/ailego/logger/logger.h>
++#include "db/common/native_access_trace.h"
+ #include "db/sqlengine/planner/invert_search.h"
+ 
+ namespace zvec::sqlengine {
+@@ -34,6 +35,7 @@ Status DocFilter::compute_filter() {
+   }
+ 
+   if (forward_plan_) {
++    native_access_trace::Phase access_phase("forward_filter_scan");
+     auto forward_result = arrow::acero::DeclarationToTable(*forward_plan_);
+     if (!forward_result.ok()) {
+       return Status::InternalError("Execute filter bitmap failed: ",
+diff --git a/src/db/sqlengine/planner/fts_recall_node.cc b/src/db/sqlengine/planner/fts_recall_node.cc
+index 2b2efe8..86f7a74 100644
+--- a/src/db/sqlengine/planner/fts_recall_node.cc
++++ b/src/db/sqlengine/planner/fts_recall_node.cc
+@@ -16,6 +16,7 @@
+ #include <arrow/api.h>
+ #include <zvec/ailego/logger/logger.h>
+ #include <zvec/db/config.h>
++#include "db/common/native_access_trace.h"
+ #include "db/common/native_timeline.h"
+ #include "db/sqlengine/common/util.h"
+ 
+@@ -82,6 +83,7 @@ arrow::AsyncGenerator<std::optional<cp::ExecBatch>> FtsRecallNode::gen() {
+     native_timeline::Span result_fetch_span("fts_recall_stage", "result_fetch",
+                                             self->segment_.get(),
+                                             self->segment_->id());
++    native_access_trace::Phase access_phase("fts_recall_fetch");
+     auto table = self->segment_->fetch(self->fetched_columns_, indices);
+     result_fetch_span.finish();
+     if (!table) {
+diff --git a/src/db/sqlengine/planner/vector_recall_node.cc b/src/db/sqlengine/planner/vector_recall_node.cc
+index 0fd4e62..bfe4c6f 100644
+--- a/src/db/sqlengine/planner/vector_recall_node.cc
++++ b/src/db/sqlengine/planner/vector_recall_node.cc
+@@ -25,6 +25,7 @@
+ #include <zvec/db/index_params.h>
+ #include <zvec/db/schema.h>
+ #include <zvec/db/type.h>
++#include "db/common/native_access_trace.h"
+ #include "db/index/column/vector_column/vector_column_params.h"
+ #include "db/sqlengine/common/util.h"
+ #include "db/sqlengine/planner/ops/fetch_vector_op.h"
+@@ -169,6 +170,7 @@ Result<IndexResults::Ptr> VectorRecallNode::prepare() {
+   query_params.filter = doc_filter_->empty() ? nullptr : doc_filter_.get();
+   if (const auto &group_by = query_info_->group_by(); group_by) {
+     auto group_fun = [this, &group_by](uint64_t row_id) -> std::string {
++      native_access_trace::Phase access_phase("vector_group_fetch");
+       auto table = segment_->fetch({group_by->group_by_field},
+                                    std::vector<int>{(int)row_id});
+       static std::string kEmpty;
+@@ -228,6 +230,7 @@ VectorRecallNode::State::collect_batch() {
+       ARROW_RETURN_NOT_OK(group_id_builder.Append(iter_->group_id()));
+     }
+   }
++  native_access_trace::Phase access_phase("vector_recall_fetch");
+   auto table = self_->segment_->fetch(self_->fetched_columns_, indices);
+   if (!table) {
+     return arrow::Status::ExecutionError("fetch table failed");

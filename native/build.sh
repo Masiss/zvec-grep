@@ -64,7 +64,9 @@ if [ ! -d "$SRC/.git" ]; then
   git clone --filter=blob:none https://github.com/alibaba/zvec.git "$SRC"
 fi
 git -C "$SRC" checkout -f "$PIN"
-git -C "$SRC" submodule update --init --recursive
+# Reset tracked submodule files too: native patches can touch vendored sources,
+# and submodule update alone leaves same-commit worktree edits in place.
+git -C "$SRC" submodule update --init --recursive --force
 # Remove untracked files added by a previous patch attempt while keeping the
 # incremental CMake/Ninja build directory for fast retries.
 git -C "$SRC" clean -fd -e build-native
@@ -131,6 +133,33 @@ for patch in "$ROOT"/native/patches/*.patch; do
   git -C "$SRC" apply "$patch"
 done
 
+# ExternalProject does not track edits in its source directory. If a native
+# patch changes Arrow, invalidate its build/install stamps so the patched IPC
+# reader is compiled and installed before zvec is built. Keep this keyed by the
+# Arrow-specific patch contents to preserve incremental builds otherwise.
+ARROW_PATCHES=()
+for patch in "$ROOT"/native/patches/*.patch; do
+  if grep -q '^diff --git a/thirdparty/arrow/' "$patch"; then
+    ARROW_PATCHES+=("$patch")
+  fi
+done
+ARROW_PATCHES_CHANGED=0
+if [ "${#ARROW_PATCHES[@]}" -gt 0 ]; then
+  ARROW_PATCH_HASH=$(
+    { for patch in "${ARROW_PATCHES[@]}"; do printf '%s\n' "$patch"; cat "$patch"; done; } |
+      hash_stdin | cut -d' ' -f1
+  )
+  ARROW_PATCH_STAMP="$BUILD/.zvec-arrow-patch-hash"
+  if [ ! -f "$ARROW_PATCH_STAMP" ] ||
+     [ "$(cat "$ARROW_PATCH_STAMP")" != "$ARROW_PATCH_HASH" ]; then
+    rm -f "$BUILD/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build" \
+      "$BUILD/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-install" \
+      "$BUILD/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-done" \
+      "$BUILD/thirdparty/arrow/CMakeFiles/ARROW.BUILD-complete"
+    ARROW_PATCHES_CHANGED=1
+  fi
+fi
+
 LAUNCHER=()
 if command -v ccache >/dev/null 2>&1; then
   LAUNCHER=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
@@ -143,6 +172,9 @@ cmake -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   "${LAUNCHER[@]}" $CMAKE_ARGS
 cmake --build "$BUILD" -j "$JOBS" --target zvec_c_api
+if [ "$ARROW_PATCHES_CHANGED" -eq 1 ]; then
+  printf '%s\n' "$ARROW_PATCH_HASH" > "$ARROW_PATCH_STAMP"
+fi
 
 mkdir -p "$OUT"
 # Install atomically (temp file + rename in the same directory): a plain

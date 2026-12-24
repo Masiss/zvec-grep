@@ -1,0 +1,651 @@
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -13,6 +13,7 @@
+ // limitations under the License.
+ 
+ #include "mmap_forward_store.h"
++#include <algorithm>
+ #include <memory>
+ #include <arrow/acero/options.h>
+ #include <arrow/compute/api.h>
+@@ -24,6 +25,66 @@
+ 
+ 
+ namespace zvec {
++namespace {
++
++struct IpcProjection {
++  std::vector<int> included_fields;
++  // One entry per requested column. LOCAL_ROW_ID is represented by -1.
++  std::vector<int> output_to_projected;
++};
++
++arrow::Result<IpcProjection> MakeIpcProjection(
++    const std::shared_ptr<arrow::Schema> &schema,
++    const std::vector<std::string> &columns) {
++  IpcProjection projection;
++  projection.output_to_projected.reserve(columns.size());
++  for (const auto &column : columns) {
++    if (column == LOCAL_ROW_ID) {
++      projection.output_to_projected.push_back(-1);
++      continue;
++    }
++
++    const int field_index = schema->GetFieldIndex(column);
++    if (field_index < 0) {
++      return arrow::Status::Invalid("Unknown IPC column: ", column);
++    }
++    projection.included_fields.push_back(field_index);
++    projection.output_to_projected.push_back(field_index);
++  }
++
++  std::sort(projection.included_fields.begin(),
++            projection.included_fields.end());
++  projection.included_fields.erase(
++      std::unique(projection.included_fields.begin(),
++                  projection.included_fields.end()),
++      projection.included_fields.end());
++
++  // Arrow sorts included_fields when constructing its projected schema.
++  for (auto &field_index : projection.output_to_projected) {
++    if (field_index < 0) continue;
++    field_index = static_cast<int>(
++        std::lower_bound(projection.included_fields.begin(),
++                         projection.included_fields.end(), field_index) -
++        projection.included_fields.begin());
++  }
++  return projection;
++}
++
++arrow::Result<std::shared_ptr<arrow::ipc::RecordBatchFileReader>>
++OpenProjectedIpcReader(const std::shared_ptr<arrow::io::RandomAccessFile> &file,
++                       const std::vector<int> &included_fields) {
++  if (included_fields.empty()) {
++    return arrow::Status::Invalid(
++        "Projected IPC reader requires at least one included field");
++  }
++
++  auto options = arrow::ipc::IpcReadOptions::Defaults();
++  options.included_fields = included_fields;
++  return arrow::ipc::RecordBatchFileReader::Open(file, options);
++}
++
++
++}  // namespace
+ 
+ MmapForwardStore::MmapForwardStore(const std::string &uri) : file_path_(uri) {}
+ 
+@@ -95,53 +156,78 @@
+ 
+ arrow::Status MmapForwardStore::open_ipc(
+     const std::shared_ptr<arrow::io::RandomAccessFile> &file) {
+-  std::shared_ptr<arrow::ipc::RecordBatchFileReader> reader;
+-  arrow::Result<std::shared_ptr<arrow::ipc::RecordBatchFileReader>> result =
+-      arrow::ipc::RecordBatchFileReader::Open(file);
+-  ARROW_RETURN_NOT_OK(result.status());
+-  reader = std::move(result).ValueOrDie();
+-  ipc_file_reader_ = std::move(reader);
+-  PARQUET_ASSIGN_OR_THROW(table_, ipc_file_reader_->ToTable());
+-
+-  if (table_->num_columns() == 0) {
++  auto reader_result = arrow::ipc::RecordBatchFileReader::Open(file);
++  ARROW_RETURN_NOT_OK(reader_result.status());
++  auto ipc_reader = std::move(reader_result).ValueOrDie();
++  physic_schema_ = ipc_reader->schema();
++  {
++    std::lock_guard<std::mutex> lock(table_mutex_);
++    ipc_file_reader_ = std::move(ipc_reader);
++    table_.reset();
++  }
++  if (!physic_schema_ || physic_schema_->num_fields() == 0) {
+     return arrow::Status::Invalid("IPC file has no columns");
+   }
+ 
+-  auto chunked_array = table_->column(0);
+-  for (int i = 0; i < chunked_array->num_chunks(); ++i) {
+-    auto chunk = chunked_array->chunk(i);
++  // Read only the first field to establish record-batch row boundaries. The
++  // full-schema reader above retains footer/schema metadata for explicit
++  // get_table() calls, but does not materialize any record-batch arrays.
++  auto row_count_reader_result =
++      OpenProjectedIpcReader(file, std::vector<int>{0});
++  ARROW_RETURN_NOT_OK(row_count_reader_result.status());
++  auto row_count_reader = std::move(row_count_reader_result).ValueOrDie();
++
++  num_rows_ = 0;
++  chunk_index_map_.clear();
++  fixed_batch_size_ = -1;
++  is_fixed_batch_size_ = true;
++  const int num_record_batches = ipc_file_reader_->num_record_batches();
++  for (int i = 0; i < num_record_batches; ++i) {
++    auto batch_result = row_count_reader->ReadRecordBatch(i);
++    ARROW_RETURN_NOT_OK(batch_result.status());
++    auto batch = std::move(batch_result).ValueOrDie();
++    if (batch->num_columns() != 1) {
++      return arrow::Status::Invalid(
++          "Projected IPC row-count batch has %d columns", batch->num_columns());
++    }
+ 
+-    if (chunk->length() == 0) {
++    const int64_t batch_length = batch->num_rows();
++    if (batch_length == 0) {
+       return arrow::Status::Invalid("Encountered empty chunk at index %d", i);
+     }
+-
+-    chunk_index_map_.emplace_back(num_rows_, num_rows_ + chunk->length() - 1);
+-    num_rows_ += chunk->length();
++    chunk_index_map_.emplace_back(num_rows_, num_rows_ + batch_length - 1);
++    num_rows_ += batch_length;
+ 
+     // All non-last chunks must have the same size. The last chunk may be
+     // smaller, but a larger last chunk also requires the general lookup path.
+     if (fixed_batch_size_ == -1) {
+-      fixed_batch_size_ = chunk->length();
+-    } else if (fixed_batch_size_ != chunk->length()) {
+-      if (i != chunked_array->num_chunks() - 1 ||
+-          chunk->length() > fixed_batch_size_) {
++      fixed_batch_size_ = batch_length;
++    } else if (fixed_batch_size_ != batch_length) {
++      if (i != num_record_batches - 1 || batch_length > fixed_batch_size_) {
+         is_fixed_batch_size_ = false;
+       }
+     }
+   }
+ 
+-  physic_schema_ = ipc_file_reader_->schema();
+   LOG_INFO(
+       "Opened IPC with %lld rows, %d cols, %d chunks, is_fixed_batch_size[%d] "
+       "fixed_batch_size[%lld] physic_schema: %s",
+       static_cast<long long>(num_rows_), physic_schema_->num_fields(),
+-      chunked_array->num_chunks(), is_fixed_batch_size_,
++      num_record_batches, is_fixed_batch_size_,
+       static_cast<long long>(fixed_batch_size_),
+       physic_schema_->ToString().c_str());
+ 
+   return arrow::Status::OK();
+ }
+ 
++TablePtr MmapForwardStore::get_table() {
++  std::lock_guard<std::mutex> lock(table_mutex_);
++  if (!table_ && ipc_file_reader_) {
++    PARQUET_ASSIGN_OR_THROW(table_, ipc_file_reader_->ToTable());
++  }
++  return table_;
++}
++
+ bool MmapForwardStore::validate(const std::vector<std::string> &columns) const {
+   if (columns.empty()) {
+     LOG_ERROR("Empty columns");
+@@ -179,22 +265,36 @@
+ 
+ RecordBatchReaderPtr MmapForwardStore::scan_ipc(
+     const std::vector<std::string> &columns) {
+-  std::vector<int> col_indices;
+-  for (auto &column : columns) {
+-    int idx = physic_schema_->GetFieldIndex(column);
+-    if (idx == -1) continue;
+-    col_indices.push_back(idx);
++  auto projection_result = MakeIpcProjection(physic_schema_, columns);
++  if (!projection_result.ok()) {
++    LOG_ERROR("Failed to build IPC projection: %s",
++              projection_result.status().ToString().c_str());
++    return nullptr;
+   }
++  auto projection = std::move(projection_result).ValueOrDie();
+ 
+-  auto result = table_->SelectColumns(col_indices);
+-  if (!result.ok()) {
+-    LOG_ERROR("Failed to select columns: %s",
+-              result.status().message().c_str());
++  // An empty projection is used only for a LOCAL_ROW_ID-only scan. Read one
++  // small field to retain batch lengths while returning zero-column batches.
++  auto included_fields = projection.included_fields;
++  if (included_fields.empty()) included_fields.push_back(0);
++  auto reader_result = OpenProjectedIpcReader(file_, included_fields);
++  if (!reader_result.ok()) {
++    LOG_ERROR("Failed to open projected IPC scan: %s",
++              reader_result.status().ToString().c_str());
+     return nullptr;
+   }
+-  auto sub_table = std::move(result).ValueOrDie();
+ 
+-  return std::make_shared<arrow::TableBatchReader>(sub_table);
++  std::vector<std::shared_ptr<arrow::Field>> fields;
++  fields.reserve(columns.size());
++  for (const auto &column : columns) {
++    if (column == LOCAL_ROW_ID) continue;
++    fields.push_back(
++        physic_schema_->field(physic_schema_->GetFieldIndex(column)));
++  }
++
++  return std::make_shared<IPCRecordBatchReader>(
++      std::move(reader_result).ValueOrDie(), arrow::schema(fields),
++      std::move(projection.output_to_projected));
+ }
+ 
+ TablePtr MmapForwardStore::fetch_parquet(
+@@ -383,81 +483,204 @@
+ 
+ TablePtr MmapForwardStore::fetch_ipc(const std::vector<std::string> &columns,
+                                      const std::vector<int> &indices) {
+-  std::vector<std::pair<int64_t, int64_t>> indices_in_table;
+-  auto chunked_array = table_->column(0);
+-  for (const auto &target_index : indices) {
+-    int target_chunk_index = -1;
+-    int64_t offset_in_chunk = -1;
+-    if (find_target_chunk(target_index, chunked_array->num_chunks(),
+-                          &target_chunk_index, &offset_in_chunk)) {
+-      indices_in_table.emplace_back(target_chunk_index, offset_in_chunk);
+-    } else {
+-      LOG_ERROR("Failed to find target chunk for index %d", target_index);
++  auto projection_result = MakeIpcProjection(physic_schema_, columns);
++  if (!projection_result.ok()) {
++    LOG_ERROR("Failed to build IPC projection: %s",
++              projection_result.status().ToString().c_str());
++    return nullptr;
++  }
++  auto projection = std::move(projection_result).ValueOrDie();
++
++  std::vector<std::vector<std::pair<size_t, int64_t>>> rows_by_batch(
++      chunk_index_map_.size());
++  for (size_t output_row = 0; output_row < indices.size(); ++output_row) {
++    int batch_index = -1;
++    int64_t row_in_batch = -1;
++    if (!find_target_chunk(indices[output_row],
++                           static_cast<int>(rows_by_batch.size()), &batch_index,
++                           &row_in_batch)) {
++      LOG_ERROR("Failed to find target chunk for index %d",
++                indices[output_row]);
++      return nullptr;
++    }
++    rows_by_batch[batch_index].emplace_back(output_row, row_in_batch);
++  }
++
++  std::vector<std::vector<std::shared_ptr<arrow::Array>>>
++      projected_chunks_by_field(projection.included_fields.size());
++  std::vector<std::pair<int64_t, int64_t>> projected_indices(indices.size(),
++                                                             {-1, -1});
++  if (!projection.included_fields.empty()) {
++    auto reader_result =
++        OpenProjectedIpcReader(file_, projection.included_fields);
++    if (!reader_result.ok()) {
++      LOG_ERROR("Failed to open projected IPC fetch: %s",
++                reader_result.status().ToString().c_str());
++      return nullptr;
++    }
++    auto reader = std::move(reader_result).ValueOrDie();
++
++    int64_t projected_chunk_index = 0;
++    for (size_t batch_index = 0; batch_index < rows_by_batch.size();
++         ++batch_index) {
++      const auto &batch_rows = rows_by_batch[batch_index];
++      if (batch_rows.empty()) continue;
++
++      auto batch_result =
++          reader->ReadRecordBatch(static_cast<int>(batch_index));
++      if (!batch_result.ok()) {
++        LOG_ERROR("Failed to read projected IPC batch %zu: %s", batch_index,
++                  batch_result.status().ToString().c_str());
++        return nullptr;
++      }
++      auto batch = std::move(batch_result).ValueOrDie();
++      if (batch->num_columns() !=
++          static_cast<int>(projection.included_fields.size())) {
++        LOG_ERROR("Projected IPC batch has unexpected column count: %d",
++                  batch->num_columns());
++        return nullptr;
++      }
++      for (int field = 0; field < batch->num_columns(); ++field) {
++        projected_chunks_by_field[field].push_back(batch->column(field));
++      }
++
++      for (const auto &[output_row, row_in_batch] : batch_rows) {
++        if (row_in_batch < 0 || row_in_batch >= batch->num_rows()) {
++          LOG_ERROR("Invalid row offset %lld in IPC batch %zu",
++                    static_cast<long long>(row_in_batch), batch_index);
++          return nullptr;
++        }
++        projected_indices[output_row] = {projected_chunk_index, row_in_batch};
++      }
++      projected_chunk_index++;
++    }
++    if (std::any_of(projected_indices.begin(), projected_indices.end(),
++                    [](const auto &index) { return index.first < 0; })) {
++      LOG_ERROR("Projected IPC fetch did not map every requested row");
+       return nullptr;
+     }
+   }
+ 
+   std::vector<std::shared_ptr<arrow::ChunkedArray>> result_columns;
+   std::vector<std::shared_ptr<arrow::Field>> result_fields;
++  result_columns.reserve(columns.size());
++  result_fields.reserve(columns.size());
+ 
+-  for (size_t i = 0; i < columns.size(); ++i) {
+-    if (columns[i] == LOCAL_ROW_ID) {
+-      std::shared_ptr<arrow::Array> array;
++  for (size_t output_column = 0; output_column < columns.size();
++       ++output_column) {
++    if (columns[output_column] == LOCAL_ROW_ID) {
++      std::vector<uint64_t> row_ids(indices.begin(), indices.end());
+       arrow::UInt64Builder builder;
+-      std::vector<uint64_t> u64_indices(indices.begin(), indices.end());
+-      auto status = builder.AppendValues(u64_indices);
++      auto status = builder.AppendValues(row_ids);
+       if (!status.ok()) {
+         LOG_ERROR("Failed to append values to UInt64Builder: %s",
+                   status.ToString().c_str());
+         return nullptr;
+       }
+-
++      std::shared_ptr<arrow::Array> array;
+       status = builder.Finish(&array);
+       if (!status.ok()) {
+         LOG_ERROR("Failed to finish UInt64Builder: %s",
+                   status.ToString().c_str());
+         return nullptr;
+       }
+-
+       result_columns.push_back(std::make_shared<arrow::ChunkedArray>(array));
+       result_fields.push_back(
+           arrow::field(LOCAL_ROW_ID, arrow::uint64(), false));
+-    } else {
+-      std::shared_ptr<arrow::Array> array;
+-      auto col_array = table_->GetColumnByName(columns[i]);
+-      auto status =
+-          BuildArrayFromIndicesWithType(col_array, indices_in_table, &array);
+-      if (!status.ok()) {
+-        LOG_ERROR("BuildArrayFromIndices failed: %s",
+-                  status.ToString().c_str());
+-        return nullptr;
+-      }
+-      result_columns.push_back(std::make_shared<arrow::ChunkedArray>(array));
+-      result_fields.push_back(physic_schema_->GetFieldByName(columns[i]));
++      continue;
++    }
++
++    const int field_index =
++        physic_schema_->GetFieldIndex(columns[output_column]);
++    const int projected_field = projection.output_to_projected[output_column];
++    auto projected_array = std::make_shared<arrow::ChunkedArray>(
++        projected_chunks_by_field[projected_field]);
++    std::shared_ptr<arrow::Array> array;
++    auto status = BuildArrayFromIndicesWithType(projected_array,
++                                                projected_indices, &array);
++    if (!status.ok()) {
++      LOG_ERROR("Failed to build projected IPC array for %s: %s",
++                columns[output_column].c_str(), status.ToString().c_str());
++      return nullptr;
+     }
++    result_columns.push_back(std::make_shared<arrow::ChunkedArray>(array));
++    result_fields.push_back(physic_schema_->field(field_index));
+   }
+ 
+-  auto result_schema = std::make_shared<arrow::Schema>(result_fields);
+-  return arrow::Table::Make(result_schema, result_columns, indices.size());
++  return arrow::Table::Make(arrow::schema(result_fields), result_columns,
++                            static_cast<int64_t>(indices.size()));
+ }
+ 
+ ExecBatchPtr MmapForwardStore::fetch_ipc(
+     const std::vector<std::string> &columns, int index) {
+-  // Extract scalars
++  auto projection_result = MakeIpcProjection(physic_schema_, columns);
++  if (!projection_result.ok()) {
++    LOG_ERROR("Failed to build IPC projection: %s",
++              projection_result.status().ToString().c_str());
++    return nullptr;
++  }
++  auto projection = std::move(projection_result).ValueOrDie();
++
++  std::shared_ptr<arrow::RecordBatch> batch;
++  int64_t row_in_batch = -1;
++  if (!projection.included_fields.empty()) {
++    int batch_index = -1;
++    if (!find_target_chunk(index, static_cast<int>(chunk_index_map_.size()),
++                           &batch_index, &row_in_batch)) {
++      LOG_ERROR("Failed to find target chunk for index %d", index);
++      return nullptr;
++    }
++
++    auto reader_result =
++        OpenProjectedIpcReader(file_, projection.included_fields);
++    if (!reader_result.ok()) {
++      LOG_ERROR("Failed to open projected IPC fetch: %s",
++                reader_result.status().ToString().c_str());
++      return nullptr;
++    }
++    auto reader = std::move(reader_result).ValueOrDie();
++    auto batch_result = reader->ReadRecordBatch(batch_index);
++    if (!batch_result.ok()) {
++      LOG_ERROR("Failed to read projected IPC batch %d: %s", batch_index,
++                batch_result.status().ToString().c_str());
++      return nullptr;
++    }
++    batch = std::move(batch_result).ValueOrDie();
++    if (batch->num_columns() !=
++        static_cast<int>(projection.included_fields.size())) {
++      LOG_ERROR("Projected IPC batch has unexpected column count: %d",
++                batch->num_columns());
++      return nullptr;
++    }
++  }
++
+   std::vector<arrow::Datum> scalars;
+   scalars.reserve(columns.size());
+-  for (size_t col_idx = 0; col_idx < columns.size(); ++col_idx) {
+-    //! NOTICE: no need to check LOCAL_ROW_ID here
+-    int field_index = table_->schema()->GetFieldIndex(columns[col_idx]);
+-    auto chunked_array = table_->column(field_index);
+-    auto scalar_result = chunked_array->GetScalar(index);
+-    if (scalar_result.ok()) {
+-      scalars.push_back(scalar_result.ValueOrDie());
+-    } else {
+-      LOG_ERROR("Get scalar failed for column %zu, row %d: %s", col_idx, index,
++  for (size_t output_column = 0; output_column < columns.size();
++       ++output_column) {
++    if (columns[output_column] == LOCAL_ROW_ID) {
++      scalars.emplace_back(
++          std::make_shared<arrow::UInt64Scalar>(static_cast<uint64_t>(index)));
++      continue;
++    }
++
++    const int projected_field = projection.output_to_projected[output_column];
++    if (!batch || projected_field < 0 || row_in_batch < 0 ||
++        row_in_batch >= batch->num_rows() ||
++        projected_field >= batch->num_columns()) {
++      LOG_ERROR("Invalid projected IPC row/field for index %d, column %zu",
++                index, output_column);
++      return nullptr;
++    }
++    auto scalar_result =
++        batch->column(projected_field)->GetScalar(row_in_batch);
++    if (!scalar_result.ok()) {
++      LOG_ERROR("Failed to get projected IPC scalar for column %zu, row %d: %s",
++                output_column, index,
+                 scalar_result.status().ToString().c_str());
+       return nullptr;
+     }
++    scalars.emplace_back(std::move(scalar_result).ValueOrDie());
+   }
+ 
+   return std::make_shared<arrow::compute::ExecBatch>(std::move(scalars), 1);
+--- a/src/db/index/storage/mmap_forward_store.h
++++ b/src/db/index/storage/mmap_forward_store.h
+@@ -15,6 +15,7 @@
+ 
+ #include <iostream>
+ #include <memory>
++#include <mutex>
+ #include <string>
+ #include <unordered_map>
+ #include <unordered_set>
+@@ -78,9 +79,7 @@
+     return physic_schema_;
+   }
+ 
+-  TablePtr get_table() override {
+-    return table_;
+-  }
++  TablePtr get_table() override;
+ 
+  private:
+   /// Validate that the requested columns exist in the schema
+@@ -193,6 +192,7 @@
+   std::shared_ptr<arrow::ipc::RecordBatchFileReader> ipc_file_reader_;
+ 
+   std::shared_ptr<arrow::Table> table_;
++  std::mutex table_mutex_;
+ 
+   std::vector<std::pair<int64_t, int64_t>> chunk_index_map_;
+ 
+--- a/src/db/index/storage/lazy_record_batch_reader.h
++++ b/src/db/index/storage/lazy_record_batch_reader.h
+@@ -26,22 +26,12 @@
+  public:
+   IPCRecordBatchReader(
+       std::shared_ptr<arrow::ipc::RecordBatchFileReader> reader,
+-      const std::vector<std::string> &columns,
+-      std::shared_ptr<arrow::Schema> schema)
++      std::shared_ptr<arrow::Schema> projected_schema,
++      std::vector<int> output_to_projected)
+       : reader_(std::move(reader)),
+-        schema_(std::move(schema)),
+-        columns_(columns) {
+-    std::vector<std::shared_ptr<arrow::Field>> fields;
+-    for (const auto &col : columns) {
+-      int index = schema_->GetFieldIndex(col);
+-      if (index != -1) {
+-        fields.push_back(schema_->field(index));
+-        col_indices_.push_back(index);
+-      }
+-    }
+-    projected_schema_ = arrow::schema(fields);
+-    num_record_batches_ = reader_->num_record_batches();
+-  }
++        projected_schema_(std::move(projected_schema)),
++        output_to_projected_(std::move(output_to_projected)),
++        num_record_batches_(reader_->num_record_batches()) {}
+ 
+   std::shared_ptr<arrow::Schema> schema() const override {
+     return projected_schema_;
+@@ -53,31 +43,39 @@
+       return arrow::Status::OK();
+     }
+ 
+-    ARROW_ASSIGN_OR_RAISE(auto full_batch,
++    ARROW_ASSIGN_OR_RAISE(auto projected_batch,
+                           reader_->ReadRecordBatch(current_batch_));
+     current_batch_++;
+ 
+-    std::vector<std::shared_ptr<arrow::Array>> projected_arrays;
+-    for (int index : col_indices_) {
+-      projected_arrays.push_back(full_batch->column(index));
++    std::vector<std::shared_ptr<arrow::Array>> output_arrays;
++    output_arrays.reserve(projected_schema_->num_fields());
++    for (const int projected_index : output_to_projected_) {
++      if (projected_index < 0) continue;
++      if (projected_index >= projected_batch->num_columns()) {
++        return arrow::Status::Invalid(
++            "IPC projected field index out of range: ", projected_index);
++      }
++      output_arrays.push_back(projected_batch->column(projected_index));
++    }
++    if (output_arrays.size() !=
++        static_cast<size_t>(projected_schema_->num_fields())) {
++      return arrow::Status::Invalid(
++          "IPC projection columns do not match projected schema");
+     }
+ 
+-    *batch = arrow::RecordBatch::Make(projected_schema_, full_batch->num_rows(),
+-                                      projected_arrays);
++    *batch = arrow::RecordBatch::Make(
++        projected_schema_, projected_batch->num_rows(), output_arrays);
+     return arrow::Status::OK();
+   }
+ 
+  private:
+   std::shared_ptr<arrow::ipc::RecordBatchFileReader> reader_;
+-  std::shared_ptr<arrow::Schema> schema_;
+   std::shared_ptr<arrow::Schema> projected_schema_;
+-  std::vector<std::string> columns_;
+-  std::vector<int> col_indices_;
++  std::vector<int> output_to_projected_;
+   int current_batch_ = 0;
+   int num_record_batches_ = 0;
+ };
+ 
+-
+ class ParquetRecordBatchReader : public arrow::RecordBatchReader {
+  public:
+   ParquetRecordBatchReader(std::unique_ptr<parquet::arrow::FileReader> &reader,
+--- a/tests/db/index/storage/mmap_store_test.cc
++++ b/tests/db/index/storage/mmap_store_test.cc
+@@ -113,6 +113,67 @@
+   ASSERT_EQ(batch_count, 4);
+ }
+ 
++TEST_F(MmapStoreTest, IPCProjectedReadKeepsFullTableLazy) {
++  auto ipc_store = std::make_shared<MmapForwardStore>(ipc_path);
++  ASSERT_TRUE(ipc_store->open().ok());
++  ASSERT_EQ(ipc_store->table_, nullptr);
++
++  auto fetched = ipc_store->fetch({"name", "id"}, {6, 0, 3, 6});
++  ASSERT_NE(fetched, nullptr);
++  ASSERT_EQ(fetched->num_columns(), 2);
++  ASSERT_EQ(fetched->num_rows(), 4);
++  EXPECT_EQ(fetched->schema()->field(0)->name(), "name");
++  EXPECT_EQ(fetched->schema()->field(1)->name(), "id");
++  auto ids = std::dynamic_pointer_cast<arrow::Int32Array>(
++      fetched->column(1)->chunk(0));
++  ASSERT_NE(ids, nullptr);
++  EXPECT_EQ(ids->Value(0), 7);
++  EXPECT_EQ(ids->Value(1), 1);
++  EXPECT_EQ(ids->Value(2), 4);
++  EXPECT_EQ(ids->Value(3), 7);
++  EXPECT_EQ(ipc_store->table_, nullptr);
++
++  auto table_reader = ipc_store->scan({"score", "id"});
++  ASSERT_NE(table_reader, nullptr);
++  EXPECT_EQ(table_reader->schema()->field(0)->name(), "score");
++  EXPECT_EQ(table_reader->schema()->field(1)->name(), "id");
++  int total_rows = 0;
++  while (true) {
++    std::shared_ptr<arrow::RecordBatch> batch;
++    ASSERT_TRUE(table_reader->ReadNext(&batch).ok());
++    if (batch == nullptr) break;
++    ASSERT_EQ(batch->num_columns(), 2);
++    total_rows += static_cast<int>(batch->num_rows());
++  }
++  EXPECT_EQ(total_rows, 10);
++  EXPECT_EQ(ipc_store->table_, nullptr);
++
++  auto full_table = ipc_store->get_table();
++  ASSERT_NE(full_table, nullptr);
++  EXPECT_EQ(full_table, ipc_store->table_);
++
++  ASSERT_TRUE(ipc_store->open().ok());
++  EXPECT_EQ(ipc_store->table_, nullptr);
++}
++
++TEST_F(MmapStoreTest, IPCSingleFetchWithLocalRowID) {
++  auto ipc_store = std::make_shared<MmapForwardStore>(ipc_path);
++  ASSERT_TRUE(ipc_store->open().ok());
++
++  auto batch = ipc_store->fetch({LOCAL_ROW_ID, "id"}, 3);
++  ASSERT_NE(batch, nullptr);
++  ASSERT_EQ(batch->values.size(), 2);
++  auto local_id =
++      std::dynamic_pointer_cast<arrow::UInt64Scalar>(batch->values[0].scalar());
++  auto id =
++      std::dynamic_pointer_cast<arrow::Int32Scalar>(batch->values[1].scalar());
++  ASSERT_NE(local_id, nullptr);
++  ASSERT_NE(id, nullptr);
++  EXPECT_EQ(local_id->value, 3);
++  EXPECT_EQ(id->value, 4);
++  EXPECT_EQ(ipc_store->table_, nullptr);
++}
++
+ TEST_F(MmapStoreTest, IPCFetchWithLocalRowID) {
+   auto ipc_store = std::make_shared<MmapForwardStore>(ipc_path);
+   ASSERT_TRUE(ipc_store->open().ok());

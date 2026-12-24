@@ -1,0 +1,138 @@
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -145,6 +145,64 @@
+   }
+   return calls.fetch_add(1, std::memory_order_relaxed) + 1 == target;
+ }
++
++bool dense_persisted_doc_id_range(const SegmentMeta &meta, uint64_t *min_doc_id,
++                                  uint64_t *max_doc_id, uint64_t *doc_count,
++                                  size_t *block_count) {
++  const uint64_t expected_doc_count = meta.doc_count();
++  bool have_range = false;
++  uint64_t dense_min_doc_id = 0;
++  uint64_t dense_max_doc_id = 0;
++  uint64_t dense_doc_count = 0;
++  size_t dense_block_count = 0;
++  for (const auto &block : meta.persisted_blocks()) {
++    if (block.type() != BlockType::SCALAR) {
++      continue;
++    }
++    const uint64_t block_doc_count = block.doc_count();
++    if (!block.contain_column(GLOBAL_DOC_ID)) {
++      if (block_doc_count != 0) {
++        return false;
++      }
++      continue;
++    }
++    if (block_doc_count == 0) {
++      continue;
++    }
++    const uint64_t block_min_doc_id = block.min_doc_id();
++    const uint64_t block_max_doc_id = block.max_doc_id();
++    if (block_max_doc_id < block_min_doc_id ||
++        block_max_doc_id - block_min_doc_id != block_doc_count - 1 ||
++        dense_doc_count > expected_doc_count ||
++        block_doc_count > expected_doc_count - dense_doc_count) {
++      return false;
++    }
++    if (!have_range) {
++      dense_min_doc_id = block_min_doc_id;
++      have_range = true;
++    } else if (dense_max_doc_id == std::numeric_limits<uint64_t>::max() ||
++               block_min_doc_id != dense_max_doc_id + 1) {
++      return false;
++    }
++    dense_max_doc_id = block_max_doc_id;
++    dense_doc_count += block_doc_count;
++    ++dense_block_count;
++  }
++  if (dense_doc_count != expected_doc_count ||
++      (expected_doc_count != 0 &&
++       (!have_range || dense_min_doc_id != meta.min_doc_id() ||
++        dense_max_doc_id != meta.max_doc_id())) ||
++      (expected_doc_count == 0 && have_range)) {
++    return false;
++  }
++  *min_doc_id = dense_min_doc_id;
++  *max_doc_id = dense_max_doc_id;
++  *doc_count = dense_doc_count;
++  if (block_count != nullptr) {
++    *block_count = dense_block_count;
++  }
++  return true;
++}
+ }  // namespace
+ 
+ void global_init() {
+@@ -820,14 +878,19 @@
+   if (!filter) {
+     return segment_meta_->doc_count();
+   }
+-  // DeleteStore filters cover the segment's global doc-id range; use the
+-  // delete bitmap's range cardinality instead of materializing doc_ids_ or
+-  // scanning every row for maintenance/statistics.
++  // The delete bitmap's range cardinality is exact only when the segment's
++  // persisted global doc IDs cover that whole range. Compaction can preserve
++  // gaps, so sparse segments must count only IDs actually present.
+   if (auto *delete_filter = dynamic_cast<DeleteStore::Filter *>(filter.get())) {
+-    const uint64_t physical = segment_meta_->doc_count();
+-    const uint64_t deleted = delete_filter->range_count(
+-        segment_meta_->min_doc_id(), segment_meta_->max_doc_id());
+-    return deleted >= physical ? 0 : physical - deleted;
++    uint64_t min_doc_id = 0;
++    uint64_t max_doc_id = 0;
++    uint64_t physical = 0;
++    if (dense_persisted_doc_id_range(*segment_meta_, &min_doc_id, &max_doc_id,
++                                     &physical, nullptr)) {
++      const uint64_t deleted =
++          delete_filter->range_count(min_doc_id, max_doc_id);
++      return deleted >= physical ? 0 : physical - deleted;
++    }
+   }
+   ensure_doc_ids_loaded();
+   uint64_t doc_count = doc_ids_.size();
+@@ -5626,6 +5689,7 @@
+ }
+ 
+ void SegmentImpl::ensure_doc_ids_loaded() const {
++  native_access_trace::Phase access_phase("doc_ids_load");
+   if (doc_ids_loaded_) {
+     return;
+   }
+@@ -5633,6 +5697,34 @@
+   if (doc_ids_loaded_) {
+     return;
+   }
++
++  // On read-only segments, reconstruct a dense global-doc-id lookup vector
++  // from persisted metadata instead of opening and scanning every forward IPC
++  // block. Sparse or incomplete metadata retains the ordinary scan fallback.
++  uint64_t dense_min_doc_id = 0;
++  uint64_t dense_max_doc_id = 0;
++  uint64_t dense_doc_count = 0;
++  size_t dense_block_count = 0;
++  if (options_.read_only_ && doc_ids_.empty() &&
++      dense_persisted_doc_id_range(*segment_meta_, &dense_min_doc_id,
++                                   &dense_max_doc_id, &dense_doc_count,
++                                   &dense_block_count)) {
++    doc_ids_.reserve(static_cast<size_t>(dense_doc_count));
++    for (uint64_t offset = 0; offset < dense_doc_count; ++offset) {
++      doc_ids_.push_back(dense_min_doc_id + offset);
++    }
++    doc_ids_loaded_ = true;
++    if (native_access_trace::enabled()) {
++      std::ostringstream details;
++      details << "segment=" << id() << " rows=" << dense_doc_count
++              << " min_doc_id=" << dense_min_doc_id
++              << " max_doc_id=" << dense_max_doc_id
++              << " blocks=" << dense_block_count;
++      native_access_trace::record("doc_ids_dense_synthesized", details.str());
++    }
++    return;
++  }
++
+   doc_ids_.reserve(segment_meta_->doc_count());
+   size_t store_index = 0;
+   for (const auto &block : segment_meta_->persisted_blocks()) {

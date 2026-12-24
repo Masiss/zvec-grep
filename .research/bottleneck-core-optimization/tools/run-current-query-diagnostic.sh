@@ -6,6 +6,10 @@ bin=${2:?usage: run-initial-query-diagnostic.sh on|off TEST_BINARY [RUN_ID]}
 run_id=${3:-b1-ricons-round21}
 [[ "$mode" == on || "$mode" == off ]] || { echo "mode must be on or off" >&2; exit 2; }
 [[ "$run_id" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "invalid run id" >&2; exit 2; }
+route_mode=${ZG_MEASURE_ROUTE_MODE:-combined}
+[[ "$route_mode" == combined || "$route_mode" == fts || "$route_mode" == vector ]] || { echo "route mode must be combined, fts, or vector" >&2; exit 2; }
+native_trace=${ZG_MEASURE_NATIVE_TRACE:-0}
+[[ "$native_trace" == 0 || "$native_trace" == 1 ]] || { echo "ZG_MEASURE_NATIVE_TRACE must be 0 or 1" >&2; exit 2; }
 
 R=/home/masis/src/zvec-grep-perf-open-20261220
 SDK=${ZVEC_LIB_DIR_OVERRIDE:-$R/.tmp/build/round21-sdk}
@@ -21,8 +25,8 @@ MEASURE_SECONDS=${ZG_MEASURE_SECONDS:-4}
 (( MEASURE_SECONDS <= 60 )) || { echo "ZG_MEASURE_SECONDS must be <= 60" >&2; exit 2; }
 TIMEOUT_SECONDS=$((MEASURE_SECONDS + 18))
 SAMPLE_LIMIT=$((MEASURE_SECONDS + 5))
-INDEX_ROOT=/home/masis/itc/HIS_EMR
-QUERY_ROOT=/home/masis/itc/Ricons
+INDEX_ROOT=${ZG_MEASURE_INDEX_ROOT:-/home/masis/itc/HIS_EMR}
+QUERY_ROOT=${ZG_MEASURE_QUERY_ROOT:-/home/masis/itc/Ricons}
 INDEX="$QUERY_ROOT/.zvec-grep"
 QUERY='pdf export controller'
 MODEL_CACHE=/home/masis/.zvec-grep/models
@@ -40,7 +44,8 @@ case "$bin" in
 esac
 [[ -d "$INDEX_ROOT" && -f "$INDEX/manifest.json" && -d "$INDEX/index" ]]
 manifest_sha=$(sha256sum "$INDEX/manifest.json" | awk '{print $1}')
-[[ "$manifest_sha" == "ff4b572cd5e1af1469ce07810642cf4e2f6f66c5a5c2ff3f3ac07ef171ef2387" ]] || { echo "canonical manifest changed from frozen Ricons state" >&2; exit 2; }
+expected_manifest_sha=${ZG_MEASURE_EXPECTED_MANIFEST_SHA:-ff4b572cd5e1af1469ce07810642cf4e2f6f66c5a5c2ff3f3ac07ef171ef2387}
+[[ "$manifest_sha" == "$expected_manifest_sha" ]] || { echo "canonical manifest changed from expected Ricons state: $manifest_sha" >&2; exit 2; }
 [[ -f "$SDK/libzvec_c_api.so" ]] || { echo "missing candidate SDK library: $SDK/libzvec_c_api.so" >&2; exit 2; }
 python3 - "$INDEX/manifest.json" <<'PYMANIFEST'
 import json, sys
@@ -128,8 +133,8 @@ model_snapshot "$OUT/model-before.txt"
 canonical_snapshot "$OUT/canonical-before.txt"
 INDEX_SNAPSHOT_HELPER="$R/.research/perf-roi-20261222/tools/snapshot-index-content.py"
 python3 "$INDEX_SNAPSHOT_HELPER" capture "$INDEX" "$OUT/index-content-before.json"
-printf 'run_id=%s\nmode=%s\nstage_trace=%s\nquery_root=%s\nindex_root=%s\nreceipt_root=%s\nrefresh=off\nindexing=skipped\nmodel_cache=%s\nseconds=%s\nquery=%s\nsdk=%s\nclose_guard=static dirty-only Round21 patch; runtime ZG_NATIVE_HNSW_NO_DIRTY_CLOSE is unsupported\n' \
-  "$run_id" "$mode" "${ZG_MEASURE_STAGE_TRACE:-1}" "$QUERY_ROOT" "$INDEX_ROOT" "$RECEIPT_ROOT" "$MODEL_CACHE" "$MEASURE_SECONDS" "$QUERY" "$SDK" > "$OUT/condition.txt"
+printf 'run_id=%s\nmode=%s\nroute_mode=%s\nstage_trace=%s\nnative_trace=%s\nquery_root=%s\nindex_root=%s\nreceipt_root=%s\nrefresh=off\nindexing=skipped\nmodel_cache=%s\nseconds=%s\nquery=%s\nsdk=%s\nclose_guard=static dirty-only Round21 patch; runtime ZG_NATIVE_HNSW_NO_DIRTY_CLOSE is unsupported\n' \
+  "$run_id" "$mode" "$route_mode" "${ZG_MEASURE_STAGE_TRACE:-1}" "$native_trace" "$QUERY_ROOT" "$INDEX_ROOT" "$RECEIPT_ROOT" "$MODEL_CACHE" "$MEASURE_SECONDS" "$QUERY" "$SDK" > "$OUT/condition.txt"
 sha256sum "$SDK/libzvec_c_api.so" > "$OUT/sdk-sha256.txt"
 sha256sum "$R/.research/perf-roi-20261222/receipts/round21-hnsw-clean-close/round21-hnsw-dirty-close-guard.patch" > "$OUT/close-guard-patch-sha256.txt"
 LD_LIBRARY_PATH="$SDK${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$bin" > "$OUT/query-library-resolution.txt"
@@ -137,9 +142,10 @@ printf '%s\n' "${ZG_MEASURE_EXPECTED_TEST_BINARY:-ead15e2a22b28126dbe99b2a5ba055
 actual_bin_sha=$(sha256sum "$bin" | awk '{print $1}')
 [[ "$actual_bin_sha" == "$(cat "$OUT/expected-test-binary.sha256")" ]] || { echo "unexpected runtime test binary identity" >&2; exit 2; }
 actual_sdk_sha=$(sha256sum "$SDK/libzvec_c_api.so" | awk '{print $1}')
-[[ "$actual_sdk_sha" == "ca6bbb043a9212400369e782344895772c3beb19641da517af42ed3c50ff0463" ]] || { echo "unexpected Round21 SDK identity" >&2; exit 2; }
+expected_sdk_sha=${ZG_MEASURE_EXPECTED_SDK_SHA:-ca6bbb043a9212400369e782344895772c3beb19641da517af42ed3c50ff0463}
+[[ "$actual_sdk_sha" == "$expected_sdk_sha" ]] || { echo "unexpected SDK identity: $actual_sdk_sha" >&2; exit 2; }
 printf '%s  %s\n' "$manifest_sha" "$INDEX/manifest.json" > "$OUT/canonical-manifest.sha256"
-grep -F "$SDK/libzvec_c_api.so" "$OUT/query-library-resolution.txt" >/dev/null || { echo "runtime loader did not resolve exact Round21 SDK" >&2; exit 2; }
+grep -F "$SDK/libzvec_c_api.so" "$OUT/query-library-resolution.txt" >/dev/null || { echo "runtime loader did not resolve exact selected SDK" >&2; exit 2; }
 printf 'elapsed_s,pid,pcpu,etime,rss_kb,pss_kb,swap_kb,read_bytes,syscr,write_bytes,syscw\n' > "$OUT/process-samples.csv"
 
 common_env=(
@@ -155,8 +161,14 @@ common_env=(
   "ZVEC_LIB_DIR=$SDK"
   "LD_LIBRARY_PATH=$SDK${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 )
+if [[ "$route_mode" != combined ]]; then
+  common_env+=("ZG_MEASURE_ROUTE_MODE=$route_mode")
+fi
 if [[ "${ZG_MEASURE_STAGE_TRACE:-1}" == "1" ]]; then
   common_env+=("ZVEC_DISCOVERY_TRACE_FILE=$OUT/stage-trace.jsonl")
+fi
+if [[ "$native_trace" == "1" ]]; then
+  common_env+=("ZVEC_NATIVE_ACCESS_TRACE_FILE=$OUT/native-access.log")
 fi
 if [[ "$mode" == on ]]; then
   common_env+=(ZG_MEASURE_READ_CACHE=1)
@@ -226,9 +238,10 @@ fi
 host_snapshot "$OUT/host-after.txt"
 if [[ -s "$FIRST_RESULT_TMP" ]]; then
   first_sha=$(sha256sum "$FIRST_RESULT_TMP" | awk '{print $1}')
-  printf 'sha256=%s\nexpected_round4=%s\nraw_result_retained=false\n' "$first_sha" "dbf4e6d1574a0d7e2208c71c658245af48de3d259d59a9632b2daa40685706b2" > "$OUT/first-result.sha256"
+  expected_first_sha=${ZG_MEASURE_EXPECTED_FIRST_RESULT_SHA:-dbf4e6d1574a0d7e2208c71c658245af48de3d259d59a9632b2daa40685706b2}
+  printf 'sha256=%s\nexpected_first_result=%s\nraw_result_retained=false\n' "$first_sha" "$expected_first_sha" > "$OUT/first-result.sha256"
   rm -f "$FIRST_RESULT_TMP"
-  if [[ "$first_sha" != "dbf4e6d1574a0d7e2208c71c658245af48de3d259d59a9632b2daa40685706b2" ]]; then
+  if [[ "$first_sha" != "$expected_first_sha" ]]; then
     echo "first-result parity mismatch" >&2
     status=1
   fi

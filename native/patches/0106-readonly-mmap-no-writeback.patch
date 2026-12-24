@@ -1,0 +1,158 @@
+diff --git a/src/core/interface/index.cc b/src/core/interface/index.cc
+--- a/src/core/interface/index.cc
++++ b/src/core/interface/index.cc
+@@ -549,14 +549,18 @@
+   // storage_params.set("proxima.mmap_file.storage.segment_meta_capacity",
+   // 1024);
+ 
+-  storage_params.set(core::MMAPFILE_STORAGE_COPY_ON_WRITE,
+-                     storage_options.copy_on_write);
+-  // force_flush must be enabled with copy_on_write so that
+-  // IndexMapping::flush() actually persists data written via file_.write() to
+-  // disk; without it, data would be lost. See IndexMapping::flush() in
+-  // index_mapping.cc.
+-  storage_params.set(core::MMAPFILE_STORAGE_FORCE_FLUSH,
+-                     storage_options.copy_on_write);
++  // Read-only mmap opens must not use MAP_SHARED: native readers may update
++  // mapped bookkeeping while opening/searching, and shared writable mappings
++  // persist those bytes despite the Index-level write guards. Use MAP_PRIVATE
++  // for read-only indexes, but do not force private pages back to disk.
++  const bool copy_on_write =
++      storage_options.copy_on_write ||
++      (storage_options.type == StorageOptions::StorageType::kMMAP &&
++       storage_options.read_only);
++  const bool force_flush =
++      storage_options.copy_on_write && !storage_options.read_only;
++  storage_params.set(core::MMAPFILE_STORAGE_COPY_ON_WRITE, copy_on_write);
++  storage_params.set(core::MMAPFILE_STORAGE_FORCE_FLUSH, force_flush);
+ 
+   switch (storage_options.type) {
+     case StorageOptions::StorageType::kMMAP: {
+diff --git a/src/core/framework/index_mapping.cc b/src/core/framework/index_mapping.cc
+--- a/src/core/framework/index_mapping.cc
++++ b/src/core/framework/index_mapping.cc
+@@ -255,6 +255,12 @@
+ }
+ 
+ void IndexMapping::refresh(uint64_t check_point) {
++  // Read-only indexes use private mappings. Their in-memory bookkeeping is
++  // intentionally discarded on close, so do not recompute or publish checksums.
++  if (copy_on_write_ && !full_mode_) {
++    return;
++  }
++
+   // support add_with_id
+   for (auto item : header_addr_map_) {
+     auto header = item.second;
+@@ -515,6 +521,12 @@
+ }
+ 
+ int IndexMapping::flush() {
++  // A private read-only mapping has no writeback path. In particular, do not
++  // msync its discarded changes or attempt to extend an O_RDONLY file.
++  if (copy_on_write_ && !full_mode_) {
++    return 0;
++  }
++
+   if ((file_.size() < index_size_) && !file_.truncate(index_size_)) {
+     LOG_ERROR("Failed to truncate file size %zu, %s", index_size_,
+               ailego::FileHelper::GetLastErrorString().c_str());
+diff --git a/tests/core/interface/index_interface_test.cc b/tests/core/interface/index_interface_test.cc
+--- a/tests/core/interface/index_interface_test.cc
++++ b/tests/core/interface/index_interface_test.cc
+@@ -570,7 +570,11 @@
+       ASSERT_EQ(0, index->train());
+       ASSERT_EQ(0, index->close());
+     }
+ 
++    const std::string persisted_index_bytes =
++        ReadIndexBytesForTest(index_name);
++    ASSERT_FALSE(persisted_index_bytes.empty());
++
+     // Phase 2: reopen with COW mmap. Search and Fetch must succeed against
+     // the persisted file.
+     {
+@@ -596,6 +600,7 @@
+         ASSERT_FLOAT_EQ(1.0f, fetched_ptr[i % kDimension]);
+       }
+       ASSERT_EQ(0, index->close());
++      ASSERT_EQ(persisted_index_bytes, ReadIndexBytesForTest(index_name));
+     }
+ 
+     // Phase 3: reopen with shared mmap to confirm the file is intact after
+@@ -616,6 +621,7 @@
+       ASSERT_FALSE(result.doc_list_.empty());
+       ASSERT_EQ(113u, result.doc_list_[0].key());
+       ASSERT_EQ(0, index->close());
++      ASSERT_EQ(persisted_index_bytes, ReadIndexBytesForTest(index_name));
+     }
+ 
+     // Phase 4: repeated open/close under COW mmap must not lose entries.
+@@ -635,11 +641,11 @@
+       ASSERT_FALSE(result.doc_list_.empty());
+       ASSERT_EQ(100u + i, result.doc_list_[0].key());
+       ASSERT_EQ(0, index->close());
+-    }
+-
+-    // Phase 5: open in COW mmap (writable MAP_PRIVATE with forced flush).
+-    // Without performing writes the close path still exercises the pwrite
+-    // branch with no dirty pages, which must not corrupt the file.
++      ASSERT_EQ(persisted_index_bytes, ReadIndexBytesForTest(index_name));
++    }
++
++    // Phase 5: read-only COW mmap must discard any private mapping changes
++    // rather than writing them back to the source file.
+     {
+       auto index = IndexFactory::CreateAndInitIndex(*param);
+       ASSERT_NE(nullptr, index);
+@@ -656,6 +662,7 @@
+       ASSERT_FALSE(result.doc_list_.empty());
+       ASSERT_EQ(121u, result.doc_list_[0].key());
+       ASSERT_EQ(0, index->close());
++      ASSERT_EQ(persisted_index_bytes, ReadIndexBytesForTest(index_name));
+     }
+ 
+     // Phase 6: reopen with shared mmap to confirm Phase 5's open/close left
+@@ -677,6 +684,7 @@
+         ASSERT_EQ(100u + i, result.doc_list_[0].key());
+       }
+       ASSERT_EQ(0, index->close());
++      ASSERT_EQ(persisted_index_bytes, ReadIndexBytesForTest(index_name));
+     }
+ 
+     zvec::test_util::RemoveTestFiles(index_name);
+@@ -765,7 +773,11 @@
+       ASSERT_EQ(0, index->flush());
+       ASSERT_EQ(0, index->close());
+     }
+ 
++    const std::string persisted_flat_index_bytes =
++        ReadIndexBytesForTest(persist_index);
++    ASSERT_FALSE(persisted_flat_index_bytes.empty());
++
+     // Reopen with shared mmap: the entry written in COW mode must be durable
+     // on disk.
+     {
+@@ -788,6 +800,8 @@
+           std::get<DenseVectorBuffer>(fetched.vector_buffer).data.data());
+       ASSERT_FLOAT_EQ(1.0f, fetched_ptr[1 % kDimension]);
+       ASSERT_EQ(0, index->close());
++      ASSERT_EQ(persisted_flat_index_bytes,
++                ReadIndexBytesForTest(persist_index));
+     }
+     zvec::test_util::RemoveTestFiles(persist_index);
+   }
+diff --git a/src/include/zvec/core/interface/index_param.h b/src/include/zvec/core/interface/index_param.h
+--- a/src/include/zvec/core/interface/index_param.h
++++ b/src/include/zvec/core/interface/index_param.h
+@@ -46,8 +46,8 @@
+ 
+   // Only meaningful when type == kMMAP.
+   // false: MAP_SHARED. Writes through mmap auto-persist to the file.
+-  // true : MAP_PRIVATE on a writable file. Flush/close forces dirty pages
+-  //        back to disk via explicit pwrite.
++  // true : MAP_PRIVATE. Writable opens flush dirty pages back with pwrite;
++  //        read-only opens discard private changes.
+   bool copy_on_write = false;
+ };
+ 

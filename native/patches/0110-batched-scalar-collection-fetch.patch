@@ -1,0 +1,253 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -3724,10 +3724,34 @@
+   }
+   for (size_t segment_index = 0; segment_index < segments.size();
+        ++segment_index) {
+-    for (const size_t i : by_segment[segment_index]) {
+-      results[pks[i]] =
+-          segments[segment_index]->fetch(doc_ids[i], output_fields,
+-                                         include_vector);
++    const auto &positions = by_segment[segment_index];
++    if (positions.empty()) {
++      continue;
++    }
++
++    if (!include_vector && positions.size() > 1) {
++      std::vector<uint64_t> segment_doc_ids;
++      segment_doc_ids.reserve(positions.size());
++      for (const size_t i : positions) {
++        segment_doc_ids.push_back(doc_ids[i]);
++      }
++      auto batched_docs = segments[segment_index]->fetch_many_scalar(
++          segment_doc_ids, output_fields);
++      if (batched_docs.size() == positions.size()) {
++        for (size_t row = 0; row < positions.size(); ++row) {
++          results[pks[positions[row]]] = std::move(batched_docs[row]);
++        }
++        continue;
++      }
++      LOG_WARN(
++          "Batched scalar fetch failed for segment %zu; falling back to "
++          "single-row fetch",
++          segment_index);
++    }
++
++    for (const size_t i : positions) {
++      results[pks[i]] = segments[segment_index]->fetch(
++          doc_ids[i], output_fields, include_vector);
+     }
+   }
+ 
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -244,6 +244,10 @@
+                      std::nullopt,
+                  bool include_vector = true) override;
+ 
++  DocPtrList fetch_many_scalar(
++      const std::vector<uint64_t> &g_doc_ids,
++      const std::optional<std::vector<std::string>> &output_fields) override;
++
+   CombinedVectorColumnIndexer::Ptr get_combined_vector_indexer(
+       const std::string &field_name) const override;
+ 
+@@ -2395,6 +2399,117 @@
+   return doc;
+ }
+ 
++DocPtrList SegmentImpl::fetch_many_scalar(
++    const std::vector<uint64_t> &g_doc_ids,
++    const std::optional<std::vector<std::string>> &output_fields) {
++  DocPtrList docs(g_doc_ids.size());
++  if (g_doc_ids.empty()) {
++    return docs;
++  }
++
++  ensure_doc_ids_loaded();
++  std::shared_lock<std::shared_mutex> lock(seg_mtx_);
++
++  std::vector<int> block_doc_ids;
++  std::vector<size_t> output_positions;
++  block_doc_ids.reserve(g_doc_ids.size());
++  output_positions.reserve(g_doc_ids.size());
++  for (size_t i = 0; i < g_doc_ids.size(); ++i) {
++    const auto it =
++        std::lower_bound(doc_ids_.begin(), doc_ids_.end(), g_doc_ids[i]);
++    if (it == doc_ids_.end() || *it != g_doc_ids[i]) {
++      continue;
++    }
++    block_doc_ids.push_back(
++        static_cast<int>(std::distance(doc_ids_.begin(), it)));
++    output_positions.push_back(i);
++  }
++  if (block_doc_ids.empty()) {
++    return docs;
++  }
++
++  std::vector<std::string> forward_columns{GLOBAL_DOC_ID, USER_ID};
++  std::vector<FieldSchema::Ptr> selected_fields;
++  std::unordered_set<std::string> requested;
++  if (output_fields.has_value()) {
++    requested.insert(output_fields->begin(), output_fields->end());
++  }
++  for (const auto &field : collection_schema_->forward_fields()) {
++    if (output_fields.has_value() && !requested.count(field->name())) {
++      continue;
++    }
++    forward_columns.push_back(field->name());
++    selected_fields.push_back(field);
++  }
++
++  auto table = fetch_unsafe(forward_columns, block_doc_ids);
++  if (!table ||
++      table->num_rows() != static_cast<int64_t>(block_doc_ids.size()) ||
++      table->num_columns() != static_cast<int>(forward_columns.size())) {
++    return {};
++  }
++  auto combined_result = table->CombineChunks();
++  if (!combined_result.ok()) {
++    LOG_ERROR("Failed to combine batched fetch columns: %s",
++              combined_result.status().message().c_str());
++    return {};
++  }
++  auto combined = std::move(combined_result).ValueOrDie();
++  const int global_doc_id_index =
++      combined->schema()->GetFieldIndex(GLOBAL_DOC_ID);
++  const int uid_index = combined->schema()->GetFieldIndex(USER_ID);
++  if (global_doc_id_index < 0 || uid_index < 0 ||
++      combined->column(global_doc_id_index)->num_chunks() != 1 ||
++      combined->column(uid_index)->num_chunks() != 1) {
++    return {};
++  }
++  auto global_doc_ids = std::dynamic_pointer_cast<arrow::UInt64Array>(
++      combined->column(global_doc_id_index)->chunk(0));
++  auto uids = std::dynamic_pointer_cast<arrow::StringArray>(
++      combined->column(uid_index)->chunk(0));
++  if (!global_doc_ids || !uids ||
++      global_doc_ids->length() != static_cast<int64_t>(block_doc_ids.size()) ||
++      uids->length() != static_cast<int64_t>(block_doc_ids.size())) {
++    return {};
++  }
++
++  DocPtrList loaded;
++  loaded.reserve(block_doc_ids.size());
++  for (size_t i = 0; i < block_doc_ids.size(); ++i) {
++    const uint64_t global_doc_id = global_doc_ids->Value(i);
++    if (global_doc_id != g_doc_ids[output_positions[i]]) {
++      return {};
++    }
++    auto doc = std::make_shared<Doc>();
++    doc->set_doc_id(global_doc_id);
++    doc->set_pk(uids->GetString(static_cast<int64_t>(i)));
++    loaded.push_back(std::move(doc));
++  }
++
++  for (const auto &field : selected_fields) {
++    const int column_index = combined->schema()->GetFieldIndex(field->name());
++    if (column_index < 0 || combined->column(column_index)->num_chunks() != 1) {
++      return {};
++    }
++    auto array = combined->column(column_index)->chunk(0);
++    if (!array) {
++      return {};
++    }
++    auto status =
++        ConvertArrowColumnToDocFields(array.get(), *field, loaded.begin());
++    if (!status.ok()) {
++      LOG_ERROR("Failed to convert batched fetch column '%s': %s",
++                field->name().c_str(), status.message().c_str());
++      return {};
++    }
++  }
++
++  for (size_t i = 0; i < loaded.size(); ++i) {
++    docs[output_positions[i]] = std::move(loaded[i]);
++  }
++  return docs;
++}
++
+ CombinedVectorColumnIndexer::Ptr SegmentImpl::get_combined_vector_indexer(
+     const std::string &field_name) const {
+   ensure_vector_indexers_loaded(field_name);
+diff --git a/src/db/index/segment/segment.h b/src/db/index/segment/segment.h
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -212,6 +212,12 @@
+                              &output_fields = std::nullopt,
+                          bool include_vector = true) = 0;
+ 
++  // Fetch projected scalar documents together so persisted forward batches
++  // are decoded once per touched IPC batch instead of once per primary key.
++  virtual DocPtrList fetch_many_scalar(
++      const std::vector<uint64_t> &g_doc_ids,
++      const std::optional<std::vector<std::string>> &output_fields) = 0;
++
+   virtual TablePtr fetch(const std::vector<std::string> &columns,
+                          const std::vector<int> &segment_doc_ids) const = 0;
+ 
+diff --git a/tests/db/collection_test.cc b/tests/db/collection_test.cc
+--- a/tests/db/collection_test.cc
++++ b/tests/db/collection_test.cc
+@@ -7271,6 +7271,59 @@
+     ASSERT_FALSE(doc->has("dense_fp32"));
+   }
+ 
++  // Case 6b: multi-key scalar projection preserves duplicates and misses.
++  {
++    auto second_expected = TestHelper::CreateDoc(1, *schema);
++    const std::string second_pk = second_expected.pk();
++    auto result =
++        collection->fetch({pk, second_pk, "nonexistent_pk", pk},
++                          std::vector<std::string>{"int32", "string"}, false);
++    ASSERT_TRUE(result.has_value());
++    ASSERT_EQ(result.value().size(), 3);
++    ASSERT_EQ(result.value()["nonexistent_pk"], nullptr);
++
++    auto first = result.value()[pk];
++    ASSERT_NE(first, nullptr);
++    ASSERT_EQ(first->pk(), pk);
++    ASSERT_EQ(first->doc_id(), 0);
++    ASSERT_TRUE(first->has("int32"));
++    ASSERT_TRUE(first->has("string"));
++    ASSERT_FALSE(first->has("float"));
++    ASSERT_FALSE(first->has("dense_fp32"));
++    const auto *first_int = first->get_ref_ptr<int32_t>("int32");
++    const auto *expected_first_int = expect_doc.get_ref_ptr<int32_t>("int32");
++    ASSERT_NE(first_int, nullptr);
++    ASSERT_NE(expected_first_int, nullptr);
++    ASSERT_EQ(*first_int, *expected_first_int);
++    const auto *first_string = first->get_ref_ptr<std::string>("string");
++    const auto *expected_first_string =
++        expect_doc.get_ref_ptr<std::string>("string");
++    ASSERT_NE(first_string, nullptr);
++    ASSERT_NE(expected_first_string, nullptr);
++    ASSERT_EQ(*first_string, *expected_first_string);
++
++    auto second = result.value()[second_pk];
++    ASSERT_NE(second, nullptr);
++    ASSERT_EQ(second->pk(), second_pk);
++    ASSERT_EQ(second->doc_id(), 1);
++    ASSERT_TRUE(second->has("int32"));
++    ASSERT_TRUE(second->has("string"));
++    ASSERT_FALSE(second->has("float"));
++    ASSERT_FALSE(second->has("dense_fp32"));
++    const auto *second_int = second->get_ref_ptr<int32_t>("int32");
++    const auto *expected_second_int =
++        second_expected.get_ref_ptr<int32_t>("int32");
++    ASSERT_NE(second_int, nullptr);
++    ASSERT_NE(expected_second_int, nullptr);
++    ASSERT_EQ(*second_int, *expected_second_int);
++    const auto *second_string = second->get_ref_ptr<std::string>("string");
++    const auto *expected_second_string =
++        second_expected.get_ref_ptr<std::string>("string");
++    ASSERT_NE(second_string, nullptr);
++    ASSERT_NE(expected_second_string, nullptr);
++    ASSERT_EQ(*second_string, *expected_second_string);
++  }
++
+   // Case 7: include_vector = true -> vector fields returned
+   {
+     auto result = collection->fetch({pk}, std::nullopt, true);
