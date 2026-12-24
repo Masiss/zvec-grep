@@ -26,19 +26,19 @@ query), 385 per-segment recall events, and 350 post-top-k fetch events. Thus
 warm queries do not repeatedly open/remap these 20 files; per-index Flat search
 remains the recurring native work.
 
-The active engine schema uses `IndexParams::flat(metric)` in
-`crates/zg-engine/src/storage/fragments/helpers.rs`. The Proxima Flat search
-path scores every vector in each feature segment before retaining its local
-`topk` (`flat_searcher_context.h::search_column_nofilter`), so exhaustive
-scoring is required by the current exact-Flat semantics; lowering the recall
-depth or substituting an approximate index is not proposed. Search contexts are
-thread-local and rebound when a different FlatSearcher is used; mmap segment
-clone shares the underlying mapping. This rebind is a smaller allocation/setup
-candidate, but it has not been timed independently and is not yet justified as
-a change.
+Round49’s open trace confirmed the active persisted indexes are Flat
+(`IndexType=1`). The actual query path is `Index::_execute_dense_search` →
+`FlatStreamer::search_bf_impl` (`flat_streamer.cc`), which calls
+`entity_->search(...)` and retains local top-k. The earlier `FlatSearcher`
+source reference was not the live path. Round52 measured 756 context resets
+across 780 searches; the reset-plus-tracing span totaled 0.565 ms, only about
+0.011% of summed native index-search spans. The live
+`FlatStreamerContext::reset` updates owner/metric state; it does not clone the
+mapped feature segment. No context-ownership change is justified. Detailed
+attribution is in `findings/0119-flat-streamer-context-rebind-20261225.md`.
 
 ## Next
 
-Measure Flat context-rebind cost against the scan body before changing context
-ownership. In parallel, resume the still-unisolated cold IPC/read path with
-synthetic files only; do not copy or mutate the canonical index.
+Attribute the `FlatStreamer` scan body and continue isolating cold IPC/read
+work using synthetic files only. Do not copy or mutate the canonical index,
+change context ownership, or lower recall depth without measured evidence.
