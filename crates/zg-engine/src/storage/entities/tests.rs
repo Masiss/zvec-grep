@@ -74,6 +74,7 @@ fn table_preserves_entities_metadata_and_ownership_across_reopen() {
     assert_eq!(ranked.len(), 2);
     for entity in &entities {
         let row = &ranked[entity.id()];
+        assert!(row.payload_bytes > 0);
         assert_eq!(row.file_id, entity.file_id());
         assert_eq!(row.source_range, entity.source_range());
         assert_eq!(row.metadata.as_ref(), entity.metadata());

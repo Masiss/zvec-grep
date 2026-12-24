@@ -191,6 +191,9 @@ pub(crate) async fn search_workspace_index(
     let filter_duration = filter_started.elapsed();
     let has_searchable_files = !filter_matches_no_files(filter.as_ref());
 
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("before_embedding");
+    }
     let embedding_started = Instant::now();
     let vectors = if has_searchable_files
         && routes
@@ -205,6 +208,10 @@ pub(crate) async fn search_workspace_index(
         HashMap::new()
     };
     let embedding_duration = embedding_started.elapsed();
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("after_embedding");
+        profiler.sample_resources("before_recall");
+    }
 
     let recall_started = Instant::now();
     let mut candidates = HashMap::new();
@@ -220,6 +227,9 @@ pub(crate) async fn search_workspace_index(
         )?;
     }
     let recall_duration = recall_started.elapsed();
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("after_recall");
+    }
     dump_stage(
         "raw",
         candidates
@@ -294,9 +304,20 @@ pub(crate) async fn search_workspace_index(
             "sources": candidate.sources.iter().map(|src| format!("{src:?}")).collect::<Vec<_>>(),
         })).collect());
         let fusion_duration = fusion_started.elapsed();
+        if let Some(profiler) = &profiler {
+            profiler.sample_resources("before_rank_load");
+        }
         let load_started = Instant::now();
         // Every recalled entity must be eligible for structural boosts before cutoff.
         let loaded = load_rank_candidates(fused, rank_limit, plan.trace, storage)?;
+        if let Some(profiler) = &profiler {
+            profiler.sample_resources("after_rank_load");
+            profiler.counter("rank_payload_bytes_returned", loaded.rank_payload_bytes);
+            profiler.counter(
+                "rank_entities_loaded",
+                u64::try_from(loaded.views.len()).unwrap_or(u64::MAX),
+            );
+        }
         dump_stage(
             "loaded",
             loaded
@@ -340,6 +361,9 @@ pub(crate) async fn search_workspace_index(
                 rank_limit,
             );
             let ranking_duration = ranking_started.elapsed();
+            if let Some(profiler) = &profiler {
+                profiler.sample_resources("before_top_k_hydration");
+            }
             let hydration_started = Instant::now();
             let hits = hydrate_ranked_candidates(
                 ranked,
@@ -348,6 +372,23 @@ pub(crate) async fn search_workspace_index(
                 plan.trace,
                 storage,
             )?;
+            if let Some(profiler) = &profiler {
+                profiler.sample_resources("after_top_k_hydration");
+                profiler.counter(
+                    "top_k_entities_hydrated",
+                    u64::try_from(hits.len()).unwrap_or(u64::MAX),
+                );
+                let content_bytes = hits.iter().fold(0_u64, |total, hit| {
+                    let bytes = match hit.entity.content() {
+                        crate::domain::Content::Text(text) | crate::domain::Content::Code(text) => {
+                            text.len()
+                        }
+                        crate::domain::Content::Image(image) => image.data().len(),
+                    };
+                    total.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX))
+                });
+                profiler.counter("top_k_content_bytes_returned", content_bytes);
+            }
             (hits, ranking_duration, hydration_started.elapsed())
         }
     };

@@ -227,8 +227,10 @@ pub(super) fn load_search_rank_data(
         }
     }
     let mut pending = Vec::with_capacity(entity_ids.len());
+    let mut rank_payload_bytes = 0_u64;
     for batch in entity_ids.chunks(SEARCH_RANK_BATCH_SIZE) {
         for (entity_id, row) in state.entities.fetch_rank_rows(batch)? {
+            rank_payload_bytes = rank_payload_bytes.saturating_add(row.payload_bytes);
             pending.push((
                 entity_id,
                 row.file_id,
@@ -279,6 +281,7 @@ pub(super) fn load_search_rank_data(
     Ok(StoredSearchRankData {
         entities,
         fragment_owners,
+        rank_payload_bytes,
     })
 }
 

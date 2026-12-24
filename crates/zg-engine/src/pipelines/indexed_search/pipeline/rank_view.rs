@@ -17,6 +17,7 @@ use super::fusion::{Candidate, derive_matched_by, recall_traces};
 pub(super) struct LoadedRankCandidates {
     pub(super) candidates: Vec<Candidate>,
     pub(super) views: Vec<RankCandidate>,
+    pub(super) rank_payload_bytes: u64,
 }
 
 #[cfg(test)]
@@ -50,10 +51,12 @@ pub(super) fn load_rank_candidates(
         return Ok(LoadedRankCandidates {
             candidates: Vec::new(),
             views: Vec::new(),
+            rank_payload_bytes: 0,
         });
     }
     let hits = unique_storage_hits(&candidates);
     let data = storage.load_search_rank_data(&hits)?;
+    let rank_payload_bytes = data.rank_payload_bytes;
     let mut retained = Vec::with_capacity(candidates.len());
     let mut views = Vec::with_capacity(candidates.len());
     for candidate in candidates {
@@ -68,6 +71,7 @@ pub(super) fn load_rank_candidates(
     Ok(LoadedRankCandidates {
         candidates: retained,
         views,
+        rank_payload_bytes,
     })
 }
 

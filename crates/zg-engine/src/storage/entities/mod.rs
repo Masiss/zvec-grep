@@ -28,6 +28,7 @@ pub(in crate::storage) struct RankEntityRow {
     pub(in crate::storage) source_range: crate::domain::Range,
     pub(in crate::storage) metadata: Option<EntityMetadata>,
     pub(in crate::storage) fragment_ids: Vec<String>,
+    pub(in crate::storage) payload_bytes: u64,
 }
 
 pub(super) struct Entities {
@@ -224,6 +225,7 @@ impl Entities {
             )? {
                 let metadata = decode_metadata(&doc)?;
                 let payload = string_field_ref(&doc, "payload")?;
+                let payload_bytes = u64::try_from(payload.len()).unwrap_or(u64::MAX);
                 let row = codec::decode_rank_entity(payload)?;
                 if doc_key(&doc)? != row.id.as_str()
                     || u32_field(&doc, "file_id")? != row.file_id.get()
@@ -238,6 +240,7 @@ impl Entities {
                         source_range: row.source_range,
                         metadata,
                         fragment_ids: row.fragment_ids,
+                        payload_bytes,
                     },
                 );
             }

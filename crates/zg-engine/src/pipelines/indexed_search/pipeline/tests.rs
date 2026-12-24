@@ -578,6 +578,7 @@ async fn skips_missing_entities_but_rejects_mismatched_fragment_ownership() {
                 recalled.hit.document_id.clone(),
                 other.entity.id().clone(),
             )]),
+            rank_payload_bytes: 0,
         };
         let rank_result =
             super::rank_view::candidate_to_rank_candidate(&candidate, 0, 10, false, &rank_data);

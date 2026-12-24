@@ -292,6 +292,8 @@ pub(crate) struct StoredSearchRankEntity {
 pub(crate) struct StoredSearchRankData {
     pub entities: HashMap<EntityId, StoredSearchRankEntity>,
     pub fragment_owners: HashMap<String, EntityId>,
+    /// Canonical JSON payload bytes fetched and validated for rank candidates.
+    pub rank_payload_bytes: u64,
 }
 
 impl StoredSearchRankData {
@@ -321,6 +323,7 @@ impl StoredSearchRankData {
         Self {
             entities,
             fragment_owners,
+            rank_payload_bytes: 0,
         }
     }
 }

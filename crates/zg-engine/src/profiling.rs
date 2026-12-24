@@ -57,6 +57,8 @@ enum Record {
         rss_bytes: Option<u64>,
         user_cpu_ticks: Option<u64>,
         system_cpu_ticks: Option<u64>,
+        minor_faults: Option<u64>,
+        major_faults: Option<u64>,
         syscr: Option<u64>,
         syscw: Option<u64>,
         read_bytes: Option<u64>,
@@ -442,11 +444,20 @@ impl Profiler {
     pub fn dropped_events(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
     }
+    /// Record a lightweight process-resource snapshot at a named phase boundary.
+    /// This is a no-op when profiling is disabled.
+    pub fn sample_resources(&self, phase: &'static str) {
+        if self.mode != ProfileMode::Off {
+            self.resource_sample(phase);
+        }
+    }
     fn resource_sample(&self, phase: &'static str) {
         let (
             rss_bytes,
             user_cpu_ticks,
             system_cpu_ticks,
+            minor_faults,
+            major_faults,
             syscr,
             syscw,
             read_bytes,
@@ -459,6 +470,8 @@ impl Profiler {
             rss_bytes,
             user_cpu_ticks,
             system_cpu_ticks,
+            minor_faults,
+            major_faults,
             syscr,
             syscw,
             read_bytes,
@@ -487,6 +500,8 @@ fn process_resources() -> (
     Option<u64>,
     Option<u64>,
     Option<u64>,
+    Option<u64>,
+    Option<u64>,
 ) {
     let rss_bytes = std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -501,15 +516,22 @@ fn process_resources() -> (
                 Some(value.saturating_mul(1024))
             })
         });
-    let (user, system) = std::fs::read_to_string("/proc/self/stat")
+    let (user, system, minor_faults, major_faults) = std::fs::read_to_string("/proc/self/stat")
         .ok()
         .and_then(|s| {
             // comm is parenthesized and may contain spaces or ')' characters; fields after
             // its final ')' begin at proc stat field 3 (state).
             let fields: Vec<_> = s.rsplit_once(')')?.1.split_whitespace().collect();
-            Some((fields.get(11)?.parse().ok()?, fields.get(12)?.parse().ok()?))
+            Some((
+                fields.get(11)?.parse().ok()?,
+                fields.get(12)?.parse().ok()?,
+                fields.get(7)?.parse().ok()?,
+                fields.get(9)?.parse().ok()?,
+            ))
         })
-        .map_or((None, None), |(u, s)| (Some(u), Some(s)));
+        .map_or((None, None, None, None), |(u, s, min, maj)| {
+            (Some(u), Some(s), Some(min), Some(maj))
+        });
     let io = std::fs::read_to_string("/proc/self/io").ok();
     let io_value = |key: &str| {
         io.as_deref().and_then(|contents| {
@@ -527,6 +549,8 @@ fn process_resources() -> (
         rss_bytes,
         user,
         system,
+        minor_faults,
+        major_faults,
         io_value("syscr"),
         io_value("syscw"),
         io_value("read_bytes"),
@@ -544,8 +568,10 @@ fn process_resources() -> (
     Option<u64>,
     Option<u64>,
     Option<u64>,
+    Option<u64>,
+    Option<u64>,
 ) {
-    (None, None, None, None, None, None, None, None)
+    (None, None, None, None, None, None, None, None, None, None)
 }
 pub struct Span<'a> {
     profiler: &'a Profiler,
@@ -639,6 +665,7 @@ mod tests {
             let p = Profiler::open(mode, "op", path.clone(), meta(), 64).expect("profiling test");
             let parent = p.start("parent", None);
             let id = parent.id();
+            p.sample_resources("after_recall");
             drop(p.start("child", Some(id)));
             // Pipeline probes may omit parent IDs. They must not each trigger
             // another pair of process-wide /proc resource reads.
@@ -656,9 +683,10 @@ mod tests {
                 .iter()
                 .filter(|r| r["record"] == "resource_sample")
                 .collect();
-            assert_eq!(samples.len(), 2);
+            assert_eq!(samples.len(), 3);
             assert_eq!(samples[0]["phase"], "start");
-            assert_eq!(samples[1]["phase"], "end");
+            assert_eq!(samples[1]["phase"], "after_recall");
+            assert_eq!(samples[2]["phase"], "end");
             for sample in samples {
                 assert!(sample["rss_bytes"].is_number() || sample["rss_bytes"].is_null());
                 assert!(sample["user_cpu_ticks"].is_number() || sample["user_cpu_ticks"].is_null());
@@ -666,6 +694,8 @@ mod tests {
                     sample["system_cpu_ticks"].is_number() || sample["system_cpu_ticks"].is_null()
                 );
                 for field in [
+                    "minor_faults",
+                    "major_faults",
                     "syscr",
                     "syscw",
                     "read_bytes",
@@ -807,6 +837,8 @@ mod tests {
             assert!(resource.get("user_cpu_ticks").is_some());
             assert!(resource.get("system_cpu_ticks").is_some());
             for field in [
+                "minor_faults",
+                "major_faults",
                 "syscr",
                 "syscw",
                 "read_bytes",
