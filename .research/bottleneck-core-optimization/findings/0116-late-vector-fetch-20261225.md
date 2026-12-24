@@ -83,9 +83,10 @@ opened `IndexStore`; do not change cache policy or ownership based on this run.
 
 ## Next bottleneck
 
-With the read session retained, the remaining recurring work is vector search:
-20 Proxima index-search events/query (720 events over 36 cached queries), plus
-11 native vector-recall events/query. The aggregate per-index spans overlap and
-are not wall time. Next, map these 20 paths to 11 segments/sub-indexes and
-inspect whether any opens/searches or metadata work are duplicated. Keep
-physical-I/O claims separate from mmap spans and do not broaden the cache.
+The follow-up attribution is in `0117-recall-depth-probe-20261225.md`: each of
+20 distinct Proxima sub-index files is searched once per query, mapped to 11
+native segments. The native accumulator's span overhead is small relative to
+inner index search. Depths 50/100/150 all changed the exact first result versus
+200 for the canonical query, so no depth reduction is accepted. Next inspect
+Proxima search internals for structural, semantics-preserving work elimination;
+keep physical-I/O claims separate from mmap spans and do not broaden the cache.

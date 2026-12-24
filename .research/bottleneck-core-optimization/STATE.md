@@ -757,6 +757,33 @@ was higher. Keep 0116 as a work-elimination improvement, not a latency claim.
 A separate cache-on run (36 queries, p50 51.403 ms) emitted only 20 native
 vector-index opens total, versus 20/query cache-off. The read-session cache
 retains the `IndexStore` for 60 s and the daemon enables it; no cache-policy
-change is proposed. Next attribute the recurring 20 Proxima index searches per
-cached query to their 11 segments/sub-indexes and look for duplicated work.
-Detailed evidence and limitations: `findings/0116-late-vector-fetch-20261225.md`.
+change is proposed. Follow-up attribution found 20 distinct sub-index files,
+one search per file/query, with no duplicate opens; see the 0117 checkpoint and
+`findings/0117-recall-depth-probe-20261225.md`.
+Detailed 0116 evidence: `findings/0116-late-vector-fetch-20261225.md`.
+
+## 2026-12-25 04:50 — 0117 maps the remaining vector-search cost
+
+The Round39 cache-on trace maps 20 distinct Proxima sub-index files to 11
+native segments. Each path is opened once per cached session and searched once
+per query; `CombinedVectorColumnIndexer::search` loops distinct block indexers
+and translates disjoint block-local ids. No duplicate file search was found.
+Inner index-search spans sum 4.878 s/36 queries; enclosing vector-recall spans
+4.946 s/36, a 68 ms aggregate difference (about 1.9 ms/query) before allowing
+for nested timing/overlap. Post-global-top-k scalar fetch is 108 ms/36 queries.
+The large recurring work is therefore the Proxima searches, not their native
+merge.
+
+A temporary depth override compared initial recall depths 50/100/150 against
+the committed 200 on `pdf export controller`, cache-on, one run each. All three
+lower depths changed the exact first-result SHA from `f45455b3…50b9` (candidate
+SHAs `e46e13ae…cafa68`, `f133adcf…ef24a8a`, `ac3ee5dc…9f29759`) while still
+returning 10 hits. Their p50s (25.304/32.424/37.591 ms) are not wins because
+results differ. For this query, 200 is required under the current exact-result
+contract. No production code or setting changed; source and original test
+binary were restored. Detailed evidence: `findings/0117-recall-depth-probe-20261225.md`.
+
+Next: inspect Proxima search internals for structural, semantics-preserving
+work elimination and resume investigation of the unisolated cold IPC/read path.
+Do not lower recall depth, broaden cache policy, or claim cold physical-I/O
+benefit without evidence. No comprehensive audit/qualification/RAG work.
