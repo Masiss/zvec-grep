@@ -10,6 +10,9 @@ route_mode=${ZG_MEASURE_ROUTE_MODE:-combined}
 [[ "$route_mode" == combined || "$route_mode" == fts || "$route_mode" == vector ]] || { echo "route mode must be combined, fts, or vector" >&2; exit 2; }
 native_trace=${ZG_MEASURE_NATIVE_TRACE:-0}
 [[ "$native_trace" == 0 || "$native_trace" == 1 ]] || { echo "ZG_MEASURE_NATIVE_TRACE must be 0 or 1" >&2; exit 2; }
+vector_trace=${ZG_MEASURE_VECTOR_TRACE:-0}
+[[ "$vector_trace" == 0 || "$vector_trace" == 1 ]] || { echo "ZG_MEASURE_VECTOR_TRACE must be 0 or 1" >&2; exit 2; }
+[[ "$vector_trace" == 0 || "$native_trace" == 0 ]] || { echo "vector-only and full native tracing cannot be combined" >&2; exit 2; }
 index_content_snapshot=${ZG_MEASURE_INDEX_CONTENT_SNAPSHOT:-1}
 model_content_hash=${ZG_MEASURE_MODEL_CONTENT_HASH:-1}
 build_target_du=${ZG_MEASURE_BUILD_TARGET_DU:-1}
@@ -162,8 +165,8 @@ if [[ "$index_content_snapshot" == 1 ]]; then
 else
   printf '%s\n' 'index_content_snapshot=skipped (read-only query; avoids reading/warming index pages)' > "$OUT/index-content-before.txt"
 fi
-printf 'run_id=%s\nmode=%s\nroute_mode=%s\nstage_trace=%s\nnative_trace=%s\nindex_content_snapshot=%s\nmodel_content_hash=%s\nbuild_target_du=%s\nquery_root=%s\nindex_root=%s\nreceipt_root=%s\nrefresh=off\nindexing=skipped\nmodel_cache=%s\nseconds=%s\nquery=%s\nsdk=%s\nsource_head=%s\nclose_guard=static dirty-only Round21 patch; runtime ZG_NATIVE_HNSW_NO_DIRTY_CLOSE is unsupported\n' \
-  "$run_id" "$mode" "$route_mode" "${ZG_MEASURE_STAGE_TRACE:-1}" "$native_trace" "$index_content_snapshot" "$model_content_hash" "$build_target_du" "$QUERY_ROOT" "$INDEX_ROOT" "$RECEIPT_ROOT" "$MODEL_CACHE" "$MEASURE_SECONDS" "$QUERY" "$SDK" "$actual_head" > "$OUT/condition.txt"
+printf 'run_id=%s\nmode=%s\nroute_mode=%s\nstage_trace=%s\nnative_trace=%s\nvector_trace=%s\nindex_content_snapshot=%s\nmodel_content_hash=%s\nbuild_target_du=%s\nquery_root=%s\nindex_root=%s\nreceipt_root=%s\nrefresh=off\nindexing=skipped\nmodel_cache=%s\nseconds=%s\nquery=%s\nsdk=%s\nsource_head=%s\nclose_guard=static dirty-only Round21 patch; runtime ZG_NATIVE_HNSW_NO_DIRTY_CLOSE is unsupported\n' \
+  "$run_id" "$mode" "$route_mode" "${ZG_MEASURE_STAGE_TRACE:-1}" "$native_trace" "$vector_trace" "$index_content_snapshot" "$model_content_hash" "$build_target_du" "$QUERY_ROOT" "$INDEX_ROOT" "$RECEIPT_ROOT" "$MODEL_CACHE" "$MEASURE_SECONDS" "$QUERY" "$SDK" "$actual_head" > "$OUT/condition.txt"
 sha256sum "$SDK/libzvec_c_api.so" > "$OUT/sdk-sha256.txt"
 sha256sum "$R/.research/perf-roi-20261222/receipts/round21-hnsw-clean-close/round21-hnsw-dirty-close-guard.patch" > "$OUT/close-guard-patch-sha256.txt"
 LD_LIBRARY_PATH="$SDK${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$bin" > "$OUT/query-library-resolution.txt"
@@ -199,6 +202,9 @@ fi
 if [[ "$native_trace" == "1" ]]; then
   common_env+=("ZVEC_NATIVE_ACCESS_TRACE_FILE=$OUT/native-access.log")
 fi
+if [[ "$vector_trace" == "1" ]]; then
+  common_env+=("ZVEC_NATIVE_VECTOR_TRACE_FILE=$OUT/native-vector-trace.log")
+fi
 if [[ "$mode" == on ]]; then
   common_env+=(ZG_MEASURE_READ_CACHE=1)
 fi
@@ -219,6 +225,7 @@ host_snapshot "$OUT/host-immediately-before-query.txt"
 /usr/bin/time -v -o "$OUT/time.txt" \
   timeout --foreground --signal=TERM --kill-after=5s "${TIMEOUT_SECONDS}s" \
   env -u ZG_MEASURE_SKIP_QUERY -u ZG_MEASURE_READ_CACHE -u ZG_MEASURE_QUERY_ONCE -u ZG_MEASURE_ROUTE_MODE \
+      -u ZVEC_DISCOVERY_TRACE_FILE -u ZVEC_NATIVE_ACCESS_TRACE_FILE -u ZVEC_NATIVE_VECTOR_TRACE_FILE \
   "${common_env[@]}" "$bin" real_workspaces_co_resident --ignored --nocapture --exact \
   > "$OUT/run.log" 2>&1 &
 wrapper_pid=$!

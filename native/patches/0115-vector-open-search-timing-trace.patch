@@ -1,0 +1,192 @@
+diff --git a/src/db/common/native_vector_timing_trace.h b/src/db/common/native_vector_timing_trace.h
+new file mode 100644
+--- /dev/null
++++ b/src/db/common/native_vector_timing_trace.h
+@@ -0,0 +1,93 @@
++// Copyright 2025-present the zvec project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++#pragma once
++
++#include <cstdint>
++#include <string>
++
++#if defined(__linux__)
++#include <sys/syscall.h>
++#include <time.h>
++#include <unistd.h>
++#include <cstdio>
++#include <cstdlib>
++#include <mutex>
++
++namespace zvec::native_vector_trace {
++
++inline const char *trace_path() noexcept {
++  static const char *value = []() noexcept {
++    const char *path = std::getenv("ZVEC_NATIVE_VECTOR_TRACE_FILE");
++    return path != nullptr && path[0] != '\0' ? path : nullptr;
++  }();
++  return value;
++}
++
++inline bool enabled() noexcept {
++  return trace_path() != nullptr;
++}
++
++inline uint64_t monotonic_ns() noexcept {
++  timespec now{};
++  if (::clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
++  return static_cast<uint64_t>(now.tv_sec) * 1000000000ULL +
++         static_cast<uint64_t>(now.tv_nsec);
++}
++
++inline FILE *trace_file() noexcept {
++  struct File {
++    FILE *value = std::fopen(trace_path(), "a");
++    ~File() {
++      if (value != nullptr) std::fclose(value);
++    }
++  };
++  static File file;
++  return file.value;
++}
++
++inline void record(const char *event, uint64_t start_ns,
++                   const std::string &details) noexcept {
++  if (!enabled()) return;
++
++  const uint64_t end_ns = monotonic_ns();
++  const uint64_t duration_ns = end_ns >= start_ns ? end_ns - start_ns : 0;
++  static std::mutex mutex;
++  std::lock_guard<std::mutex> lock(mutex);
++  FILE *file = trace_file();
++  if (file == nullptr) return;
++  const long thread_id = static_cast<long>(::syscall(SYS_gettid));
++  std::fprintf(file,
++               "NATIVE_VECTOR event=%s start_ns=%llu end_ns=%llu "
++               "duration_ns=%llu tid=%ld %s\n",
++               event, static_cast<unsigned long long>(start_ns),
++               static_cast<unsigned long long>(end_ns),
++               static_cast<unsigned long long>(duration_ns), thread_id,
++               details.c_str());
++}
++
++}  // namespace zvec::native_vector_trace
++
++#else
++
++namespace zvec::native_vector_trace {
++inline bool enabled() noexcept {
++  return false;
++}
++inline uint64_t monotonic_ns() noexcept {
++  return 0;
++}
++inline void record(const char *, uint64_t, const std::string &) noexcept {}
++}  // namespace zvec::native_vector_trace
++
++#endif
+diff --git a/src/db/index/column/vector_column/vector_column_indexer.cc b/src/db/index/column/vector_column/vector_column_indexer.cc
+--- a/src/db/index/column/vector_column/vector_column_indexer.cc
++++ b/src/db/index/column/vector_column/vector_column_indexer.cc
+@@ -14,2 +14,3 @@
+ #include "vector_column_indexer.h"
++#include <sstream>
+ #include <zvec/ailego/pattern/expected.hpp>
+@@ -17,2 +18,3 @@
+ #include <zvec/db/status.h>
++#include "db/common/native_vector_timing_trace.h"
+ #include "engine_helper.hpp"
+@@ -29,7 +31,15 @@
+   // TODO: pass read_options to proxima index
+-  if (engine_name_ == "proxima") {
+-    return create_proxima_index(read_options);
+-  } else {
+-    return Status::InvalidArgument("Engine name not supported");
+-  }
++  const bool trace = native_vector_trace::enabled();
++  const uint64_t start_ns = trace ? native_vector_trace::monotonic_ns() : 0;
++  Status status = engine_name_ == "proxima"
++                      ? create_proxima_index(read_options)
++                      : Status::InvalidArgument("Engine name not supported");
++  if (trace) {
++    std::ostringstream details;
++    details << "path=" << index_file_path_ << " engine=" << engine_name_
++            << " sparse=" << (is_sparse_ ? 1 : 0)
++            << " open_ok=" << (status.ok() ? 1 : 0);
++    native_vector_trace::record("vector_index_open", start_ns, details.str());
++  }
++  return status;
+ }
+@@ -223,4 +233,17 @@
+   }
+-  if (0 != index->search(engine_vector_data.value(),
+-                         std::move(engine_query_param), &search_result)) {
++  const bool trace = native_vector_trace::enabled();
++  const uint64_t search_start_ns =
++      trace ? native_vector_trace::monotonic_ns() : 0;
++  const int search_status =
++      index->search(engine_vector_data.value(), std::move(engine_query_param),
++                    &search_result);
++  if (trace) {
++    std::ostringstream details;
++    details << "path=" << index_file_path_ << " sparse=" << (is_sparse_ ? 1 : 0)
++            << " topk=" << query_params.topk
++            << " search_ok=" << (search_status == 0 ? 1 : 0);
++    native_vector_trace::record("vector_index_search", search_start_ns,
++                                details.str());
++  }
++  if (search_status != 0) {
+     return tl::make_unexpected(
+diff --git a/src/db/sqlengine/planner/vector_recall_node.cc b/src/db/sqlengine/planner/vector_recall_node.cc
+--- a/src/db/sqlengine/planner/vector_recall_node.cc
++++ b/src/db/sqlengine/planner/vector_recall_node.cc
+@@ -17,2 +17,3 @@
+ #include <memory>
++#include <sstream>
+ #include <string>
+@@ -28,2 +29,3 @@
+ #include "db/common/native_access_trace.h"
++#include "db/common/native_vector_timing_trace.h"
+ #include "db/index/column/vector_column/vector_column_params.h"
+@@ -210,3 +212,14 @@
+-
++
++  const bool trace = native_vector_trace::enabled();
++  const uint64_t search_start_ns =
++      trace ? native_vector_trace::monotonic_ns() : 0;
+   auto vector_ret = vector_indexer->search(vector_data, query_params);
++  if (trace) {
++    std::ostringstream details;
++    details << "field=" << vector_cond->vector_field_name()
++            << " topk=" << query_params.topk
++            << " search_ok=" << (vector_ret ? 1 : 0);
++    native_vector_trace::record("vector_recall_search", search_start_ns,
++                                details.str());
++  }
+   if (!vector_ret) {
+@@ -233,3 +246,14 @@
+   native_access_trace::Phase access_phase("vector_recall_fetch");
++  const bool trace = native_vector_trace::enabled();
++  const uint64_t fetch_start_ns =
++      trace ? native_vector_trace::monotonic_ns() : 0;
+   auto table = self_->segment_->fetch(self_->fetched_columns_, indices);
++  if (trace) {
++    std::ostringstream details;
++    details << "requested_rows=" << indices.size()
++            << " columns=" << self_->fetched_columns_.size()
++            << " fetch_ok=" << (table != nullptr ? 1 : 0);
++    native_vector_trace::record("vector_recall_fetch", fetch_start_ns,
++                                details.str());
++  }
+   if (!table) {

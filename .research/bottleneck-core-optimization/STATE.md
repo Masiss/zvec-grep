@@ -709,3 +709,22 @@ Round37 rebuilt from the normalized artifacts; `native/build.sh --check` and
 `4d55ea4d…6057b39e`. The prior canonical test therefore loaded byte-identical
 code. Keep Round37 as the active SDK and continue profiling the remaining
 recall/load-results cost.
+
+## 2026-12-25 02:58 — 0115 vector lifecycle/fetch attribution
+
+Round38's diagnostic trace passed native SDK verification and canonical result
+parity (9/9 queries, first-result SHA `f45455b3…50b9`; canonical before/after
+files unchanged). It records 20 distinct Proxima files opened and searched once
+per cache-off query (180 events over nine calls; 403.8 MiB aggregate file size,
+not a physical-read claim). Repeated-call event spans: vector open median
+159.4 ms, vector search 129.7 ms, native fetch 130.1 ms; these segment events
+overlap, so they are not additive. Detailed attribution and limits are in
+`findings/0115-vector-open-search-timing-20261225.md`.
+
+The new actionable cache-independent bottleneck is early per-segment row
+materialization: 11 segments each fetch 200 rows × five columns, 2,200 rows
+before the global native top-200 merge. Keep top-k=200 and cache behavior
+unchanged. Next: prototype post-global-top-200 scalar fetch for the plain vector
+case, with a fallback for grouped/vector-output/field-dependent query forms;
+add multi-segment result-parity tests first. Do not run performance timing while
+the unrelated CPU-heavy test remains active.
