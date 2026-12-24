@@ -1,0 +1,105 @@
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -14,12 +14,18 @@
+-
++
+ #include "mmap_forward_store.h"
+ #include <algorithm>
++#include <chrono>
++#include <cstdint>
+ #include <memory>
+ #include <sstream>
++#if defined(__linux__)
++#include <sys/mman.h>
++#endif
+ #include <arrow/acero/options.h>
+ #include <arrow/compute/api.h>
+ #include <arrow/datum.h>
+ #include <arrow/filesystem/localfs.h>
++#include <arrow/io/file.h>
+ #include <zvec/ailego/logger/logger.h>
+ #include "db/common/native_access_trace.h"
+ #include "db/index/storage/base_forward_store.h"
+@@ -29,6 +35,50 @@
+ namespace zvec {
+ namespace {
+-
++
++// RecordBatchFileReader asks the mmap to page in each record-batch header while
++// open_ipc builds its row-boundary index. Suppress kernel readahead for that
++// sparse metadata scan, then restore the mapping's normal advice before query
++// fetches use it.
++class ScopedRandomMmapAdvice {
++ public:
++  explicit ScopedRandomMmapAdvice(
++      const std::shared_ptr<arrow::io::RandomAccessFile> &file) {
++#if defined(__linux__)
++    auto mapped = std::dynamic_pointer_cast<arrow::io::MemoryMappedFile>(file);
++    if (!mapped) return;
++    auto size_result = mapped->GetSize();
++    if (!size_result.ok()) return;
++    const int64_t file_size = std::move(size_result).ValueOrDie();
++    if (file_size <= 0) return;
++    auto buffer_result = mapped->ReadAt(0, 1);
++    if (!buffer_result.ok()) return;
++    mapping_anchor_ = std::move(buffer_result).ValueOrDie();
++    auto *base = const_cast<uint8_t *>(mapping_anchor_->data());
++    const size_t length = static_cast<size_t>(file_size);
++    if (static_cast<int64_t>(length) != file_size) return;
++    if (::madvise(base, length, MADV_RANDOM) == 0) {
++      base_ = base;
++      length_ = length;
++      active_ = true;
++    }
++#endif
++  }
++
++  ~ScopedRandomMmapAdvice() {
++#if defined(__linux__)
++    if (active_) ::madvise(base_, length_, MADV_NORMAL);
++#endif
++  }
++
++  bool active() const { return active_; }
++
++ private:
++  std::shared_ptr<arrow::Buffer> mapping_anchor_;
++  uint8_t *base_ = nullptr;
++  size_t length_ = 0;
++  bool active_ = false;
++};
++
+ int64_t RecordBatchBufferBytes(const std::shared_ptr<arrow::RecordBatch> &batch,
+                                std::vector<int64_t> *field_bytes = nullptr) {
+   int64_t total = 0;
+@@ -186,6 +236,8 @@
+   const int64_t resident_before =
+       trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+   int64_t row_count_buffer_bytes = 0;
++  const auto metadata_scan_started = std::chrono::steady_clock::now();
++  ScopedRandomMmapAdvice metadata_advice(file);
+   auto reader_result = arrow::ipc::RecordBatchFileReader::Open(file);
+   ARROW_RETURN_NOT_OK(reader_result.status());
+   auto ipc_reader = std::move(reader_result).ValueOrDie();
+@@ -229,6 +281,11 @@
+     }
+   }
+-
++
++  const int64_t metadata_scan_ns =
++      std::chrono::duration_cast<std::chrono::nanoseconds>(
++          std::chrono::steady_clock::now() - metadata_scan_started)
++          .count();
++
+   LOG_INFO(
+       "Opened IPC with %lld rows, %d cols, %d chunks, is_fixed_batch_size[%d] "
+       "fixed_batch_size[%lld] physic_schema: %s",
+@@ -245,6 +302,8 @@
+             << " row_count_source=ipc_record_batch_metadata"
+             << " rows=" << num_rows_ << " batches=" << num_record_batches
+             << " row_count_buffer_bytes=" << row_count_buffer_bytes
++            << " metadata_scan_ns=" << metadata_scan_ns
++            << " madvise_random=" << (metadata_advice.active() ? 1 : 0)
+             << " mapped_bytes=" << native_access_trace::file_bytes(file_path_)
+             << " resident_before_bytes=" << resident_before
+             << " resident_after_bytes=" << resident_after

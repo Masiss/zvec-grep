@@ -1,0 +1,19 @@
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc
+@@ -673,6 +673,14 @@
+-
++
+   ARROW_ASSIGN_OR_RAISE(
+       nbytes, internal::ValidateReadRange(position, nbytes, memory_map_->size()));
++#if defined(__linux__)
++  // Avoid a separate prefetch request for sub-page Linux reads; their returned
++  // slice faults in the requested page when consumed. Keep proactive page-in
++  // for larger reads, and preserve existing behavior on other platforms.
++  if (nbytes < ::arrow::internal::GetPageSize()) {
++    return memory_map_->Slice(position, nbytes);
++  }
++#endif
+   // Arrange to page data in
+   RETURN_NOT_OK(::arrow::internal::MemoryAdviseWillNeed(
+       {{memory_map_->data() + position, static_cast<size_t>(nbytes)}}));

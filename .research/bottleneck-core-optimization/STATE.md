@@ -245,3 +245,467 @@ Significant measured bottlenecks handled or remaining costs convincingly explain
   container-only cmake path; use the pinned Docker/native builder for any new
   native candidate. Keep 0107 out of default stack. No persisted
   sidecar/schema changes; no stage 2–4 work.
+
+## 2026-12-24 — B2 native per-file seal probe
+
+The gated opt-in native `Collection::seal` at every touched bulk-file boundary compiled and passed the synthetic four-file correctness probe (512 initial entities; one 401-entity update; 111 unchanged entities and normalized query hashes matched). One adjacent same-binary/same-Round27-SDK pair showed initial indexing 0.936s baseline vs 2.065s candidate, update 1.100s vs 0.913s, and whole probe 2.238s vs 3.223s. Eight candidate seals cost 1.927s. The plan reduced selected live-row rewrite from 111 to 74 (fragment dead-segment evacuation 111→0, with 74 live entity rows selected for consolidation). This is one directional pair, not qualification. I/O `full avg10` rose to 0.65 after C1, so the unchanged gate stopped the remaining pairs without retry. The general per-file-seal candidate was reverted; its exact patch and receipts are preserved under `receipts/native-file-seal-20261224/`. Continue Stage 1 through another bottleneck; revisit only with a lower-cost native ownership/maintenance seam. The mission has no fixed wall-clock deadline; the contrary phrase in plan v1 was corrected in plan v2.
+
+## 2026-12-24 — integrated query/lifecycle follow-up
+
+Round30 (cache off, combined route; five positive-hit requests on the canonical
+Ricons/HIS_EMR stores, no copies) attributed 3 native collection opens and 34
+IPC opens per request, plus 20 Proxima opens for the combined route. Native
+`Collection::Open` intervals summed to only about 4.9 ms/request; IPC mapped
+lengths summed to about 1.57 GiB/request and first-query residency deltas were
+about 1.32 GiB IPC + 390 MiB Proxima. The source explains the repeated lifecycle:
+without an explicit read-session cache, each indexed-search request creates and
+closes a `ReadSessionLease`; the cache is opt-in, retains handles for 60 idle
+seconds, and retires them before workspace writes. Do not change the default
+freshness/lifecycle contract based on this cache-off trace.
+
+The same native trace shows the entity projection is the largest selected-buffer
+path: 1,460 batched entity rows and 60 single-row entity fetches across five
+requests, with `entity_id`, `file_id`, `metadata`, and `payload` selected. Their
+projected Arrow buffers total about 83.1 MiB/request. Fragment FTS and vector
+projections were about 17.4 and 16.8 MiB/request, and file fetches about 14.1
+MiB/request. These are projected buffer sizes, not disk-read totals. The production compact ranker uses route score, path, metadata, and source
+range rather than body text, but the rank-only decoder still parses and
+validates canonical content/fragment invariants before discarding content.
+Skipping unselected payloads would weaken corruption detection; no safe removal
+under the existing contract is established. The uncommitted hit-only owner-map pruning has prior
+focused test evidence (18 storage + 26 pipeline tests passed with Round27 SDK)
+but no end-to-end measurement.
+
+0112 direct dense doc-ID range reports zero mapping materialization across
+2,824,870 rows/50 segment initializations (about 4.52 MB/request of `uint64_t`
+vector allocation avoided). Round31 first-result hashes matched, but baseline
+ran first and read 620,204,032 bytes while candidate ran second with zero reads;
+1.102 s vs 0.428 s is confounded and not a performance claim. 0112 is preserved
+as a research candidate under `receipts/native-direct-docid-20261224/` and was
+removed from `native/patches/` so the active accepted native stack stays through
+0111.
+
+Preflight at 18:52 +07:00: MemAvailable 2.7 GiB, I/O full PSI avg10 0.24. No
+further native build or benchmark was run. See
+`findings/query-fetch-and-native-lifecycle-followup-20261224.md` and the
+Round30/31 receipts for details. Continue Stage 1 after the resource gate passes;
+no stage 2–4 work and no new production performance patch accepted.
+
+A new Rust-side narrow `Files::fetch` projection candidate is present but
+unverified: it requests only `file_id`, `path`, `path_key`, `modified_epoch_ms`,
+and `payload`, retaining all fields used by `decode_file_doc` while omitting
+redundant `relative_path`, `file_name`, and directory-membership arrays. The
+Round30 trace attributes 1.70 MiB/query of projected buffers to those omitted
+columns. Added a regression assertion in `storage/files/tests.rs`; formatting
+and diff checks pass, but tests/measurements are deferred under the failed
+resource preflight. It is not an accepted performance change. See the
+`Narrow FileRecord projection candidate` section in the follow-up finding.
+
+Updated preflight at 19:18 +07:00: MemAvailable 2.3 GiB, I/O full PSI avg10
+0.70, disk free about 24 GiB. Resource pressure worsened; no additional test,
+build, or query was started. Preserve unrelated processes. The new projected
+FileRecord-fetch regression remains unrun.
+
+## 2026-12-24 19:46 +07:00 — re-establish-cost-map checkpoint
+
+The current baseline is pinned: source HEAD `cd1dd5a2b0da`, accepted native
+patches through 0111, Round26 SDK SHA-256
+`56d6ea125e10fa3c418045d49941cfc30de4e57ba731cf7fc187d9c41bf53bbe`.
+The native-direct-docid retry completed successfully and produced the separate
+0112 candidate SDK SHA-256
+`366b9d4afe3cac26f15afae7f0ae66855a2645e6e90416c1eb9eddd8c5693cff`; it is
+not the 0111 measurement baseline. Both pending Rust experiments were isolated
+as reproducible patches under
+`receipts/pending-rust-fetch-candidates-20261224/` and `git apply --check`
+passes. Active source is now at HEAD; only this state file is modified. This
+keeps future 0111 profiles independent of those candidates.
+
+Existing 0111-era receipts are directional, not a valid new cost map: their
+native access trace was enabled, and the harness hashed the complete index
+before each query, priming OS cache and reading gigabytes outside the timed
+query. The pinned test-binary hashes also predate this source isolation, so
+source identity is not cleanly established. Recorded evidence:
+
+- Round26 FTS-only: first query 613 ms; 7 queries, p50 169 ms/p99 647 ms;
+  `/proc/<pid>/io` read_bytes about 568 MB; sampled PSS peak about 1.09 GB.
+- Round26 vector-only: first query 772 ms; 4 queries, p50 375 ms/p99 852 ms;
+  read_bytes about 214 MB; sampled PSS peak about 603 MB.
+- Round28 0111 FTS-only: first 194 ms; 9 queries, p50 189.5 ms/p99 223.4 ms;
+  read_bytes zero after index prehash; sampled PSS peak about 1.21 GB.
+- Round29 0111 combined: one query 661 ms. Its single-query stage split was
+  recall 305 ms, load_results 166 ms, query embedding 143 ms, ranking 1 ms.
+  `read_bytes` was zero after prehash. This does not establish entity payload
+  dominance; recall and embedding are similarly material, and load_results is
+  not decomposed by storage/validation/hydration.
+- Round21 freshness/cache experiment used an older SDK, `refresh=off`, and a
+  different index root; it is not a freshness measurement for 0111.
+- B2 B1/C1 is one synthetic 4-file run (512 initial / 401 update entities)
+  using the 0112 SDK, not the requested 0111 baseline or a representative
+  indexing result. Baseline update was 846 ms, candidate 651 ms, while initial
+  build was 600 ms versus 1,663 ms; B0 failed. The v2 plan calls for three
+  interleaved pairs. No B2 acceptance conclusion is justified.
+- There is no representative 0111 full-index, incremental, read-only freshness,
+  or controlled residency profile yet. Earlier residency figures are from
+  older or 0112 candidates and cannot fill these gaps.
+
+The source-level reason for rank payload work is now clearer. `RankCandidate`
+scoring uses route score, path and metadata; `support::apply` also uses source
+ranges. `decode_rank_entity` parses the canonical payload to recover source
+ranges and fragment identities and to enforce entity/content/fragment
+invariants. The body text itself is not a score input, but current synchronous
+all-candidate validation is why its bytes are read. After ranking, only the
+selected top-K are passed to `load_search_hits`, which fetches canonical entities
+again for full result hydration. Thus the duplicate payload read is only for
+selected hits; the much larger first batch is validation/field extraction, not
+rank-score computation.
+
+Architectural options, not implementations:
+
+1. Under the present synchronous integrity contract, preserve the all-candidate
+   rank validation but retain zero-copy/native row handles through selection so
+   top-K hydration can reuse the already fetched rows. This can remove the
+   second top-K IPC fetch; its memory lifetime and actual savings need a profile.
+2. A larger representation/lifecycle change would split a compact rank header
+   (identity, file, metadata, source range, fragment ownership, payload digest)
+   from content blobs and bind both to an immutable index generation. Rank reads
+   only the header; generation creation validates content/fragments; a verified
+   generation token and background/full scrub preserve integrity. This shifts
+   detection timing and requires immutable generation/invalidation guarantees.
+3. Merely storing a digest or lazily validating only returned top-K cannot detect
+   corruption in an unread candidate body. It weakens the current query-time
+   corruption behavior and is not authorized. If strict failure on any corrupt
+   candidate remains required, body bytes must still be read/validated or a
+   stronger independently verified immutable-generation contract must be
+   adopted.
+
+The new measurement gate at 19:46 was MemAvailable 2.29 GiB, disk free about
+24 GiB, memory-full PSI avg10 0.00, and I/O-full PSI avg10 1.21. The existing B2
+minimums (4 GiB available, 20 GiB free, memory/I/O full avg10 below 0.5) fail on
+memory and I/O. No query, index, build, or test was run at this gate. For the
+next cost-map pass, use a freshly compiled test binary from clean HEAD with the
+Round26 SDK; disable native/stage tracing and full-content prehashes, record
+manifest plus file-metadata identity, process CPU/read_bytes/PSS/RSS/swap, and
+page residency without evicting global cache. Classify process-cold separately
+from actual page-cache-cold. Use a disposable non-canonical workspace for
+freshness/full/incremental runs because `RefreshPolicy::Wait` can update a stale
+index; never run it against canonical Ricons until a safe no-update path exists.
+
+## 2026-12-24 20:09 +07:00 — attempted clean-HEAD profile start
+
+After the user authorized proceeding, the clean-HEAD/0111 test-binary build was
+wrapped in the same resource guard. The guard stopped before invoking Cargo:
+MemAvailable was 2,161,232 kB (2.06 GiB), below the 4 GiB threshold; disk was
+24 GiB and I/O-full avg10 0.18. A later check at 20:09 showed 2,540,420 kB
+(2.42 GiB) available and I/O-full avg10 0.32, still below the memory gate.
+No build or query started. The query runner now has opt-in switches to skip
+full index/model hashing and build-target `du`, pins source HEAD `cd1dd5a2b0da`,
+and captures PSS/swap for top processes; `bash -n` passes. Runtime behavior is
+not yet tested. Do not retry until an immediate preflight passes.
+
+## 2026-12-24 20:20 +07:00 — first clean-source combined query sample
+
+The immediate gate passed, then the clean-HEAD binary was built against Round26
+(0111): SDK SHA `56d6ea12…f53bbe`, executable SHA
+`522749d318c29d84da786533d976de341d923eef84beaf4035be1f07c4440315`, and
+`ldd` resolved the exact Round26 library. Build succeeded in 2m16s with
+`CARGO_BUILD_JOBS=1`.
+
+One combined, session-cache-off, `RefreshPolicy::Off` query window ran for 5s
+with stage/native trace and index/model prehash disabled. `runtime_starvation`
+passed; first-result SHA matched the prior expected value and canonical
+manifest/index-directory/lock metadata was unchanged. The query measurement is
+usable despite the wrapper returning failure afterward: a remaining unconditional
+index-content comparison tried to open intentionally skipped snapshot files.
+That runner branch is now conditional, and the route-mode environment is
+explicitly unset for combined runs; `bash -n` passes.
+
+Observed in this sample: first query 1.77s (`load_results` 1,006 ms, `recall`
+544 ms, embedding 131 ms, ranking 1 ms); 11 queries over 5s, p50 274.9 ms,
+p99/max 1,773.5 ms. Process `read_bytes` was 2,101,583,872 bytes; sampled peak
+RSS/PSS were 1,277,200/1,185,273 kB, swap 0; `/usr/bin/time` reported 5.54s
+user + 5.41s system over 5.18s wall. This was process-cold/session-cache-off
+with no forced OS-cache eviction, so call it partially page-cold rather than a
+controlled disk-cold case. It shows substantial initial result-loading and
+physical-read cost, but the 544 ms recall and 131 ms embedding remain material;
+it still does not isolate entity payload parsing from the broader load-results
+phase.
+
+The distinct warm-session-cache follow-up was gated before launch: MemAvailable
+2,480,092 kB, below 4 GiB; I/O-full avg10 0.15 and memory-full avg10 0.19.
+No second query run occurred. Full/incremental indexing and freshness remain
+unrun. Preserve the first sample receipt at
+`receipts/integrated-query-cost-map-20261224/combined-0111-clean-head-cache-off-r2-cache-off/`;
+keep the failed earlier wrapper receipt separately as harness-debug evidence.
+
+## Additional low-overhead route matrix (2026-12-24)
+
+All runs below use the clean `cd1dd5a2b0da` test binary and Round26/0111 SDK,
+with native and stage tracing off, no index/model content prehash, `RefreshPolicy::Off`,
+indexing skipped, and 5 s per run. Every first-result SHA matched its route's
+recorded expected hash. Percentiles below exclude the first query in each process;
+they are single sequential runs, not randomized or repeated A/B estimates.
+
+| Route | Read-session cache | steady p50 | p90 | p99 | first query | read_bytes | sampled peak PSS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| combined | off | 272.4 ms | 288.1 ms | 288.1 ms | 1,773 ms | 2,101,583,872 | 1,185,273 kB |
+| combined | on | 49.9 ms | 57.5 ms | 60.5 ms | 1,616 ms | 2,101,436,416 | 1,383,944 kB |
+| FTS | off | 89.4 ms | 102.6 ms | 106.7 ms | 140 ms | 0 | 1,059,024 kB |
+| FTS | on | 31.1 ms | 35.1 ms | 39.4 ms | 130 ms | 61,440 | 835,601 kB |
+| vector | off | 235.8 ms | 249.8 ms | 251.4 ms | 430 ms | 0 | 716,133 kB |
+| vector | on | 36.3 ms | 41.9 ms | 47.8 ms | 653 ms | 16,384 | 1,033,163 kB |
+
+First-query stage timings: combined cache-off `load_results=1006 ms`, recall 544 ms,
+embedding 131 ms, ranking 1 ms; combined cache-on `load_results=965 ms`, recall
+450 ms, embedding 161 ms, ranking 1 ms. FTS first queries were ~130–140 ms;
+vector first-query stages were `load_results=44–60 ms`, embedding 146–174 ms,
+recall 182–394 ms. Sampled swap was zero in all six runs.
+
+Interpretation is provisional: the repeated-query cache-on p50s are much lower,
+while combined first-query `load_results` remains about one second and both
+combined processes read about 2.1 GB. This narrows the work to first-query
+materialization/validation plus session-lifecycle effects, but does not isolate
+payload parsing from cold-page reads or collection setup. Runs were sequential,
+cache state was not controlled, and no page-cache eviction was performed; do not
+claim an accepted speedup from this matrix. Receipts are under
+`receipts/integrated-query-cost-map-20261224/` with route-specific directories.
+
+## Isolated full, incremental, and freshness passes (2026-12-24)
+
+To avoid changing or copying the canonical Ricons index/data, indexing was run
+against a disposable detached worktree of this code repository at `cd1dd5a2b0da`
+(6,658 checkout entries; one controlled root-level Rust probe). The worktree and
+its generated `.zvec-grep` index were removed after receipts were written.
+
+- Full rebuild: 20.80 s engine pass / 20.88 s process wall; 2,931 files and
+  77,410 entities. Largest reported stages were `index_commit=18.5 s`,
+  `index_streaming=10.6 s`, `index_optimize=9.3 s`,
+  `index_forced_seal_fragments=8.5 s`, and `index_prepare=4.9 s` (these timings
+  overlap/nest; do not sum them). `/usr/bin/time`: user 57.37 s, system 2.82 s,
+  max RSS 1,047,392 kB. Per-process PSS during this pass was not sampled.
+- One-file incremental update on the same 2,931-file index: 806.9 ms; result
+  reported 1 file and 1 entity. `index_streaming=0.4 s`, commit/scan/optimize
+  about 0.1–0.2 s each; max RSS 263,220 kB.
+- No-change pass immediately afterward: 95.8 ms; 0 files/0 entities; max RSS
+  61,704 kB and no file input reported by `/usr/bin/time`.
+- FTS-only verification query `stage1_costmap_probe` returned exactly one hit
+  at `stage1_costmap_probe.rs` after the update (48.3 ms); the changed marker
+  was discoverable. The scratch output, before/after probe bytes and hashes,
+  harness patch, timing logs, and host snapshots are preserved under
+  `receipts/integrated-query-cost-map-20261224/incremental-harness/`.
+
+The incremental opt-in was a two-line change to the ignored-measurement test
+harness; its patch is preserved (SHA-256 `87fc0bf6…ecb63fe7`) and the source was
+restored after the pass. These indexing numbers describe a code-repository
+scratch workload, not the Ricons production corpus. They support a baseline
+cost map but do not settle B2 across representative production scales.
+
+## 2026-12-24 — 0111 query-load attribution and candidate disposition
+
+Added `findings/integrated-0111-query-load-attribution-20261224.md`. The trace-off
+fresh-session combined sample has `load_results=1,006 ms` and ~2.10 GB process
+reads; the warm traced Round29 sample has `load_results=217 ms`. Three native
+Collection::Open intervals total ~5.98 ms, so Collection::Open alone is not the
+one-second cause. The warm trace exposes 292 entity rank-row requests across 137
+IPC batches (43,267 persisted rows; 76.3 MiB projected input buffers) plus 12
+single-row entity hydration fetches. Source confirms row selection occurs after
+reading each touched RecordBatch, but the trace's projected buffer total is not
+an actual physical-read count. Candidate payload validation remains required.
+
+The vector route cache-off/on p50 gap (235.8/36.3 ms) persists with OS page cache
+warm. Native trace shows 20 Proxima index opens (403.8 MiB mapped; 45.1 ms event
+span) and vector recall IPC activity spanning 125.3 ms. Native Collection::Open
+is ~6 ms. Reopening/reinitializing native vector state is the strongest
+explanation, but the exact setup/search split is not isolated.
+
+The batch32→64 rank-fetch candidate passed its focused test and result-hash
+check but showed no valid matched performance gain; it was reverted to 32. B2
+is parked for the current 807 ms one-file update: optimize is about 0.1 s, while
+streaming and commit dominate the measured path. No source optimization is
+accepted. Next source-level target is persisted IPC record-batch sizing or
+selective row access, preserving validation; vector setup timing remains an
+instrumentation question. No B2 or new build was run after this assessment.
+
+Follow-up source check: Arrow `BuildArrayFromIndices` iterates requested row
+indices and copies only selected string values from mmap-backed arrays. Thus the
+Round29 43,267 batch-row span and 76.3 MiB full-buffer sum are **not** evidence
+that all those values were copied/read. The writer uses a `max_buffer_size / 100`
+cache-flush threshold (default constructor implies 1 MiB; call-site value remains
+to be confirmed). Before trying smaller IPC batches, instrument selected output
+bytes and per-file resident deltas; otherwise batch-size changes may add writer
+and metadata overhead without reducing physical reads.
+
+## 2026-12-24 — direct vector-init and physical-read attribution
+
+Added `findings/0111-vector-init-and-physical-io-attribution-20261224.md`.
+The trace-enabled first vector query read 2,017,632,256 bytes by process phase:
+35.96 MB embedding, 1.213 GB recall, 768.70 MB rank load, 0 hydration. After
+access, 20 Proxima mappings totaled 423.4 MB (423.3 MB resident), 18 fragment
+IPC files 854.8 MB resident, and 14 entity IPC files 766.9 MB resident. Total
+IPC mapped/resident was 1.622 GB. These are mapping/residency/I/O counters, not
+copy counts or proof of whole-table materialization. Selected RecordBatch buffer
+spans averaged 17.6 MB/query in recall and 58.1 MB/query in rank; the first
+query's 185 rank entities surfaced 186,270 payload bytes.
+
+The 235.8/36.3 ms vector cache-off/on gap is supported by a later profiler-only
+warm sample (209.3/65.0 ms among zero-read queries). Nearly all the gap is recall
+(145.4/27.2 ms); rank load is ~29/30 ms. Major faults were zero, while minor
+faults were ~109.6k/817. Native traces show cache-off reopening 20 vector
+indexes and 32 IPC files per query versus once across a 20-query retained
+session; fetch counts per query were nearly equal. This points to repeated
+native open/remapping/state setup, with exact `Index::Open` versus `Search`
+duration still unisolated. The prior demand-paging experiment remains NO-GO on
+its controlled 0106 evidence; a 0111 reprofile was blocked before compilation
+by stale external build paths/ccache setup. Temporary patch was reversed and
+the 0111 SDK is unchanged; details are in the findings and candidate receipt.
+
+New physical-I/O evidence justifies a narrow source investigation of persisted
+IPC batch layout/selectivity, but no batch size changed. The main
+`ChunkedFileWriter` path writes Arrow tables directly; its row-batch boundary is
+not a simple exposed knob. Keep Rust batch32→64 and B2 parked. No integrity
+contract was weakened and no source optimization is accepted. The trace used
+refresh-off, indexing-skipped reads against the existing HIS_EMR index; no
+index/dataset copies were made. The trace run skipped content prehashing to
+avoid warming the cache.
+
+## 2026-12-25 — IPC metadata prefetch attribution (checkpoint)
+
+Added `findings/0112-ipc-metadata-prefetch-attribution-20261225.md`. Reprofiled
+current combined query route with selected rank-payload bytes and per-phase
+process resource samples. Result SHA stayed `f45455…50b9`; canonical manifest
+SHA stayed `6d8a5f…da22`. First query remained ~2.0–2.1 GB process reads; selected
+rank payload was 524,599 B for 294 validated candidates. Native per-file mincore
+trace found +342.59 MiB residency during 34 IPC opens (1,611.24 MiB mapped), and
++361.41 MiB net IPC residency by max observed fetch samples. Projected IPC
+buffer spans remain logical input accounting, not physical reads/copies.
+
+Source correlation: patch 0109's row-count metadata loop calls Arrow 21
+`ReadRecordBatchNumRows` once per batch; Arrow `MemoryMappedFile::ReadAt`
+explicitly calls `MemoryAdviseWillNeed`. This may explain metadata-open
+read-ahead, but exact causal attribution is unproven. The planned scoped Linux
+`MADV_RANDOM` candidate was evaluated in the 2026-12-25 update below and showed
+no standalone gain. No accepted optimization yet. Existing dirty profiling
+instrumentation passed its 11-test focused suite; all run receipts are
+preserved under
+`receipts/selected-output-instrumentation-20261224/`.
+
+## 2026-12-25 — bounded IPC prefetch candidates
+
+0112 (`MADV_RANDOM` only) built and ABI/stamp checks passed (SDK SHA
+`7a7c3689…cefb3f9`). It preserved result SHA `f45455…50b9`, but at 2 seconds
+read 2,100,461,568 B versus Round31's 2,102,218,752 B: no demonstrated physical
+read reduction. The 355.58 ms p50 is not comparable because an unrelated
+`core_grammar_qualification` process was using ~100% CPU; a later 68-open trace
+was page-cache warm and showed zero residency delta despite `madvise_random=1`.
+0112 alone is not accepted. Details and receipts are in
+`findings/0112-ipc-metadata-prefetch-attribution-20261225.md` and
+`receipts/0112-ipc-metadata-random-advice-20261225/`.
+
+Prepared 0113 to retain scoped random advice and skip Arrow's explicit
+`POSIX_MADV_WILLNEED` only for sub-page mmap reads. This is grounded in the
+measured open-time row-count scan: one `ReadRecordBatchNumRowsImpl` call per
+batch reaches `MemoryMappedFile::ReadAt`, which currently issues WillNeed for
+all ranges. Next is a generated 192-batch synthetic IPC probe (scratch-file
+cache eviction only), followed by the patched build and canonical parity/query
+checks. The 0113 synthetic scan will use normal and random-advice modes to
+separate the small-read patch from MADV_RANDOM. The first 0113 SDK build exited
+0 but reused the 0112-only Arrow library (same SHA as Round33) because 0113
+lacked the `diff --git a/thirdparty/arrow/` header used by `native/build.sh` to
+invalidate Arrow's ExternalProject stamps. Caught before measurement; header
+fixed. Round34 is stale, preserved as evidence; rebuild to a new SDK path and
+require the Arrow library hash to change. Do not start comprehensive
+qualification or audit. No accepted optimization yet.
+
+## 2026-12-25 01:30 — synthetic IPC probe and corrected rebuild
+
+A generated 50,364,210-byte IPC file (192 batches × 65,536 int32 rows; SHA
+`5f253ec5…b7089d`) was scanned only for batch row counts. With baseline
+0112-only Arrow and normal advice, start residency was 0 B, end residency
+50,364,416 B, and process `read_bytes` rose by 50,360,320 B. This proves the
+baseline metadata-only path pages in essentially the whole synthetic file;
+normal mmap readahead vs explicit WillNeed remains to be separated by the
+0113-normal condition. No canonical data was read or evicted in this probe.
+
+The first 0113 SDK build exited 0 but was stale: `libarrow.a` and SDK hashes
+matched Round33 because the patch lacked the `diff --git a/thirdparty/arrow/`
+marker used by `native/build.sh` to invalidate Arrow ExternalProject stamps.
+Added the marker, recorded the failed semantic check, and started a new build to
+`round35-ipc-subpage-willneed-sdk`. Next gate is a changed `libarrow.a` hash,
+then SDK stamp/symbol verification and synthetic normal/random candidate scans.
+
+## 2026-12-25 01:43 — 0113 candidate result and IPC body-read root cause
+
+Round35 rebuilt Arrow after fixing the 0113 patch header; `libarrow.a` changed
+from the baseline hash to `0de5955d…ccd8d15`, and SDK stamp/symbol verification
+passed. The same 50,364,210-byte generated IPC file still paged in 50,364,416
+bytes in both 0113 normal and random modes, so 0113 is not accepted by itself.
+`strace` showed 193 WillNeed calls: a 7,976-byte footer plus 192 262–266 KiB
+batch ranges. Source inspection explains this: the 0109
+`ReadRecordBatchNumRowsImpl` calls the file-based `ReadMessage`; Arrow's
+file-based overload reads each message body after metadata, even though this
+API only needs `batch->length()`. 0113 skips sub-page metadata advice, but the
+body reads are much larger.
+
+Next bounded change (0114): read only the block metadata buffer and call the
+documented `ReadMessage(metadata, nullptr)` overload, which skips the body.
+Keep 0112/0113 for the first test, build to a new SDK output, and rerun the same
+scratch IPC scan in normal/random modes. Preserve canonical index/cache; verify
+row counts and unchanged query result before any acceptance. No accepted source
+optimization yet.
+
+
+## 2026-12-25 01:46 — Round36 0114 build started
+
+The metadata-only patch 0114 passed patch application/check. Started a fresh
+GCC 10 native SDK build to `.tmp/build/round36-ipc-rowcount-metadata-only-sdk`
+with one `nice -n 10` worker. Pre-build snapshot: 36 GiB disk free, 9.1 GiB
+available RAM, CPU PSI avg10 0.00, IO PSI avg10 0.24, load 3.26; an existing
+zvec server was using about 107% CPU, so the build is deliberately low-priority.
+Build and host before/after receipts are in
+`receipts/0114-rowcount-metadata-only-20261225/`. Do not interpret the build as
+complete until its exit status, Arrow hash, stamp and ABI checks are verified.
+
+
+## 2026-12-25 01:50 — Round36 synthetic read-amplification result
+
+Round36 0114 SDK passed `native/build.sh --check` and `native/verify.sh`; its
+Arrow hash changed from Round35 and the synthetic probe linked to it. All
+conditions returned the correct 12,582,912 rows. The 0112–0114 normal scan
+still read 50,364,416 B, but with MADV_RANDOM it read/resided only 815,104 B
+(98.38% below baseline normal). The traced random scan made one 7,976-byte
+footer WillNeed and no batch-body WillNeed; 0114 stopped the 192 full-body
+reads and 0112's random mapping advice prevents normal mmap readahead. This is
+synthetic-only evidence, not a canonical query result. Next: build/run focused
+engine tests against Round36, then use the safe read-only query runner for result
+parity; do not evict or otherwise manipulate canonical cache/index. No broad
+qualification or audit.
+
+
+## 2026-12-25 02:02 — 0114 canonical parity passed; next bottleneck remains
+
+Round36's release `runtime_starvation` test binary loaded the exact Round36
+SDK and the read-only canonical query passed: first-result SHA equals the
+verified baseline (`f45455b3…50b9`), 9/9 queries had hits, and manifest plus
+canonical file stats were unchanged. Refresh/indexing were off; no OS cache drop
+or full index snapshot occurred. One-run process read_bytes at elapsed 2 s was
+1.205 GB vs Round31's 2.102 GB, but the later candidate may have had warmer OS
+cache and more available RAM, so this is not causal evidence. Detailed receipts
+are in `receipts/0114-rowcount-metadata-only-20261225/canonical-query/`.
+
+0114 remains the current research candidate based on the isolated synthetic
+98.38% byte reduction and query correctness. Next Stage 1 bottleneck to
+attribute: the current first query reports ~463 ms recall, ~358 ms load-results,
+~198 ms embedding, and ~1.205 GB process reads by elapsed 2 s. Reuse existing
+traces/findings, choose a minimal read-only measurement, preserve canonical
+cache, and continue with the largest avoidable work. Do not start comprehensive
+qualification/audit/RAG.
+
+
+## 2026-12-25 02:13 — normalized patch stack rebuilt and verified
+
+Normalized the 0112–0114 unified diffs without changing applied source. All
+three patches reverse/apply cleanly; `git diff --cached --check` is clean.
+Round37 rebuilt from the normalized artifacts; `native/build.sh --check` and
+`native/verify.sh` passed, and its C API library SHA is exactly Round36's
+`4d55ea4d…6057b39e`. The prior canonical test therefore loaded byte-identical
+code. Keep Round37 as the active SDK and continue profiling the remaining
+recall/load-results cost.

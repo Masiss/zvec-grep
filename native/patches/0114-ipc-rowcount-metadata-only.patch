@@ -1,0 +1,16 @@
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/reader.cc
+@@ -1368,8 +1368,10 @@
+     }
+-
++
+     const FileBlock block = GetRecordBatchBlock(i);
++    ARROW_ASSIGN_OR_RAISE(auto metadata_buffer,
++                          file_->ReadAt(block.offset, block.metadata_length));
+     ARROW_ASSIGN_OR_RAISE(auto outer_message,
+-                          ReadMessage(block.offset, block.metadata_length, file_));
++                          ReadMessage(std::move(metadata_buffer), /*body=*/nullptr));
+     const auto message_metadata = outer_message->metadata();
+     const flatbuf::Message* message = nullptr;
+     RETURN_NOT_OK(internal::VerifyMessage(message_metadata->data(),
