@@ -835,3 +835,24 @@ threshold-boundary and non-finite-score tests before measurement. The earlier
 0111 query trace identifies 31 scalar IPC fetch paths (1,559,608,822 bytes) for
 a narrower eventual cold-read allowlist; do not evict anything while host
 I/O/memory pressure remains elevated.
+
+## 2026-12-25 09:59 — 0124 targeted-cold canonical follow-up
+
+The cold scalar-IPC pair actually ran (Round67 baseline, Round68 candidate)
+after both resource gates passed. The 31 historical query-touched scalar IPC
+files were at 0 resident bytes before each run. First-result SHA and all 10-hit
+query outputs matched; canonical manifest/index/lock metadata stayed unchanged.
+Afterward, targeted IPC residency was 689,895,940 B baseline vs. 33,841,152 B
+candidate (20.39x lower). `/proc` process `read_bytes` was 1,117,216,768 B vs.
+33,841,152 B, but the baseline also faulted vector-index pages that stayed warm
+for the candidate; do not attribute that 33x difference to 0124. Query p50 was
+303.1 vs. 277.6 ms with 10 vs. 11 queries, a single non-matched pair; no latency
+claim. Candidate major faults were higher (8,251 vs. 4,361) while bytes moved
+were lower. The prior Round65 attempt was rejected before query due to a
+full-vs-short HEAD guard mismatch; corrected Round67/68 passed. Full evidence is
+in `findings/0124-selected-row-residency-20261225.md` and
+`receipts/0124-selected-row-residency-20261225/cold-canonical/`.
+
+Next: proceed with the already-prepared, unmeasured `IndexDocumentHeap`
+full-heap score precheck and direct tie/threshold/NaN tests; do not reuse the
+confounded process-read ratio as an optimization result.

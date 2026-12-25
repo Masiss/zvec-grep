@@ -65,23 +65,46 @@ multiple pages; the result is not “output bytes only.”
 
 The probe and full receipts are under
 `receipts/0124-selected-row-residency-20261225/`; the synthetic harness is under
-`.tmp/probes/ipc-selected-row-residency/`. A cold canonical test was not run:
-when considering targeted eviction of the 39 scalar IPC files (1,820,978,366
-bytes total), host availability was about 2.6 GiB and I/O/memory PSI was
-elevated. A prior query trace identifies 31 actually fetched scalar IPC paths
-(1,559,608,822 bytes total), which is a narrower future allowlist. No canonical
-file was evicted or modified. Any later cold check must use targeted cache
-advice only, verify residency before/after, and avoid a global cache drop.
+`.tmp/probes/ipc-selected-row-residency/`.
+
+### Targeted-cold canonical follow-up
+
+A guarded read-only pair ran after a low-pressure window. Only the 31 scalar IPC
+files actually touched by the prior query trace were targeted (1,559,608,822
+bytes total); before each condition the helper applied `POSIX_FADV_DONTNEED`
+and `mincore` verified **0 resident bytes**. It did not evict vector-index
+files or use global `drop_caches`. No target file was open in another process.
+The query manifest and index/lock metadata were identical before and after both
+runs, and the first-result SHA-256 matched in both conditions.
+
+| Condition | `/proc` process `read_bytes` | Target IPC resident bytes after run | Major faults | Query p50 |
+| --- | ---: | ---: | ---: | ---: |
+| Round67 baseline, 10 queries | 1,117,216,768 B | 689,895,940 B | 4,361 | 303,148.5 us |
+| Round68 candidate, 11 queries | 33,841,152 B | 33,841,152 B | 8,251 | 277,635 us |
+
+The **20.39x lower resident footprint in the specifically targeted IPC files**
+is direct evidence that the candidate leaves substantially less projected body
+materialized. Do **not** attribute the 33.0x process `read_bytes` difference or
+the p50 difference to this patch: the baseline run also faulted vector-index
+pages that remained warm for the candidate, although the scalar IPC files were
+re-evicted before the candidate. Candidate random access also incurred more
+major faults while transferring fewer bytes. The 10-vs-11 query counts and one
+run per condition are not a latency experiment. The synthetic matched probe
+remains the clean physical-read comparison (6.87x fewer bytes).
+
+The first attempt (Round65) was a guard-only abort before any query because the
+wrapper supplied a full HEAD where the diagnostic runner expects a 12-character
+prefix. The corrected Round67/68 runs passed. Receipts are under
+`receipts/0124-selected-row-residency-20261225/cold-canonical/`.
 
 ## Next
 
 Keep this patch as a research candidate for the memory-mapped sparse fetch path.
-When host pressure is low, a matched cold read-only run may evict only the
-scalar IPC files and compare baseline/candidate `read_bytes` and residency;
-otherwise keep the cold canonical effect unclaimed. Continue the separate Flat
-exact-scan investigation: this change does not reduce vector-scan work, and the
-previous allocation-reuse and batch-kernel probes had no repeatable wall-time
-benefit.
+The targeted-cold check supports reduced IPC materialization, but does not
+isolate total physical reads from vector-index cache state or establish a
+latency gain. Continue the separate Flat exact-scan investigation: this change
+does not reduce vector-scan work, and the previous allocation-reuse and
+batch-kernel probes had no repeatable wall-time benefit.
 
 A new, unmeasured source-level lead is the full-heap loser path. After the
 heap fills, `ailego::Heap::emplace` constructs an `IndexDocument` before
