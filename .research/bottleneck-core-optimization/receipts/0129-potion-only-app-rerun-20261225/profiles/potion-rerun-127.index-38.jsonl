@@ -1,0 +1,8 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"7a4705981324","dirty":"true"},"workload":{"operation":"index","rebuild":false,"root":"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion"},"environment":{"os":"linux","arch":"x86_64","process_id":3120986,"run_id":"potion-rerun-127"}}}
+{"record":"resource_sample","operation_id":"index-38","phase":"start","rss_bytes":296067072,"user_cpu_ticks":64,"system_cpu_ticks":39,"minor_faults":91779,"major_faults":18,"syscr":12961,"syscw":11819,"read_bytes":2830336,"write_bytes":44625920,"cancelled_write_bytes":0}
+{"record":"counter","operation_id":"index-38","name":"index.files_scanned","value":127}
+{"record":"counter","operation_id":"index-38","name":"index.entities_created","value":0}
+{"record":"counter","operation_id":"index-38","name":"index.files_failed","value":0}
+{"record":"resource_sample","operation_id":"index-38","phase":"end","rss_bytes":288989184,"user_cpu_ticks":65,"system_cpu_ticks":41,"minor_faults":91805,"major_faults":18,"syscr":13958,"syscw":12718,"read_bytes":2830336,"write_bytes":44634112,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"index-38","span_id":1,"parent_span_id":null,"name":"index","start_ns":59694,"end_ns":25364884,"duration_ns":25305190,"inclusive_wall_ns":25305190,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"index-38","name":"profiler.dropped_events","value":0}

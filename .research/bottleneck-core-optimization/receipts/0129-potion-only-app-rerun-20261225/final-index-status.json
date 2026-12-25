@@ -1,0 +1,80 @@
+{
+  "compatibility": {
+    "status": "compatible",
+    "version": 5
+  },
+  "index_policy": "enabled",
+  "indexed": true,
+  "persistent": {
+    "files": {
+      "added": 0,
+      "deleted": 0,
+      "entities": 1261,
+      "failed": 0,
+      "failed_files": [],
+      "indexed": 127,
+      "indexed_size_bytes": 317804,
+      "modified": 0,
+      "pending": 0,
+      "scanned": 127,
+      "stored": 127,
+      "unchanged": 127
+    },
+    "home": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep",
+    "index_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep/index",
+    "workspace_index": {
+      "created_time": 1798186249949,
+      "embedding": {
+        "dimension": 256,
+        "metric": "cosine",
+        "model": "potion-code-16m-v2",
+        "provider": "local"
+      },
+      "fts": {
+        "filters": [
+          "lowercase"
+        ],
+        "tokenizer": "code"
+      },
+      "index_version": 5,
+      "path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep",
+      "root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+      "root_paths": [
+        {
+          "absolute_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+          "glob_rules": [],
+          "insensitive_globs": [],
+          "nested_git": true,
+          "recursive": true,
+          "use_default_ignores": true
+        }
+      ],
+      "updated_time": 1798186253805
+    }
+  },
+  "root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+  "runtime": {
+    "active_job_id": "daafd630-38fd-4490-88d6-a5fd19f84590",
+    "completion": {
+      "completed": 127,
+      "total": 127
+    },
+    "dirty_revision": 5,
+    "index_status": {
+      "checked_epoch_ms": 1798186254035,
+      "status": "ready"
+    },
+    "indexed_revision": 5,
+    "job_state": "succeeded",
+    "progress": {
+      "detail": "index is already up to date",
+      "files_failed": 0,
+      "files_indexed": 0,
+      "files_total": 127,
+      "phase": "done"
+    },
+    "watcher_active": true
+  },
+  "source": "index",
+  "status": "ready"
+}

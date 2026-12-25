@@ -1,6 +1,6 @@
 # Zvec-grep application-level performance — 2026-12-25
 
-> **Model-scope correction (0128 follow-up):** this 334.6 s synthetic run used `local/embeddinggemma-300m` Q8 on CPU. It is not representative of the worktree's current production-default `local/potion-code-16m-v2` Model2Vec/CPU configuration. The original measurements remain valid for that EmbeddingGemma setup; see [`application-level-rootcause-20261225.md`](application-level-rootcause-20261225.md) for the production-model rerun and stage attribution.
+> **Model-scope and provenance correction (0129 follow-up):** this 334.6 s run explicitly passed `--embedding local/embeddinggemma-300m --device cpu`. The assistant chose it because the local Q8 artifact was available and mistakenly treated it as representative; the user did not choose or approve a model change. This was only a benchmark parameter on scratch data—not a source/default or installed-runtime change. The current work remains on Potion/Model2Vec. See [`application-level-rootcause-20261225.md`](application-level-rootcause-20261225.md) and [`potion-only-app-rerun-20261225.md`](potion-only-app-rerun-20261225.md) for the correction and fresh Potion results.
 
 ## Conclusion
 

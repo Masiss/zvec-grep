@@ -1,0 +1,3 @@
+filesystem_available_before_bytes=28906672128
+scratch_tree_apparent_bytes=54300709
+scratch_path=/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch

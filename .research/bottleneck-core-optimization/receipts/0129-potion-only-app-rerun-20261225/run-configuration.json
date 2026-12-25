@@ -1,0 +1,44 @@
+{
+  "candidate_binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg",
+  "candidate_binary_sha256": "2508507d7b6ef3c1f2c5e033252cebfcb52b352ea1341dbbb4bcfad1c795cfca",
+  "candidate_binary_source_commit": "7a4705981324aaea0424738249b60a817c512c46",
+  "device": "cpu",
+  "generated_source_bytes": 312816,
+  "generated_source_file_count": 128,
+  "generated_source_manifest_sha256": "26dbe7fd876179a16be643e670f118819cf4ce06b22eaa7ce20c92876a11181d",
+  "generator_script": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0127-application-level-lifecycle-20261225/generate-workspace.py",
+  "generator_sha256": "f0fd0543a831eb2fd4bbdf861c1778b8964e3ed1af996528262e1c2e26fd301e",
+  "helper_script": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0128-production-config-rootcause-20261225/run-mcp-attribution.py",
+  "helper_script_sha256": "681982f773de3c8dde2e5ba19cecae0b0cb88735733746a0c87f3d9b81e203b2",
+  "index_request_embedding": "local/potion-code-16m-v2",
+  "model": "local/potion-code-16m-v2",
+  "model_choice_note": "Potion only; no Gemma artifact is read, copied, or passed to any index call.",
+  "model_files": [
+    {
+      "bytes": 248,
+      "relative_path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/.zvec-grep-artifacts-7db565dd4d3a5969b4c61568.complete",
+      "sha256": "fb291bfd71f97dc4019ff0735c473016f4eb7b09950eb679ae9f005023f2e807"
+    },
+    {
+      "bytes": 32490072,
+      "relative_path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/model.safetensors",
+      "sha256": "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c"
+    },
+    {
+      "bytes": 1024340,
+      "relative_path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/tokenizer/tokenizer.json",
+      "sha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45"
+    },
+    {
+      "bytes": 42,
+      "relative_path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/tokenizer/tokenizer_config.json",
+      "sha256": "81336c4a13050c6487eee83879338202a16638fbf49b5b0231a9deee1231b0c1"
+    }
+  ],
+  "model_source": "/home/masis/.zvec-grep-dogfood/models/model2vec",
+  "native_sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round62-zero-copy-ipc-testfix-sdk",
+  "query_model_resolution": "search request exposes no embedding override; application/index model resolution is captured in status/profile where available",
+  "query_request_has_no_model_override": true,
+  "scratch_root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch",
+  "worktree_head_at_run": "e946e1b04d239eef3d0bdf88710ad018422aa6fd"
+}

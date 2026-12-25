@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"7a4705981324","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":3120986,"run_id":"potion-rerun-127"}}}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-31","phase":"start","rss_bytes":295784448,"user_cpu_ticks":62,"system_cpu_ticks":39,"minor_faults":91702,"major_faults":18,"syscr":11182,"syscw":11801,"read_bytes":2830336,"write_bytes":44597248,"cancelled_write_bytes":0}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-31","phase":"end","rss_bytes":295784448,"user_cpu_ticks":62,"system_cpu_ticks":39,"minor_faults":91702,"major_faults":18,"syscr":11236,"syscw":11803,"read_bytes":2830336,"write_bytes":44601344,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"daemon_lifecycle-31","span_id":1,"parent_span_id":null,"name":"runtime.reconcile","start_ns":87917,"end_ns":303937,"duration_ns":216020,"inclusive_wall_ns":216020,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"daemon_lifecycle-31","name":"profiler.dropped_events","value":0}

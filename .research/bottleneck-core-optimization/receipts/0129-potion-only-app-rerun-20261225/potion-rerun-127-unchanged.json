@@ -1,0 +1,563 @@
+{
+  "bridge_after": {
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "cpu_sys_ticks": 2,
+    "cpu_user_ticks": 0,
+    "io": {
+      "cancelled_write_bytes": 0,
+      "rchar": 69288,
+      "read_bytes": 34947072,
+      "syscr": 86,
+      "syscw": 62,
+      "wchar": 56746,
+      "write_bytes": 36864
+    },
+    "smaps_kb": {
+      "Anonymous": 6296,
+      "Pss": 22011,
+      "Pss_Anon": 6296,
+      "Pss_File": 15715,
+      "Rss": 40124,
+      "Swap": 0
+    },
+    "thread_names": {
+      "tokio-rt-worker": 22,
+      "zg": 1
+    }
+  },
+  "bridge_before": {
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "cpu_sys_ticks": 2,
+    "cpu_user_ticks": 0,
+    "io": {
+      "cancelled_write_bytes": 0,
+      "rchar": 68948,
+      "read_bytes": 34947072,
+      "syscr": 85,
+      "syscw": 58,
+      "wchar": 54296,
+      "write_bytes": 36864
+    },
+    "smaps_kb": {
+      "Anonymous": 6296,
+      "Pss": 22011,
+      "Pss_Anon": 6296,
+      "Pss_File": 15715,
+      "Rss": 40124,
+      "Swap": 0
+    },
+    "thread_names": {
+      "tokio-rt-worker": 22,
+      "zg": 1
+    }
+  },
+  "host_after": {
+    "host_process_affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "loadavg": "1.42 1.69 2.01 2/2034 3122164",
+    "meminfo_kb": {
+      "MemAvailable": 6839336,
+      "MemTotal": 16050336,
+      "SwapFree": 17786732,
+      "SwapTotal": 24802296
+    },
+    "nproc": 20,
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2080684534\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.00 avg60=0.02 avg300=0.00 total=2331219270\nfull avg10=0.00 avg60=0.02 avg300=0.00 total=2057288012",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=240010057\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=227051031"
+    },
+    "timestamp_unix_ns": 1798186251591904330,
+    "top_processes": [
+      "    PID    PPID STAT PSR %CPU   RSS COMMAND",
+      "3992100 3991981 Sl    12  108 264372 zg-2c93560",
+      "3120986 3120962 Sl    12 60.9 282216 zg",
+      "3759379    2004 Sl+    1 12.8 552140 zen-bin",
+      "3120959 3120958 S      4 12.6 22512 python3",
+      "3910263 3760334 Sl+   19  6.0 890612 Web Content",
+      "2326133 3760334 Sl+    6  5.8 530444 Web Content",
+      "3072301   70842 Sl+    7  3.0 418224 pi",
+      "   2004    1936 Sl+    8  2.7 44716 Hyprland",
+      "3760455 3760334 Sl+   18  2.1 1079524 Web Content",
+      "3760565 3760334 Sl+    4  1.9 277600 WebExtensions"
+    ]
+  },
+  "host_after_rerun": {
+    "host_process_affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "loadavg": "1.42 1.69 2.01 2/2034 3122165",
+    "meminfo_kb": {
+      "MemAvailable": 6839116,
+      "MemTotal": 16050336,
+      "SwapFree": 17786732,
+      "SwapTotal": 24802296
+    },
+    "nproc": 20,
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2080684545\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.00 avg60=0.02 avg300=0.00 total=2331219270\nfull avg10=0.00 avg60=0.02 avg300=0.00 total=2057288012",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=240010057\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=227051031"
+    },
+    "timestamp_unix_ns": 1798186251603212768,
+    "top_processes": [
+      "    PID    PPID STAT PSR %CPU   RSS COMMAND",
+      "3992100 3991981 Sl    12  108 264372 zg-2c93560",
+      "3120986 3120962 Sl    12 60.2 282216 zg",
+      "3759379    2004 Sl+    1 12.8 552140 zen-bin",
+      "3120959 3120958 S      4 12.5 22512 python3",
+      "3910263 3760334 Sl+   19  6.0 890612 Web Content",
+      "2326133 3760334 Sl+    6  5.8 530444 Web Content",
+      "3072301   70842 Sl+    8  3.0 418224 pi",
+      "   2004    1936 Sl+    8  2.7 44716 Hyprland",
+      "3760455 3760334 Sl+   18  2.1 1079524 Web Content",
+      "3760565 3760334 Sl+    8  1.9 277600 WebExtensions"
+    ]
+  },
+  "host_before": {
+    "host_process_affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "loadavg": "1.42 1.69 2.01 3/2034 3122155",
+    "meminfo_kb": {
+      "MemAvailable": 6839716,
+      "MemTotal": 16050336,
+      "SwapFree": 17786732,
+      "SwapTotal": 24802296
+    },
+    "nproc": 20,
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2080684439\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.00 avg60=0.02 avg300=0.00 total=2331218907\nfull avg10=0.00 avg60=0.02 avg300=0.00 total=2057287657",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=240010057\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=227051031"
+    },
+    "timestamp_unix_ns": 1798186251534126464,
+    "top_processes": [
+      "    PID    PPID STAT PSR %CPU   RSS COMMAND",
+      "3992100 3991981 Sl    12  108 264372 zg-2c93560",
+      "3120986 3120962 Sl    12 60.9 289128 zg",
+      "3759379    2004 Sl+    1 12.8 552140 zen-bin",
+      "3120959 3120958 S      8 11.9 22264 python3",
+      "3910263 3760334 Sl+   19  6.0 890612 Web Content",
+      "2326133 3760334 Sl+    6  5.8 530444 Web Content",
+      "3072301   70842 Sl+    8  3.0 418224 pi",
+      "   2004    1936 Sl+   12  2.7 44716 Hyprland",
+      "3760455 3760334 Sl+   18  2.1 1079524 Web Content",
+      "3760565 3760334 Sl+   10  1.9 277600 WebExtensions"
+    ]
+  },
+  "host_before_rerun": {
+    "host_process_affinity_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "loadavg": "1.42 1.69 2.01 2/2034 3122154",
+    "meminfo_kb": {
+      "MemAvailable": 6841396,
+      "MemTotal": 16050336,
+      "SwapFree": 17786732,
+      "SwapTotal": 24802296
+    },
+    "nproc": 20,
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2080684412\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.00 avg60=0.02 avg300=0.00 total=2331218907\nfull avg10=0.00 avg60=0.02 avg300=0.00 total=2057287657",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=240010057\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=227051031"
+    },
+    "timestamp_unix_ns": 1798186251520165657,
+    "top_processes": [
+      "    PID    PPID STAT PSR %CPU   RSS COMMAND",
+      "3992100 3991981 Sl    12  108 264372 zg-2c93560",
+      "3120986 3120962 Sl    12 61.6 289128 zg",
+      "3759379    2004 Sl+    1 12.8 552140 zen-bin",
+      "3120959 3120958 S      8 12.1 22264 python3",
+      "3910263 3760334 Sl+   19  6.0 890612 Web Content",
+      "2326133 3760334 Sl+    6  5.8 530444 Web Content",
+      "3072301   70842 Sl+    8  3.0 418224 pi",
+      "   2004    1936 Sl+   12  2.7 44716 Hyprland",
+      "3760455 3760334 Sl+   17  2.1 1079524 Web Content",
+      "3760565 3760334 Sl+   10  1.9 277600 WebExtensions"
+    ]
+  },
+  "index_inventory_after": {
+    "bytes": 9182304,
+    "files": 172,
+    "groups": {
+      "freshness.json": {
+        "bytes": 281,
+        "files": 1
+      },
+      "index/directories": {
+        "bytes": 126011,
+        "files": 32
+      },
+      "index/entities": {
+        "bytes": 1335406,
+        "files": 32
+      },
+      "index/file-ids.json": {
+        "bytes": 12,
+        "files": 1
+      },
+      "index/files": {
+        "bytes": 359661,
+        "files": 38
+      },
+      "index/fragments_bf8b": {
+        "bytes": 7359053,
+        "files": 61
+      },
+      "index/health.json": {
+        "bytes": 250,
+        "files": 1
+      },
+      "index/schema.json": {
+        "bytes": 231,
+        "files": 1
+      },
+      "index/storage.lock": {
+        "bytes": 0,
+        "files": 1
+      },
+      "locks/home": {
+        "bytes": 0,
+        "files": 1
+      },
+      "locks/read-cache": {
+        "bytes": 0,
+        "files": 1
+      },
+      "locks/write-intent": {
+        "bytes": 0,
+        "files": 1
+      },
+      "manifest.json": {
+        "bytes": 1399,
+        "files": 1
+      }
+    },
+    "sha256": "ff1d1eaffa5cf879245703f570ae0babb38fb0fc6812fbd4516ff936a7cc920a"
+  },
+  "index_inventory_before": {
+    "bytes": 9182304,
+    "files": 172,
+    "groups": {
+      "freshness.json": {
+        "bytes": 281,
+        "files": 1
+      },
+      "index/directories": {
+        "bytes": 126011,
+        "files": 32
+      },
+      "index/entities": {
+        "bytes": 1335406,
+        "files": 32
+      },
+      "index/file-ids.json": {
+        "bytes": 12,
+        "files": 1
+      },
+      "index/files": {
+        "bytes": 359661,
+        "files": 38
+      },
+      "index/fragments_bf8b": {
+        "bytes": 7359053,
+        "files": 61
+      },
+      "index/health.json": {
+        "bytes": 250,
+        "files": 1
+      },
+      "index/schema.json": {
+        "bytes": 231,
+        "files": 1
+      },
+      "index/storage.lock": {
+        "bytes": 0,
+        "files": 1
+      },
+      "locks/home": {
+        "bytes": 0,
+        "files": 1
+      },
+      "locks/read-cache": {
+        "bytes": 0,
+        "files": 1
+      },
+      "locks/write-intent": {
+        "bytes": 0,
+        "files": 1
+      },
+      "manifest.json": {
+        "bytes": 1399,
+        "files": 1
+      }
+    },
+    "sha256": "ff1d1eaffa5cf879245703f570ae0babb38fb0fc6812fbd4516ff936a7cc920a"
+  },
+  "index_inventory_delta": {
+    "by_component": {},
+    "changed_files": 0,
+    "changed_paths": [],
+    "net_size_delta_bytes": 0
+  },
+  "label": "potion-rerun-127-unchanged",
+  "mcp_bridge_pid": 3120962,
+  "mcp_wall_seconds": 0.028663367,
+  "model": "local/potion-code-16m-v2",
+  "pid": 3120986,
+  "process_after": {
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "cpu_sys_ticks": 41,
+    "cpu_user_ticks": 65,
+    "io": {
+      "cancelled_write_bytes": 0,
+      "rchar": 79008318,
+      "read_bytes": 2830336,
+      "syscr": 14788,
+      "syscw": 12727,
+      "wchar": 7521618,
+      "write_bytes": 44654592
+    },
+    "smaps_kb": {
+      "Anonymous": 230448,
+      "Pss": 263770,
+      "Pss_Anon": 230448,
+      "Pss_File": 33322,
+      "Rss": 282216,
+      "Swap": 0
+    },
+    "thread_names": {
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "notify-rs inoti": 1,
+      "rocksdb:high": 4,
+      "rocksdb:low": 16,
+      "tokio-rt-worker": 68,
+      "zg": 1,
+      "zg-model-comput": 12,
+      "zg-profile-writ": 4
+    }
+  },
+  "process_before": {
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "cpu_sys_ticks": 39,
+    "cpu_user_ticks": 64,
+    "io": {
+      "cancelled_write_bytes": 0,
+      "rchar": 78393842,
+      "read_bytes": 2830336,
+      "syscr": 12923,
+      "syscw": 11814,
+      "wchar": 7507883,
+      "write_bytes": 44625920
+    },
+    "smaps_kb": {
+      "Anonymous": 235484,
+      "Pss": 270682,
+      "Pss_Anon": 235484,
+      "Pss_File": 35198,
+      "Rss": 289128,
+      "Swap": 0
+    },
+    "thread_names": {
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "notify-rs inoti": 1,
+      "rocksdb:high": 4,
+      "rocksdb:low": 16,
+      "tokio-rt-worker": 68,
+      "zg": 1,
+      "zg-model-comput": 12,
+      "zg-profile-writ": 4
+    }
+  },
+  "process_delta": {
+    "cpu_sys_ticks": 2,
+    "cpu_user_ticks": 1,
+    "read_bytes": 0,
+    "wchar": 13735,
+    "write_bytes": 28672
+  },
+  "result": {
+    "counters": [],
+    "duration_micros": 3689,
+    "entities_created": 0,
+    "files_added": 0,
+    "files_deleted": 0,
+    "files_failed": 0,
+    "files_modified": 0,
+    "files_pending": 0,
+    "files_scanned": 127,
+    "files_unchanged": 127,
+    "skipped_counts": {
+      "binary": 0,
+      "empty": 0,
+      "too_large": 0,
+      "unsupported": 0
+    },
+    "timings": []
+  }
+}

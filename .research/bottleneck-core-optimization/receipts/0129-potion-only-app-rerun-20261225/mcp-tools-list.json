@@ -1,0 +1,1691 @@
+{
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Ensure or drop zvec-grep index"
+      },
+      "description": "Activate an absolute workspace root to create, incrementally update, rebuild, or explicitly drop its index. Do not call this tool to create, rebuild, or drop an index unless the user requested persistent indexing or index deletion.",
+      "inputSchema": {
+        "$defs": {
+          "DeviceInput": {
+            "enum": [
+              "auto",
+              "cpu",
+              "metal",
+              "vulkan",
+              "cuda"
+            ],
+            "type": "string"
+          },
+          "GlobInput": {
+            "additionalProperties": false,
+            "properties": {
+              "caseInsensitive": {
+                "default": false,
+                "type": "boolean"
+              },
+              "pattern": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          },
+          "GlobListInput": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/$defs/GlobInput"
+                },
+                "type": "array"
+              }
+            ],
+            "description": "Public string/list globs plus the existing typed-rule extension."
+          },
+          "PathListInput": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "maxItems": 128,
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "description": "Saves the embedding provider API key encrypted in this workspace for subsequent operations.\nThe decryption key is stored in the same workspace; copying it preserves access to the credential.",
+            "maxLength": 8192,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "debug": {
+            "description": "Include bounded skipped-file diagnostics after completion.",
+            "type": "boolean"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DeviceInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saves the local embedding device preference for this workspace."
+          },
+          "drop": {
+            "description": "Permanently remove the workspace index.",
+            "type": "boolean"
+          },
+          "embedding": {
+            "description": "Single embedding model for this workspace; this version indexes text only.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "embeddingConcurrency": {
+            "description": "Index-only execution budget: llama.cpp contexts, local batches, or remote requests.\nllama.cpp and Transformers limits are capped at eight.",
+            "format": "uint",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "endpoint": {
+            "description": "Remote embedding endpoint override.",
+            "maxLength": 2048,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excludedFormats": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Persist file-name formats to exclude; an empty list clears this restriction."
+          },
+          "follow": {
+            "type": "boolean"
+          },
+          "globs": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GlobListInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ignoreFiles": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includeHidden": {
+            "type": "boolean"
+          },
+          "includedFormats": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Persist file-name formats to include, such as rust or markdown; omitted keeps the saved list."
+          },
+          "insensitiveGlobs": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ordered case-insensitive rg glob rules, applied after globs."
+          },
+          "maxDepth": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "maxFileSizeBytes": {
+            "default": null,
+            "description": "Maximum file size in bytes; zero excludes all files, null clears the saved limit.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "nestedGit": {
+            "description": "Whether indexing scans nested Git repositories and submodules.",
+            "type": "boolean"
+          },
+          "rebuild": {
+            "description": "Explicitly rebuild the existing index.",
+            "type": "boolean"
+          },
+          "resetPaths": {
+            "description": "Clear saved scanning settings before applying this request.",
+            "type": "boolean"
+          },
+          "root": {
+            "description": "Absolute workspace root visible to the daemon.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "useDefaultIgnores": {
+            "description": "Apply built-in exclusions and discovered ignore files; explicit ignore files stay active.",
+            "type": "boolean"
+          },
+          "wait": {
+            "description": "Wait for the submitted index job to finish.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "type": "object"
+      },
+      "name": "zvec_grep_index",
+      "outputSchema": {
+        "$defs": {
+          "ErrorSiteOutput": {
+            "properties": {
+              "column": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "column"
+            ],
+            "type": "object"
+          },
+          "FailedFileOutput": {
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "IndexActionOutput": {
+            "enum": [
+              "index",
+              "drop"
+            ],
+            "type": "string"
+          },
+          "IndexJobErrorOutput": {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "help": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "origin": {
+                "$ref": "#/$defs/ErrorSiteOutput"
+              },
+              "reported_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ErrorSiteOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "origin",
+              "retryable"
+            ],
+            "type": "object"
+          },
+          "JobViewState": {
+            "description": "Lifecycle state of one index job. This is the single definition shared\nby the daemon scheduler, the wire protocol and the MCP transport\n(which previously each carried a private copy of the same five states).",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "ScanDiagnosticsOutput": {
+            "properties": {
+              "skippedByReason": {
+                "additionalProperties": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "skippedFiles": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skippedSamples": {
+                "items": {
+                  "$ref": "#/$defs/SkippedSampleOutput"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "skippedFiles",
+              "skippedByReason",
+              "skippedSamples"
+            ],
+            "type": "object"
+          },
+          "SkippedSampleOutput": {
+            "properties": {
+              "absolutePath": {
+                "type": "string"
+              },
+              "limitBytes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "relativePath": {
+                "type": "string"
+              },
+              "sizeBytes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "absolutePath",
+              "relativePath",
+              "reason"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/IndexActionOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "debug": {
+            "description": "Completed indexing statistics, timings and skipped files when debug is requested."
+          },
+          "dropped": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/IndexJobErrorOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed_files": {
+            "items": {
+              "$ref": "#/$defs/FailedFileOutput"
+            },
+            "type": "array"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "reused": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          },
+          "scan_diagnostics": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScanDiagnosticsOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/JobViewState"
+          }
+        },
+        "required": [
+          "root",
+          "job_id",
+          "state",
+          "reused",
+          "failed_files"
+        ],
+        "title": "IndexOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Drop zvec-grep workspace index"
+      },
+      "description": "Delete the persisted index for an absolute workspace root and release its daemon runtime.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "root": {
+            "description": "Absolute workspace root visible to the daemon.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "type": "object"
+      },
+      "name": "zvec_grep_index_drop",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "removed"
+        ],
+        "title": "IndexDropOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Inspect zvec-grep index status"
+      },
+      "description": "Read persisted index status for an absolute root. Use only after a missing-index response, indexing failure or cancellation, explicit progress monitoring, or daemon diagnostics.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "root": {
+            "description": "Absolute workspace root visible to the daemon.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "type": "object"
+      },
+      "name": "zvec_grep_index_status",
+      "outputSchema": {
+        "$defs": {
+          "ErrorSiteOutput": {
+            "properties": {
+              "column": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "file",
+              "line",
+              "column"
+            ],
+            "type": "object"
+          },
+          "FailedFileOutput": {
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "GlobInput": {
+            "additionalProperties": false,
+            "properties": {
+              "caseInsensitive": {
+                "default": false,
+                "type": "boolean"
+              },
+              "pattern": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          },
+          "IndexCompatibility": {
+            "description": "Whether persisted index data can be used by this engine.",
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "unbuilt",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "compatible",
+                    "type": "string"
+                  },
+                  "version": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "version"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "actual_version": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "expected_version": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "const": "rebuild_required",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expected_version",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "IndexCompletionOutput": {
+            "properties": {
+              "completed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "completed",
+              "total"
+            ],
+            "type": "object"
+          },
+          "IndexFilesOutput": {
+            "properties": {
+              "added": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "deleted": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "entities": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failed_files": {
+                "items": {
+                  "$ref": "#/$defs/FailedFileOutput"
+                },
+                "type": "array"
+              },
+              "indexed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "indexed_size_bytes": {
+                "description": "Total source snapshot bytes for successfully indexed files, excluding index storage.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "modified": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pending": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "scanned": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "stored": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unchanged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "stored",
+              "scanned",
+              "indexed",
+              "pending",
+              "failed",
+              "failed_files",
+              "added",
+              "modified",
+              "deleted",
+              "unchanged",
+              "entities",
+              "indexed_size_bytes"
+            ],
+            "type": "object"
+          },
+          "IndexJobErrorOutput": {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "help": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "origin": {
+                "$ref": "#/$defs/ErrorSiteOutput"
+              },
+              "reported_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ErrorSiteOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "origin",
+              "retryable"
+            ],
+            "type": "object"
+          },
+          "IndexJobProgressOutput": {
+            "properties": {
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "files_failed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "files_indexed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "files_total": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "phase": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "phase"
+            ],
+            "type": "object"
+          },
+          "IndexRuntimeStatusOutput": {
+            "properties": {
+              "active_job_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completion": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexCompletionOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dirty_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexJobErrorOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "index_status": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexStatusSnapshotOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "indexed_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "job_state": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/JobViewState"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "progress": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexJobProgressOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "watcher_active": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "watcher_active",
+              "dirty_revision",
+              "indexed_revision"
+            ],
+            "type": "object"
+          },
+          "IndexStatusSnapshotOutput": {
+            "properties": {
+              "checked_epoch_ms": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "checked_epoch_ms"
+            ],
+            "type": "object"
+          },
+          "IndexedEmbeddingOutput": {
+            "properties": {
+              "dimension": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "metric": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "model",
+              "dimension",
+              "metric"
+            ],
+            "type": "object"
+          },
+          "IndexedFtsOutput": {
+            "properties": {
+              "filters": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "tokenizer": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tokenizer",
+              "filters"
+            ],
+            "type": "object"
+          },
+          "JobViewState": {
+            "description": "Lifecycle state of one index job. This is the single definition shared\nby the daemon scheduler, the wire protocol and the MCP transport\n(which previously each carried a private copy of the same five states).",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "PersistentIndexStatusOutput": {
+            "properties": {
+              "files": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexFilesOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "home": {
+                "type": "string"
+              },
+              "index_path": {
+                "type": "string"
+              },
+              "storage_error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "suggestion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workspace_index": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorkspaceIndexOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "home",
+              "index_path"
+            ],
+            "type": "object"
+          },
+          "RootSpecOutput": {
+            "properties": {
+              "absolute_path": {
+                "type": "string"
+              },
+              "excluded_formats": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "follow": {
+                "type": "boolean"
+              },
+              "glob_rules": {
+                "items": {
+                  "$ref": "#/$defs/GlobInput"
+                },
+                "type": "array"
+              },
+              "globs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "ignore_files": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "include_hidden": {
+                "type": "boolean"
+              },
+              "included_formats": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "insensitive_globs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "max_depth": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "max_file_size_bytes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "nested_git": {
+                "type": "boolean"
+              },
+              "recursive": {
+                "type": "boolean"
+              },
+              "use_default_ignores": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "absolute_path",
+              "recursive",
+              "included_formats",
+              "excluded_formats",
+              "globs",
+              "insensitive_globs",
+              "glob_rules",
+              "include_hidden",
+              "use_default_ignores",
+              "nested_git",
+              "ignore_files",
+              "follow"
+            ],
+            "type": "object"
+          },
+          "WorkspaceIndexOutput": {
+            "properties": {
+              "created_time": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "embedding": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexedEmbeddingOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fts": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/IndexedFtsOutput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "index_version": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "root": {
+                "type": "string"
+              },
+              "root_paths": {
+                "items": {
+                  "$ref": "#/$defs/RootSpecOutput"
+                },
+                "type": "array"
+              },
+              "updated_time": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "root",
+              "path",
+              "root_paths",
+              "created_time",
+              "updated_time"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "compatibility": {
+            "$ref": "#/$defs/IndexCompatibility"
+          },
+          "index_policy": {
+            "type": "string"
+          },
+          "indexed": {
+            "type": "boolean"
+          },
+          "persistent": {
+            "$ref": "#/$defs/PersistentIndexStatusOutput"
+          },
+          "root": {
+            "type": "string"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/IndexRuntimeStatusOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "compatibility",
+          "root",
+          "indexed",
+          "index_policy",
+          "source",
+          "persistent"
+        ],
+        "title": "IndexStatusOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Search with managed ripgrep"
+      },
+      "description": "Run exhaustive ripgrep across workspace material without an index. Pass a command starting with `rg`; it is parsed as arguments and never executed by a shell. Results are exhaustive unless a trailing `| head -N` explicitly bounds them.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "command": {
+            "description": "A command beginning with `rg`; parsed without a shell.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "root": {
+            "description": "Absolute workspace root visible to the daemon.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "command"
+        ],
+        "type": "object"
+      },
+      "name": "zvec_grep_rg"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Search with zvec-grep"
+      },
+      "description": "Search a workspace index for semantic, relational, cross-file, or multi-hop evidence such as architecture, call chains, dependencies, lifecycle, data or control flow, design rationale, and comparisons. Use it when exact lookup alone cannot answer a workspace-grounded question. Results start with freshness and any global index diagnostics, followed by CLI-formatted bounded source snippets; set preview: \"full\" to return all available source content of each retrieved item without changing retrieval or ranking. Treat sufficient returned content as already-read evidence without a status preflight. Use zvec_grep_rg instead when exact lookup alone is sufficient. A missing index can request user model selection and authorization; accepted setup starts a background build and returns indexing status. Retry after completion.",
+      "inputSchema": {
+        "$defs": {
+          "FreshnessInput": {
+            "enum": [
+              "eventual",
+              "wait_for_fresh"
+            ],
+            "type": "string"
+          },
+          "GlobInput": {
+            "additionalProperties": false,
+            "properties": {
+              "caseInsensitive": {
+                "default": false,
+                "type": "boolean"
+              },
+              "pattern": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          },
+          "GlobListInput": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/$defs/GlobInput"
+                },
+                "type": "array"
+              }
+            ],
+            "description": "Public string/list globs plus the existing typed-rule extension."
+          },
+          "PathListInput": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "maxItems": 128,
+                "type": "array"
+              }
+            ]
+          },
+          "QueryListInput": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              }
+            ]
+          },
+          "SymbolTypeInput": {
+            "enum": [
+              "alias",
+              "class",
+              "enum",
+              "function",
+              "interface",
+              "module",
+              "value"
+            ],
+            "type": "string"
+          },
+          "TimeInput": {
+            "anyOf": [
+              {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "maxLength": 128,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "autoUpdate": {
+            "default": true,
+            "description": "Allow eventual search to schedule a background index update.",
+            "type": "boolean"
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Categories inferred from indexed file names, such as code or document."
+          },
+          "embeddingConcurrency": {
+            "description": "Index-only refresh budget; query-vector inference keeps its own defaults.\nControls llama.cpp contexts or concurrent batches/requests for other backends.",
+            "format": "uint",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "excludedCategories": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exclude matching file-name categories, taking precedence over categories."
+          },
+          "excludedFileTypes": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excludedFormats": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exclude matching file-name formats, taking precedence over included formats."
+          },
+          "fileTypes": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ripgrep type names, such as ts, py, h or cpp."
+          },
+          "freshness": {
+            "$ref": "#/$defs/FreshnessInput",
+            "description": "Search now or wait for delivered workspace changes to be indexed.\nResident servers cover watcher notifications received before the refresh\nbarrier; OS notifications delivered later require a subsequent refresh."
+          },
+          "fts": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Supplemental lexical-route groups."
+          },
+          "fuse": {
+            "description": "Collapse all query groups into one ranked plan.",
+            "type": "boolean"
+          },
+          "globs": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GlobListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ordered path glob rules; later matching rules take precedence."
+          },
+          "includedFormats": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Formats inferred from indexed file names, such as rust or markdown; source contents are not inspected."
+          },
+          "insensitiveGlobs": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PathListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ordered case-insensitive rg glob rules, applied after globs."
+          },
+          "limit": {
+            "description": "Maximum returned items per query group or fused plan.",
+            "format": "uint",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "modifiedAfter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimeInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only query files modified after this time."
+          },
+          "modifiedBefore": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimeInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only query files modified before this time."
+          },
+          "preferSymbol": {
+            "description": "Prefer exact indexed symbols.",
+            "type": "boolean"
+          },
+          "preview": {
+            "default": "short",
+            "description": "CLI source display: short bounds snippets; full preserves all available retrieved source content without changing retrieval or ranking. Freshness precedes results.",
+            "enum": [
+              "short",
+              "full"
+            ],
+            "type": "string"
+          },
+          "queries": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One or more primary hybrid-search groups."
+          },
+          "query": {
+            "description": "One primary hybrid-search group.",
+            "maxLength": 4000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "root": {
+            "description": "Absolute workspace root visible to the daemon.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "symbolTypes": {
+            "description": "Restrict indexed results to symbol types.",
+            "items": {
+              "$ref": "#/$defs/SymbolTypeInput"
+            },
+            "maxItems": 7,
+            "type": "array"
+          },
+          "trace": {
+            "description": "Include per-hit search trace.",
+            "type": "boolean"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryListInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Supplemental semantic/vector-route groups."
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "type": "object"
+      },
+      "name": "zvec_grep_search"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Inspect zvec-grep server status"
+      },
+      "description": "Read daemon version, queue, runtime and model-pool summary without exposing repository paths.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object"
+      },
+      "name": "zvec_grep_server_status",
+      "outputSchema": {
+        "$defs": {
+          "ModelStatusOutput": {
+            "properties": {
+              "active_leases": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "loaded": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "loaded",
+              "active_leases"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "active_runtimes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "models": {
+            "$ref": "#/$defs/ModelStatusOutput"
+          },
+          "queued_jobs": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "running_jobs": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shutting_down": {
+            "type": "boolean"
+          },
+          "uptime_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "uptime_ms",
+          "shutting_down",
+          "active_runtimes",
+          "queued_jobs",
+          "running_jobs",
+          "models"
+        ],
+        "title": "ServerStatusOutput",
+        "type": "object"
+      }
+    }
+  ]
+}

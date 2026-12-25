@@ -1,0 +1,17 @@
+{
+  "files_mutated": 6,
+  "mutation_seconds": 0.000456837,
+  "paths": [
+    "src/auth/component_000.rs",
+    "src/storage/component_001.rs",
+    "src/search/component_002.rs",
+    "src/daemon/component_003.rs",
+    "src/cli/component_004.rs",
+    "src/auth/component_005.rs"
+  ],
+  "source_manifest_after": {
+    "file_count": 134,
+    "sha256": "edbef4dfdbe688fc565f3f32d603efbc27c21902421c1048cd4b0c8471a5c617",
+    "source_bytes": 318786
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "wall_seconds": 0.160461148,
+  "rpc_error": null,
+  "tool_isError": false,
+  "raw_result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "freshness: fresh\n#1 src/search/component_032.rs:5-5\nsymbol: [class] Record032\n  5: pub struct Record032 { pub id: u64, pub label: String, pub enabled: bool }\n\n#2 src/search/component_002.rs:5-5\nsymbol: [class] Record002\n  5: pub struct Record002 { pub id: u64, pub label: String, pub enabled: bool }\n\n#3 src/search/component_057.rs:5-5\nsymbol: [class] Record057\n  5: pub struct Record057 { pub id: u64, pub label: String, pub enabled: bool }\n\n#4 src/search/component_052.rs:5-5\nsymbol: [class] Record052\n  5: pub struct Record052 { pub id: u64, pub label: String, pub enabled: bool }\n\n#5 src/search/component_027.rs:5-5\nsymbol: [class] Record027\n  5: pub struct Record027 { pub id: u64, pub label: String, pub enabled: bool }\n"
+      }
+    ],
+    "isError": false,
+    "_meta": {
+      "zvecGrepObservability": {
+        "capability": 1,
+        "enabled": true,
+        "mode": "runtime",
+        "capture": "metadata",
+        "home": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/apphome-potion/observability"
+      }
+    }
+  },
+  "daemon_before": {
+    "cpu_user_ticks": 0,
+    "cpu_sys_ticks": 1,
+    "io": {
+      "rchar": 34256,
+      "wchar": 30690,
+      "syscr": 233,
+      "syscw": 247,
+      "read_bytes": 0,
+      "write_bytes": 98304,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 42136,
+      "Pss": 24831,
+      "Pss_Anon": 5788,
+      "Pss_File": 19043,
+      "Anonymous": 5788,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 21,
+      "index-read-cach": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "daemon_after": {
+    "cpu_user_ticks": 10,
+    "cpu_sys_ticks": 9,
+    "io": {
+      "rchar": 34925604,
+      "wchar": 43901,
+      "syscr": 2832,
+      "syscw": 309,
+      "read_bytes": 0,
+      "write_bytes": 139264,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 276772,
+      "Pss": 259065,
+      "Pss_Anon": 223676,
+      "Pss_File": 35389,
+      "Anonymous": 223676,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 66,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 1,
+      "rocksdb:high": 1,
+      "zg-profile-writ": 4,
+      "zg-model-comput": 12,
+      "notify-rs inoti": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "status_rpc": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"status\": \"ready\",\n  \"compatibility\": {\n    \"status\": \"compatible\",\n    \"version\": 5\n  },\n  \"root\": \"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion\",\n  \"indexed\": true,\n  \"index_policy\": \"enabled\",\n  \"source\": \"index\",\n  \"persistent\": {\n    \"home\": \"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep\",\n    \"index_path\": \"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep/index\",\n    \"workspace_index\": {\n      \"root\": \"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion\",\n      \"path\": \"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep\",\n      \"root_paths\": [\n        {\n          \"absolute_path\": \"/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion\",\n          \"recursive\": true,\n          \"insensitive_globs\": [],\n          \"glob_rules\": [],\n          \"use_default_ignores\": true,\n          \"nested_git\": true\n        }\n      ],\n      \"embedding\": {\n        \"provider\": \"local\",\n        \"model\": \"potion-code-16m-v2\",\n        \"dimension\": 256,\n        \"metric\": \"cosine\"\n      },\n      \"fts\": {\n        \"tokenizer\": \"code\",\n        \"filters\": [\n          \"lowercase\"\n        ]\n      },\n      \"index_version\": 5,\n      \"created_time\": 1798186249949,\n      \"updated_time\": 1798186253805\n    },\n    \"files\": {\n      \"stored\": 127,\n      \"scanned\": 127,\n      \"indexed\": 127,\n      \"pending\": 0,\n      \"failed\": 0,\n      \"failed_files\": [],\n      \"added\": 0,\n      \"modified\": 0,\n      \"deleted\": 0,\n      \"unchanged\": 127,\n      \"entities\": 1261,\n      \"indexed_size_bytes\": 317804\n    }\n  },\n  \"runtime\": {\n    \"index_status\": {\n      \"status\": \"ready\",\n      \"checked_epoch_ms\": 1798186483074\n    },\n    \"watcher_active\": true,\n    \"dirty_revision\": 2,\n    \"indexed_revision\": 2,\n    \"active_job_id\": \"8aa8a4c3-e72f-4c65-8118-2fa5cded5895\",\n    \"job_state\": \"succeeded\",\n    \"progress\": {\n      \"phase\": \"done\",\n      \"files_total\": 127,\n      \"files_indexed\": 0,\n      \"files_failed\": 0,\n      \"detail\": \"index is already up to date\"\n    },\n    \"completion\": {\n      \"completed\": 127,\n      \"total\": 127\n    }\n  }\n}"
+        }
+      ],
+      "structuredContent": {
+        "status": "ready",
+        "compatibility": {
+          "status": "compatible",
+          "version": 5
+        },
+        "root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+        "indexed": true,
+        "index_policy": "enabled",
+        "source": "index",
+        "persistent": {
+          "home": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep",
+          "index_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep/index",
+          "workspace_index": {
+            "root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+            "path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep",
+            "root_paths": [
+              {
+                "absolute_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+                "recursive": true,
+                "insensitive_globs": [],
+                "glob_rules": [],
+                "use_default_ignores": true,
+                "nested_git": true
+              }
+            ],
+            "embedding": {
+              "provider": "local",
+              "model": "potion-code-16m-v2",
+              "dimension": 256,
+              "metric": "cosine"
+            },
+            "fts": {
+              "tokenizer": "code",
+              "filters": [
+                "lowercase"
+              ]
+            },
+            "index_version": 5,
+            "created_time": 1798186249949,
+            "updated_time": 1798186253805
+          },
+          "files": {
+            "stored": 127,
+            "scanned": 127,
+            "indexed": 127,
+            "pending": 0,
+            "failed": 0,
+            "failed_files": [],
+            "added": 0,
+            "modified": 0,
+            "deleted": 0,
+            "unchanged": 127,
+            "entities": 1261,
+            "indexed_size_bytes": 317804
+          }
+        },
+        "runtime": {
+          "index_status": {
+            "status": "ready",
+            "checked_epoch_ms": 1798186483074
+          },
+          "watcher_active": true,
+          "dirty_revision": 2,
+          "indexed_revision": 2,
+          "active_job_id": "8aa8a4c3-e72f-4c65-8118-2fa5cded5895",
+          "job_state": "succeeded",
+          "progress": {
+            "phase": "done",
+            "files_total": 127,
+            "files_indexed": 0,
+            "files_failed": 0,
+            "detail": "index is already up to date"
+          },
+          "completion": {
+            "completed": 127,
+            "total": 127
+          }
+        }
+      },
+      "isError": false
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "files_mutated": 6,
+  "mutation_seconds": 0.00026542,
+  "paths": [
+    "src/added/added_000.rs",
+    "src/added/added_001.rs",
+    "src/added/added_002.rs",
+    "src/added/added_003.rs",
+    "src/added/added_004.rs",
+    "src/added/added_005.rs"
+  ],
+  "source_manifest_after": {
+    "file_count": 134,
+    "sha256": "138ddd1b993940aa457f8d3d9a42a1a4dd175e79a7b043982254f6d5dcacf553",
+    "source_bytes": 318792
+  }
+}

@@ -935,3 +935,11 @@ Next: independent core audit is a separate activity; do not treat this Stage 1 c
 - Measurement-only source hooks were reverted and pre-hook hashes match. The initial 0128 outer process deltas sampled the stdio bridge, not daemon; those fields are invalid. We use internal daemon resource-profile intervals and corrected-PID large modify/delete measurements; caveat is documented. No optimization implemented; no canonical index mutation.
 
 Cleanup completed and recorded in `receipts/0128-production-config-rootcause-20261225/cleanup-result-20261225.md`: task scratch, stale round SDKs and old `build-native` output removed; active target/round62 SDK/source and all receipts preserved. No optimization, audit or RAG started.
+
+## 2026-12-25 — Potion-only lifecycle rerun (0129)
+
+- Corrected model chronology in `findings/potion-only-app-rerun-20261225.md`: assistant explicitly hard-coded `local/embeddinggemma-300m` in 0127 CLI commands because its local Q8 artifact was available, incorrectly treating it as representative. No user-approved model change occurred; no source/default/installed runtime was changed. The current work remains on Potion.
+- Fresh Potion/Model2Vec CPU application run, same generated workload shape (127 indexed files, 1,213 entities): initial 847.867 ms engine / 1,197.961 ms MCP; five repeated post-index query median 21.039 ms; restart-to-first-query 291.024 ms. Index status confirms local `potion-code-16m-v2`, dimension 256.
+- Add/modify/delete (6 files each): 244/493/407 ms engine, 18.03/26.60/19.07 MB daemon writes, 5.615/5.492/0.129 MB retained growth. Initial native optimize span 615.5 ms; embedding span 5.91 ms. Single run, shared host; no cold-query claim.
+- Idle after the full synthetic lifecycle: 404.0 MiB PSS, 370.6 MiB anonymous / 33.4 MiB file-backed, stable over 40 s; 104 threads at final snapshot, including 3 profiler writers. One separate raw MCP search response returned `freshness: fresh` and five hits.
+- Exact runner, profiles, process/host snapshots, queries and workload provenance: `receipts/0129-potion-only-app-rerun-20261225/`. No canonical/runtime changes.

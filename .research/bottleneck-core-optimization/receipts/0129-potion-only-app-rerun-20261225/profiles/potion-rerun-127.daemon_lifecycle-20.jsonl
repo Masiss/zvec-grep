@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"7a4705981324","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":3120986,"run_id":"potion-rerun-127"}}}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-20","phase":"start","rss_bytes":292761600,"user_cpu_ticks":56,"system_cpu_ticks":38,"minor_faults":90939,"major_faults":18,"syscr":8222,"syscw":11770,"read_bytes":2830336,"write_bytes":44535808,"cancelled_write_bytes":0}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-20","phase":"end","rss_bytes":292761600,"user_cpu_ticks":56,"system_cpu_ticks":38,"minor_faults":90939,"major_faults":18,"syscr":8240,"syscw":11770,"read_bytes":2830336,"write_bytes":44535808,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"daemon_lifecycle-20","span_id":1,"parent_span_id":null,"name":"watcher.start","start_ns":41360,"end_ns":66762,"duration_ns":25402,"inclusive_wall_ns":25402,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"daemon_lifecycle-20","name":"profiler.dropped_events","value":0}

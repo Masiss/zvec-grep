@@ -1,0 +1,510 @@
+{
+  "device": "cpu",
+  "final_index_status": {
+    "compatibility": {
+      "status": "compatible",
+      "version": 5
+    },
+    "index_policy": "enabled",
+    "indexed": true,
+    "persistent": {
+      "files": {
+        "added": 0,
+        "deleted": 0,
+        "entities": 1261,
+        "failed": 0,
+        "failed_files": [],
+        "indexed": 127,
+        "indexed_size_bytes": 317804,
+        "modified": 0,
+        "pending": 0,
+        "scanned": 127,
+        "stored": 127,
+        "unchanged": 127
+      },
+      "home": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep",
+      "index_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep/index",
+      "workspace_index": {
+        "created_time": 1798186249949,
+        "embedding": {
+          "dimension": 256,
+          "metric": "cosine",
+          "model": "potion-code-16m-v2",
+          "provider": "local"
+        },
+        "fts": {
+          "filters": [
+            "lowercase"
+          ],
+          "tokenizer": "code"
+        },
+        "index_version": 5,
+        "path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion/.zvec-grep",
+        "root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+        "root_paths": [
+          {
+            "absolute_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+            "glob_rules": [],
+            "insensitive_globs": [],
+            "nested_git": true,
+            "recursive": true,
+            "use_default_ignores": true
+          }
+        ],
+        "updated_time": 1798186253805
+      }
+    },
+    "root": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0129-potion-only-app-rerun-20261225/scratch/workspace-potion",
+    "runtime": {
+      "active_job_id": "daafd630-38fd-4490-88d6-a5fd19f84590",
+      "completion": {
+        "completed": 127,
+        "total": 127
+      },
+      "dirty_revision": 5,
+      "index_status": {
+        "checked_epoch_ms": 1798186254035,
+        "status": "ready"
+      },
+      "indexed_revision": 5,
+      "job_state": "succeeded",
+      "progress": {
+        "detail": "index is already up to date",
+        "files_failed": 0,
+        "files_indexed": 0,
+        "files_total": 127,
+        "phase": "done"
+      },
+      "watcher_active": true
+    },
+    "source": "index",
+    "status": "ready"
+  },
+  "five_repeat_query_median_seconds": 0.02103859,
+  "idle_seconds": 40.000068577,
+  "index_calls": [
+    {
+      "engine_duration_micros": 847867,
+      "entities_created": 1213,
+      "files_added": 127,
+      "files_deleted": 0,
+      "files_modified": 0,
+      "label": "potion-rerun-127-initial",
+      "wall_seconds": 1.197961322,
+      "write_bytes": 44421120
+    },
+    {
+      "engine_duration_micros": 3689,
+      "entities_created": 0,
+      "files_added": 0,
+      "files_deleted": 0,
+      "files_modified": 0,
+      "label": "potion-rerun-127-unchanged",
+      "wall_seconds": 0.028663367,
+      "write_bytes": 28672
+    },
+    {
+      "engine_duration_micros": 244252,
+      "entities_created": 54,
+      "files_added": 6,
+      "files_deleted": 0,
+      "files_modified": 0,
+      "label": "potion-rerun-127-add",
+      "wall_seconds": 0.540914023,
+      "write_bytes": 18026496
+    },
+    {
+      "engine_duration_micros": 493154,
+      "entities_created": 66,
+      "files_added": 0,
+      "files_deleted": 0,
+      "files_modified": 6,
+      "label": "potion-rerun-127-modify",
+      "wall_seconds": 0.731535702,
+      "write_bytes": 26603520
+    },
+    {
+      "engine_duration_micros": 407485,
+      "entities_created": 0,
+      "files_added": 0,
+      "files_deleted": 6,
+      "files_modified": 0,
+      "label": "potion-rerun-127-delete",
+      "wall_seconds": 0.590313615,
+      "write_bytes": 19070976
+    }
+  ],
+  "initial_index_debug": {
+    "counters": [
+      {
+        "name": "index_prepare_source_buffer_capacity_bytes",
+        "value": 2794
+      },
+      {
+        "name": "index_prepare_decode_owned_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_capacity_bytes",
+        "value": 2594
+      },
+      {
+        "name": "index_prepare_extraction_entities",
+        "value": 10
+      },
+      {
+        "name": "index_prepare_extraction_fragments",
+        "value": 10
+      },
+      {
+        "name": "index_prepare_retained_capacity_bytes",
+        "value": 7541
+      },
+      {
+        "name": "index_prepare_temporary_capacity_bytes",
+        "value": 3471
+      },
+      {
+        "name": "index_budget_resident_bytes",
+        "value": 565051
+      },
+      {
+        "name": "index_budget_ceiling_bytes",
+        "value": 1073741824
+      },
+      {
+        "name": "index_reconcile_row_hit",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_row_miss",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_embeddings_computed",
+        "value": 1213
+      },
+      {
+        "name": "index_reconcile_content_addressed_reused",
+        "value": 0
+      },
+      {
+        "name": "index_embedding_requests",
+        "value": 1213
+      },
+      {
+        "name": "index_embedding_unique_inputs",
+        "value": 1213
+      },
+      {
+        "name": "index_embedding_cross_file_duplicates",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_source_buffer_peak_capacity_bytes",
+        "value": 2794
+      },
+      {
+        "name": "index_prepare_decode_owned_peak_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_peak_bytes",
+        "value": 2794
+      },
+      {
+        "name": "index_prepare_retained_peak_capacity_bytes",
+        "value": 7847
+      },
+      {
+        "name": "index_prepare_temporary_peak_capacity_bytes",
+        "value": 3794
+      },
+      {
+        "name": "index_prepare_prepared_payload_peak_bytes",
+        "value": 34352
+      },
+      {
+        "name": "index_budget_resident_pre_drain_peak_bytes",
+        "value": 2667914
+      }
+    ],
+    "duration_micros": 847867,
+    "entities_created": 1213,
+    "files_added": 127,
+    "files_deleted": 0,
+    "files_failed": 0,
+    "files_modified": 0,
+    "files_pending": 0,
+    "files_scanned": 127,
+    "files_unchanged": 0,
+    "skipped_counts": {
+      "binary": 0,
+      "empty": 0,
+      "too_large": 0,
+      "unsupported": 0
+    },
+    "timings": [
+      {
+        "count": 127,
+        "duration_micros": 3183,
+        "name": "index_scan"
+      },
+      {
+        "count": 127,
+        "duration_micros": 26,
+        "name": "index_diff"
+      },
+      {
+        "count": 1,
+        "duration_micros": 3221,
+        "name": "index_plan"
+      },
+      {
+        "count": 0,
+        "duration_micros": 0,
+        "name": "index_delete_stale"
+      },
+      {
+        "count": 127,
+        "duration_micros": 1026,
+        "name": "index_prepare_read_source"
+      },
+      {
+        "count": 127,
+        "duration_micros": 1,
+        "name": "index_prepare_decode"
+      },
+      {
+        "count": 127,
+        "duration_micros": 7692,
+        "name": "index_prepare_extract"
+      },
+      {
+        "count": 126,
+        "duration_micros": 1918,
+        "name": "index_prepare_code_parse"
+      },
+      {
+        "count": 126,
+        "duration_micros": 3674,
+        "name": "index_prepare_code_ast_walk"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_extraction_walk"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_classify"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_scan"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_kind"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_resolve"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_js_facts"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_name"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_suffix"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_signature"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_doc"
+      },
+      {
+        "count": 126,
+        "duration_micros": 0,
+        "name": "index_prepare_code_walk_extractors"
+      },
+      {
+        "count": 0,
+        "duration_micros": 0,
+        "name": "index_prepare_code_script_scan"
+      },
+      {
+        "count": 127,
+        "duration_micros": 1649,
+        "name": "index_prepare_code_entity_emission"
+      },
+      {
+        "count": 0,
+        "duration_micros": 0,
+        "name": "index_prepare_markdown_structure"
+      },
+      {
+        "count": 127,
+        "duration_micros": 0,
+        "name": "index_prepare_markdown_entity_emission"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 0,
+        "name": "index_prepare_text_entity_emission"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 4,
+        "name": "index_prepare_chunking"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 0,
+        "name": "index_prepare_range_validation"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 1828,
+        "name": "index_prepare_bind_entities"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 8,
+        "name": "index_prepare_fragment_materialization"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 2377,
+        "name": "index_prepare_fingerprint"
+      },
+      {
+        "count": 0,
+        "duration_micros": 0,
+        "name": "index_prepare_reconcile_existing"
+      },
+      {
+        "count": 127,
+        "duration_micros": 15462,
+        "name": "index_prepare"
+      },
+      {
+        "count": 1213,
+        "duration_micros": 5910,
+        "name": "index_embedding"
+      },
+      {
+        "count": 4,
+        "duration_micros": 81947,
+        "name": "index_commit"
+      },
+      {
+        "count": 1,
+        "duration_micros": 207627,
+        "name": "index_streaming"
+      },
+      {
+        "count": 1,
+        "duration_micros": 615507,
+        "name": "index_optimize"
+      },
+      {
+        "count": 1,
+        "duration_micros": 37427,
+        "name": "index_flush_fragments"
+      },
+      {
+        "count": 1,
+        "duration_micros": 31838,
+        "name": "index_flush_scalars"
+      },
+      {
+        "count": 1,
+        "duration_micros": 259212,
+        "name": "index_forced_seal_fragments"
+      },
+      {
+        "count": 1,
+        "duration_micros": 95,
+        "name": "index_forced_build_fragment_indexes"
+      },
+      {
+        "count": 1,
+        "duration_micros": 248078,
+        "name": "index_forced_seal_scalars"
+      },
+      {
+        "count": 1,
+        "duration_micros": 243,
+        "name": "index_forced_build_scalar_indexes"
+      },
+      {
+        "count": 0,
+        "duration_micros": 0,
+        "name": "index_reconcile_row_read"
+      },
+      {
+        "count": 0,
+        "duration_micros": 0,
+        "name": "index_reconcile_vector_fetch"
+      }
+    ]
+  },
+  "model": "local/potion-code-16m-v2",
+  "query_calls": [
+    {
+      "label": "potion-initial-query-1",
+      "wall_seconds": 0.042360856
+    },
+    {
+      "label": "potion-warm-query-2",
+      "wall_seconds": 0.02103859
+    },
+    {
+      "label": "potion-warm-query-3",
+      "wall_seconds": 0.022922811
+    },
+    {
+      "label": "potion-warm-query-4",
+      "wall_seconds": 0.017806322
+    },
+    {
+      "label": "potion-warm-query-5",
+      "wall_seconds": 0.020135472
+    },
+    {
+      "label": "potion-warm-query-6",
+      "wall_seconds": 0.021873988
+    },
+    {
+      "label": "potion-after-add-query",
+      "wall_seconds": 0.048048392
+    },
+    {
+      "label": "potion-after-modify-query",
+      "wall_seconds": 0.034973431
+    },
+    {
+      "label": "potion-after-delete-query",
+      "wall_seconds": 0.061307127
+    }
+  ],
+  "restart_to_first_query_seconds": 0.291023859
+}

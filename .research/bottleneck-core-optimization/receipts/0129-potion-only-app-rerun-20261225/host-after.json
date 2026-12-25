@@ -1,0 +1,51 @@
+{
+  "host_process_affinity_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "loadavg": "1.79 1.76 2.02 2/1910 3132241",
+  "meminfo_kb": {
+    "MemAvailable": 6990044,
+    "MemTotal": 16050336,
+    "SwapFree": 17786964,
+    "SwapTotal": 24802296
+  },
+  "nproc": 20,
+  "pressure": {
+    "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2080776119\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=0.00 avg60=0.05 avg300=0.01 total=2331429064\nfull avg10=0.00 avg60=0.05 avg300=0.01 total=2057487997",
+    "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=240011184\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=227052109"
+  },
+  "timestamp_unix_ns": 1798186294512622583,
+  "top_processes": [
+    "    PID    PPID STAT PSR %CPU   RSS COMMAND",
+    "3992100 3991981 Sl    12  108 264420 zg-2c93560",
+    "3759379    2004 Sl+   14 12.8 565984 zen-bin",
+    "3910263 3760334 Sl+   15  6.0 891944 Web Content",
+    "2326133 3760334 Sl+   19  5.8 536988 Web Content",
+    "3072301   70842 Sl+   10  3.0 417784 pi",
+    "   2004    1936 Sl+   13  2.7 44716 Hyprland",
+    "3760455 3760334 Sl+   14  2.1 1079556 Web Content",
+    "3760565 3760334 Sl+    4  1.9 279888 WebExtensions",
+    "   2237       1 Sl     4  1.7 29488 eww",
+    "2043127 3760334 Sl+    8  1.1 265000 Web Content"
+  ]
+}

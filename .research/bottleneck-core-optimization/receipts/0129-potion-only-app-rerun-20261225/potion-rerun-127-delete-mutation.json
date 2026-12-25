@@ -1,0 +1,17 @@
+{
+  "files_mutated": 6,
+  "mutation_seconds": 0.000325198,
+  "paths": [
+    "src/maintenance/retired_000.rs",
+    "src/maintenance/retired_001.rs",
+    "src/maintenance/retired_002.rs",
+    "src/maintenance/retired_003.rs",
+    "src/maintenance/retired_004.rs",
+    "src/maintenance/retired_005.rs"
+  ],
+  "source_manifest_after": {
+    "file_count": 128,
+    "sha256": "b334cf30dd069706f04918f5f53ef032af727a99f4ba708f8969b8cb9e4557df",
+    "source_bytes": 317808
+  }
+}
