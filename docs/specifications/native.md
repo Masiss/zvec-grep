@@ -48,6 +48,8 @@ Bind the local Rust engine safely to native index storage and model runtime libr
 - Native storage writes follow engine publication/recovery boundaries: build/rebuild staging/manifest commit for full path; incremental native flush/WAL recovery semantics without invented rollback; maintenance pending/generation guards.
 - Model/native artifacts are verified before use; missing runtime/device/credential capability returns typed errors; no false GPU/ABI qualification.
 
+- **Targeted writer preservation:** under the targeted-snapshot predicate in the indexing/storage contract, flush a WAL-enabled, below-target active writer that is not selected instead of sealing it into a segment the targeted optimize cannot visit. Preserve the existing seal behavior outside that predicate; flush errors remain errors, and process-crash recovery/query tombstones must be verified on the patched stack.
+
 ## Failure semantics
 
 - Build/patch/integrity/symbol/ABI failure → fail build/load with retained log/receipt; remove incomplete staged outputs; never use unverified artifact.

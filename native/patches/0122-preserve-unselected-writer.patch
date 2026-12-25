@@ -1,0 +1,40 @@
+diff --git a/src/db/collection.cc b/src/db/collection.cc
+--- a/src/db/collection.cc
++++ b/src/db/collection.cc
+@@ -1656,9 +1656,35 @@
+ 
+     CHECK_DESTROY_RETURN_STATUS(destroyed_, false);
+     CHECK_CLOSED_RETURN_STATUS(closed_, false);
+ 
+-    if (!options.build_indexes_only_ && writing_segment_->has_record()) {
++    const bool writer_has_record = writing_segment_->has_record();
++    const bool targeted_snapshot_optimize =
++        !options.build_indexes_only_ && !options.seal_only_ &&
++        !options.merge_segments_ && !options.forced_segments_.empty() &&
++        options.output_target_ > 0 &&
++        std::find(options.forced_segments_.begin(),
++                  options.forced_segments_.end(), writing_segment_->id()) ==
++            options.forced_segments_.end();
++    const std::size_t writer_physical_docs =
++        writer_has_record ? writing_segment_->doc_count() : 0;
++    const bool preserve_writer =
++        targeted_snapshot_optimize && writer_has_record &&
++        options_.enable_wal_ && writer_physical_docs > 0 &&
++        writer_physical_docs < options.output_target_;
++
++    // Targeted compaction only rewrites its explicitly forced persisted
++    // segments. Sealing an unselected, below-target writer here creates a
++    // separate segment that this operation cannot compact. With WAL enabled,
++    // flushing keeps the writer durable and searchable without that seal.
++    if (preserve_writer) {
++      auto s = writing_segment_->flush();
++      if (!s.ok()) {
++        return s;
++      }
++    }
++    if (!options.build_indexes_only_ && writer_has_record &&
++        !preserve_writer) {
+       auto s = switch_to_new_segment_for_writing();
+       if (!s.ok()) {
+         return s;
+       }

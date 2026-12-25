@@ -59,6 +59,10 @@ Build, update, maintain, read, and recover a persistent workspace index while pr
 1. Acquire exclusive workspace admission. Open active storage read-write without scanner/model/embedding work; settle writes/finalization and at most one global maintenance action per invoke.
 2. Fragment optimization may drop store-state lock while workspace writer exclusion remains; scalar/directory/entity/file finalization follow implemented store-state lock scopes. `optimize.pending` retry marker is cleared only on successful generation-unchanged finalization; daemon quiet/active-job gates remain policy controls.
 
+### Targeted native maintenance
+
+For a WAL-enabled targeted snapshot optimize, if the active writer is absent from the nonempty forced-segment set and its physical row count is below a positive output target, flush the writer and preserve it rather than sealing it into a new unselected segment. Keep the existing seal path for WAL-disabled, selected-writer, merge, seal-only, build-only, empty, or at/above-target cases. This must preserve tombstone/query visibility and WAL recovery; it does not broaden the selected compaction set.
+
 ### Recovery
 - Build/publication recovery: backup without valid record fails closed; `publishing` record whose manifest remains previous-manifest restores backup (or removes active when `hadIndex=false`); manifest changed unexpectedly fails closed; invalid record may be discarded for explicit rebuild only when no backup exists. Cleanup removes unreferenced staged index/manifest/record/temp.
 - Native WAL recovery: interrupted incremental/maintenance writes are recovered/replayed via wrapped storage under workspace admission before serving reads/writes; storage wrappers enforce native handle/state-lock safety.

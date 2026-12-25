@@ -4,6 +4,8 @@ use super::*;
 use crate::storage::fragments::OptimizeHook;
 use std::sync::Arc;
 
+mod targeted_optimize_writer;
+
 /// Hooks with the planner cap forced to 1: seals on the next finalize so
 /// maintenance hooks run, without touching the persisted config.
 fn capped_hooks() -> StoreHooks {
