@@ -1,0 +1,9 @@
+  Coverage    ████████████████████ 100%  127 / 127 files
+
+  Embedding   local/embeddinggemma-300m
+              768 dimensions · cosine
+  FTS         tokenizer=code filters=lowercase
+
+  Storage     .zvec-grep/index
+
+--- STDERR ---

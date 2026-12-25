@@ -1,0 +1,20 @@
+{
+  "label": "query-cold-cli",
+  "argv": [
+    "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg",
+    "--mode",
+    "server",
+    "--home",
+    "/home/masis/.cache/zvec-grep-appperf-20261225/app-home",
+    "--limit",
+    "5",
+    "--preview",
+    "short",
+    "Find workspace watcher lifecycle, authorization policy validation, and semantic search query routing."
+  ],
+  "cwd": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace",
+  "wall_s": 0.127499664,
+  "returncode": 0,
+  "time_file": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0127-application-level-lifecycle-20261225/query-cold-cli.time",
+  "output_file": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0127-application-level-lifecycle-20261225/query-cold-cli.out"
+}

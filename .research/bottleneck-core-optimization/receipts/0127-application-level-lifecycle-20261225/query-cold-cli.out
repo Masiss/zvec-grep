@@ -1,0 +1,21 @@
+#1 src/search/component_052.rs:5-5
+symbol: [class] Record052
+  5: pub struct Record052 { pub id: u64, pub label: String, pub enabled: bool }
+
+#2 src/search/component_042.rs:5-5
+symbol: [class] Record042
+  5: pub struct Record042 { pub id: u64, pub label: String, pub enabled: bool }
+
+#3 src/search/component_022.rs:5-5
+symbol: [class] Record022
+  5: pub struct Record022 { pub id: u64, pub label: String, pub enabled: bool }
+
+#4 src/search/component_027.rs:5-5
+symbol: [class] Record027
+  5: pub struct Record027 { pub id: u64, pub label: String, pub enabled: bool }
+
+#5 src/search/component_062.rs:5-5
+symbol: [class] Record062
+  5: pub struct Record062 { pub id: u64, pub label: String, pub enabled: bool }
+
+--- STDERR ---

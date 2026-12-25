@@ -1,0 +1,22 @@
+{
+  "label": "add",
+  "mutation": {
+    "files_added": 6,
+    "paths": [
+      "src/application_add/new_000.rs",
+      "src/application_add/new_001.rs",
+      "src/application_add/new_002.rs",
+      "src/application_add/new_003.rs",
+      "src/application_add/new_004.rs",
+      "src/application_add/new_005.rs"
+    ]
+  },
+  "mutation_s": 0.071142639,
+  "index_cli_s": 1.982390099,
+  "freshness_query_s": 0.109289727,
+  "mutation_to_fresh_result_s": 2.603441827,
+  "expected_marker": "APPPERF_ADD_CANARY_003",
+  "expected_found": true,
+  "forbidden_marker": null,
+  "forbidden_found": false
+}

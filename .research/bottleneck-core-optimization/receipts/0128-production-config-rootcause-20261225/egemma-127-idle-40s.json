@@ -1,0 +1,68 @@
+{
+  "idle_seconds": 40.001021138,
+  "before": {
+    "cpu_user_ticks": 5,
+    "cpu_sys_ticks": 22,
+    "io": {
+      "rchar": 7941860,
+      "wchar": 44961,
+      "syscr": 6915,
+      "syscw": 198,
+      "read_bytes": 3969024,
+      "write_bytes": 1839104,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 35824,
+      "Pss": 19997,
+      "Pss_Anon": 6368,
+      "Pss_File": 13629,
+      "Anonymous": 6368,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 22
+    }
+  },
+  "after": {
+    "cpu_user_ticks": 5,
+    "cpu_sys_ticks": 23,
+    "io": {
+      "rchar": 8932505,
+      "wchar": 45121,
+      "syscr": 7775,
+      "syscw": 218,
+      "read_bytes": 3969024,
+      "write_bytes": 1839104,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 35824,
+      "Pss": 19998,
+      "Pss_Anon": 6368,
+      "Pss_File": 13630,
+      "Anonymous": 6368,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 22
+    }
+  },
+  "host": {
+    "loadavg": "5.23 5.95 5.45 4/2009 2553857",
+    "meminfo_kb": {
+      "MemTotal": 16050336,
+      "MemAvailable": 5766304,
+      "SwapTotal": 24802296,
+      "SwapFree": 18762136
+    },
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.10 total=2074066742\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.34 avg60=0.16 avg300=0.15 total=2317369732\nfull avg10=0.19 avg60=0.09 avg300=0.07 total=2044549030",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.04 total=238769496\nfull avg10=0.00 avg60=0.00 avg300=0.04 total=225820619"
+    },
+    "nproc": 20
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "label": "index-unchanged",
+  "argv": [
+    "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg",
+    "--index",
+    "/home/masis/.cache/zvec-grep-appperf-20261225/workspace",
+    "--mode",
+    "server",
+    "--home",
+    "/home/masis/.cache/zvec-grep-appperf-20261225/app-home",
+    "--embedding",
+    "local/embeddinggemma-300m",
+    "--model-cache",
+    "/home/masis/.cache/zvec-grep-appperf-20261225/model-cache",
+    "--device",
+    "cpu"
+  ],
+  "cwd": "/home/masis/src/zvec-grep-perf-open-20261220",
+  "wall_s": 0.028391797,
+  "returncode": 0,
+  "time_file": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0127-application-level-lifecycle-20261225/index-unchanged.time",
+  "output_file": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0127-application-level-lifecycle-20261225/index-unchanged.out"
+}

@@ -1,0 +1,31 @@
+Indexing — Waiting for index job
+Preparing model: local/embeddinggemma-300m
+Indexing — embedding 2 files, starting with Cargo.toml
+Indexing — embedding src/auth/component_030.rs
+Indexing — embedding src/auth/component_065.rs
+Indexing — embedding src/auth/component_100.rs
+Indexing — embedding src/cli/component_014.rs
+Indexing — embedding src/cli/component_039.rs
+Indexing — embedding src/cli/component_074.rs
+Indexing — embedding src/cli/component_109.rs
+Indexing — embedding src/daemon/component_013.rs
+Indexing — embedding src/daemon/component_043.rs
+Indexing — embedding src/daemon/component_078.rs
+Indexing — embedding src/daemon/component_108.rs
+Indexing — embedding src/search/component_007.rs
+Indexing — embedding src/search/component_032.rs
+Indexing — embedding src/search/component_067.rs
+Indexing — embedding src/search/component_097.rs
+Indexing — embedding src/storage/component_001.rs
+Indexing — embedding src/storage/component_026.rs
+Indexing — embedding src/storage/component_061.rs
+Indexing — embedding src/storage/component_091.rs
+Indexing — embedding src/storage/component_116.rs
+Optimizing index: 127/127 files
+Finishing index: 127/127 files
+Workspace index
+files	127 scanned, 127 added, 0 modified, 0 retried, 0 unchanged, 0 deleted, 0 failed
+skipped	binary 0, empty 0, too_large 0, unsupported 0
+entities	1213
+duration	5m 35s (334607ms)
+roots	/home/masis/.cache/zvec-grep-appperf-20261225/workspace

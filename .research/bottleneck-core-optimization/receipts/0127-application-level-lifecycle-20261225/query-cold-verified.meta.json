@@ -1,0 +1,11 @@
+{
+  "wall_s": 0.146178327,
+  "returncode": 0,
+  "query": "Find workspace watcher lifecycle, authorization policy validation, and semantic search query routing.",
+  "residency_after_query": {
+    "pages_total": 6520,
+    "pages_resident": 5480,
+    "fraction": 0.8404907975460123,
+    "errors": []
+  }
+}

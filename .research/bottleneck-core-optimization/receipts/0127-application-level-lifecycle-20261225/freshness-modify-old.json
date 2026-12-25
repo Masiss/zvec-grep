@@ -1,0 +1,25 @@
+{
+  "wall_s": 0.004766278,
+  "arguments": {
+    "root": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace",
+    "fts": [
+      "APPPERF_MODIFY_OLD_000"
+    ],
+    "limit": 5,
+    "preview": "short",
+    "freshness": "wait_for_fresh"
+  },
+  "result": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "freshness: fresh\nNo matches.\n"
+        }
+      ],
+      "isError": false
+    }
+  }
+}

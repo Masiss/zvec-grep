@@ -1,0 +1,53 @@
+2026-12-25T13:11:44+07:00
+ 13:11:44 up 5 days, 39 min,  1 user,  load average: 1.56, 1.90, 2.08
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       6.6Gi       4.9Gi       984Mi       5.1Gi       8.7Gi
+Swap:           23Gi       5.6Gi        18Gi
+NAME           TYPE      SIZE   USED PRIO
+/dev/zram0     partition 7.7G   5.3G  100
+/dev/nvme0n1p2 partition  16G 289.5M   -1
+Filesystem             Size  Used Avail Use% Mounted on
+/dev/mapper/cryptroot  460G  434G   25G  95% /
+
+PSI
+[cpu]
+some avg10=0.00 avg60=0.00 avg300=0.00 total=2042772949
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+[io]
+some avg10=0.00 avg60=0.08 avg300=0.13 total=2296255980
+full avg10=0.00 avg60=0.07 avg300=0.11 total=2026911342
+[memory]
+some avg10=0.00 avg60=0.00 avg300=0.00 total=235064015
+full avg10=0.00 avg60=0.00 avg300=0.00 total=222187827
+
+Top processes
+    PID    PPID STAT %CPU   RSS ELAPSED COMMAND         COMMAND
+3992100 3991981 Sl    108 264092 144759 zg-2c93560      /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+3759379    2004 Sl+  13.0 571296  11645 zen-bin         /opt/zen-browser-bin/zen-bin
+3910263 3760334 Sl+   4.4 718428  10841 Web Content     /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56000 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d11a2685-9282-4d79-ba34-2c7892af8674} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 10 tab
+3072301   70842 Sl+   3.0 416628 131674 pi              pi
+ 532894 3760334 Sl+   2.8 449104   6717 Web Content     /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56000 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d489287b-0f48-473a-87e5-d5275900d933} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 17 tab
+   2004    1936 Sl+   2.7 43496  434332 Hyprland        Hyprland --watchdog-fd 5
+3760565 3760334 Sl+   1.9 287992  11642 WebExtensions   /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:47014 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c35cc39d-03c6-432e-b9fe-45782e304efe} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+   2237       1 Sl    1.7 31820  434330 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+1205765 1205755 Ssl   1.2 94412    3182 nvim            nvim --embed
+   4801    1916 SLsl  0.9 21876  434310 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   0.9 11096  433356 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   0.8 14836  434330 pipewire        /usr/bin/pipewire
+1208357 1205765 Ssl   0.6 262304   3178 rust-analyzer   rust-analyzer
+3760379 3760334 Sl+   0.5 44872   11643 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323612 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {2da21d25-7657-4759-9a5d-a2a9a2b70a62} -parentPid 3759379 -appDir /opt/zen-browser-bin/browser 3 rdd
+ 737163  737011 Sl+   0.3  5552  425749 herdr           herdr
+3760455 3760334 Sl+   0.3 160508  11642 Web Content     /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37837 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d7c26a7d-127b-43f9-8b3d-7681f8979bcc} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 5 tab
+ 538801 3760334 Sl+   0.3 232892   6688 Web Content     /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56000 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {b5a6fcf9-117c-4721-90b3-0d982ec930ea} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab
+    723       1 Ssl   0.3 280828 434347 warp-svc        /usr/bin/warp-svc
+   1483    1416 Ssl   0.3  9052  434341 Orthanc         Orthanc /tmp/orthanc.json
+    169       2 S     0.3     0  434352 kswapd0         [kswapd0]
+ 736976    2004 Sl+   0.3 31444  425751 kitty           kitty
+3760607 3760334 Sl+   0.2 26864   11642 Utility Process /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -sandboxingKind 0 -prefsHandle 0:65125 -prefMapHandle 1:323612 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {8719c155-9663-4e00-820f-8badb865f7bd} -parentPid 3759379 -appDir /opt/zen-browser-bin/browser 8 utility
+   2396    1916 Ssl   0.2 11872  434330 wireplumber     /usr/bin/wireplumber
+
+Affinity
+pid 1794782's current affinity list: 0-19
+
+Scratch daemon
+1794782 bash -c set -euo pipefail R=/home/masis/src/zvec-grep-perf-open-20261220; REC="$R/.research/bottleneck-core-optimization/receipts/0127-application-level-lifecycle-20261225"; S=/home/masis/.cache/zvec-grep-appperf-20261225 {   date -Is; uptime; free -h; swapon --show; df -h "$R"; printf '\nPSI\n'; for f in cpu io memory; do echo "[$f]"; cat "/proc/pressure/$f"; done   printf '\nTop processes\n'; ps -eo pid,ppid,stat,pcpu,rss,etimes,comm,args --sort=-pcpu | sed -n '1,24p'   printf '\nAffinity\n'; taskset -pc $$   printf '\nScratch daemon\n'; pgrep -af "$S/app-home|zvec-grep-appperf-20261225" || true } > "$REC/host-after-lifecycle.txt" printf '%s\n' '--- shutdown state ---'; cat "$REC/server-status-final.json"; test ! -e "/proc/$(cat "$REC/restart-daemon-pid.txt")"; test ! -e "/proc/$(cat "$REC/daemon-pid.txt")"; printf 'both daemon PIDs exited\n' printf '\n--- working tree/report checks ---\n'; git -C "$R" diff --check; git -C "$R" status --short; printf '\n--- artifact checksums ---\n'; sha256sum "$R/.research/bottleneck-core-optimization/findings/application-level-performance-20261225.md" "$R/.research/bottleneck-core-optimization/findings/application-level-performance-20261225.html" "$REC/metrics.tsv"; printf '\n--- scratch size ---\n'; du -sb "$S" "$REC"

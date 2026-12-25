@@ -1,0 +1,26 @@
+{
+  "binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg",
+  "binary_version": "0.4.0-rc.4",
+  "mode": "direct",
+  "refresh": "off",
+  "root": "/home/masis/itc/Ricons",
+  "query_label": "pdf export controller",
+  "exit_code": 0,
+  "wall_seconds": 2.369536432,
+  "stdout_bytes": 1494,
+  "stdout_sha256": "a6f92f7a14bec37827c04046b2b155028987bf9e1ce47b93adde52434ebc6203",
+  "result_count_hints": [],
+  "stderr_bytes": 0,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "index_before": {
+    "files": 746,
+    "bytes": 3062476583,
+    "sha256": "74f53fcf476e4c677527605980dce8c2e36c4f39ad9dd0288f9f2cec18bd0306"
+  },
+  "index_after": {
+    "files": 746,
+    "bytes": 3062476583,
+    "sha256": "74f53fcf476e4c677527605980dce8c2e36c4f39ad9dd0288f9f2cec18bd0306"
+  },
+  "canonical_index_unchanged": true
+}

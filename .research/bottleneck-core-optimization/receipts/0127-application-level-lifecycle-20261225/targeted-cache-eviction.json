@@ -1,0 +1,3200 @@
+{
+  "targets": [
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/freshness.json",
+      "bytes": 281
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/manifest.json",
+      "bytes": 1385
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/locks/write-intent",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/locks/home",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/locks/read-cache",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/storage.lock",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/schema.json",
+      "bytes": 231
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/file-ids.json",
+      "bytes": 12
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/health.json",
+      "bytes": 250
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/del.0",
+      "bytes": 72
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/manifest.6",
+      "bytes": 334
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/del.0",
+      "bytes": 72
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/manifest.6",
+      "bytes": 627
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/del.0",
+      "bytes": 72
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/manifest.6",
+      "bytes": 303
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/del.0",
+      "bytes": 72
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/manifest.6",
+      "bytes": 1009
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/MANIFEST-000005",
+      "bytes": 252
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/OPTIONS-000007",
+      "bytes": 7045
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/000008.sst",
+      "bytes": 65694
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.0.ipc",
+      "bytes": 815058
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/embedding.index.3.proxima",
+      "bytes": 5242880
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 899
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/OPTIONS-000031",
+      "bytes": 59892
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/OPTIONS-000033",
+      "bytes": 64266
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/MANIFEST-000005",
+      "bytes": 357
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/OPTIONS-000011",
+      "bytes": 16043
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/OPTIONS-000013",
+      "bytes": 20494
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/000014.sst",
+      "bytes": 1178
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 4471
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000034.sst",
+      "bytes": 7388
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000035.sst",
+      "bytes": 52390
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000036.sst",
+      "bytes": 6269
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000037.sst",
+      "bytes": 3657
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000038.sst",
+      "bytes": 7897
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000039.sst",
+      "bytes": 8766
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000040.sst",
+      "bytes": 98401
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000041.sst",
+      "bytes": 3700
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/OPTIONS-000072",
+      "bytes": 59872
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/OPTIONS-000074",
+      "bytes": 64266
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000075.sst",
+      "bytes": 19768
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000077.sst",
+      "bytes": 1596
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/MANIFEST-000005",
+      "bytes": 1149
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/OPTIONS-000011",
+      "bytes": 16043
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/OPTIONS-000013",
+      "bytes": 20494
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000014.sst",
+      "bytes": 1178
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000015.sst",
+      "bytes": 161094
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000016.sst",
+      "bytes": 504295
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000017.sst",
+      "bytes": 1224
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000018.sst",
+      "bytes": 1192
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/MANIFEST-000005",
+      "bytes": 236
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/OPTIONS-000007",
+      "bytes": 7045
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/000008.sst",
+      "bytes": 55952
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.0.ipc",
+      "bytes": 1090730
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 363
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/OPTIONS-000015",
+      "bytes": 24644
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/OPTIONS-000017",
+      "bytes": 29018
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 1902
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000018.sst",
+      "bytes": 7388
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000019.sst",
+      "bytes": 52390
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/OPTIONS-000034",
+      "bytes": 24624
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/OPTIONS-000036",
+      "bytes": 29018
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000037.sst",
+      "bytes": 10282
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000039.sst",
+      "bytes": 1283
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/MANIFEST-000005",
+      "bytes": 173
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/OPTIONS-000007",
+      "bytes": 7045
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/000008.sst",
+      "bytes": 3853
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.0.ipc",
+      "bytes": 72762
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 771
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/OPTIONS-000027",
+      "bytes": 51092
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/OPTIONS-000029",
+      "bytes": 55466
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 4043
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000030.sst",
+      "bytes": 3506
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000031.sst",
+      "bytes": 6325
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000032.sst",
+      "bytes": 4229
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000033.sst",
+      "bytes": 6248
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000034.sst",
+      "bytes": 1890
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000035.sst",
+      "bytes": 1485
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000036.sst",
+      "bytes": 3999
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000037.sst",
+      "bytes": 4884
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/OPTIONS-000052",
+      "bytes": 51072
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/OPTIONS-000054",
+      "bytes": 55466
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000055.sst",
+      "bytes": 23023
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000057.sst",
+      "bytes": 1474
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/MANIFEST-000005",
+      "bytes": 172
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/OPTIONS-000007",
+      "bytes": 7045
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/000008.sst",
+      "bytes": 1277
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.0.ipc",
+      "bytes": 1586
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 393
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/OPTIONS-000015",
+      "bytes": 24704
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/OPTIONS-000017",
+      "bytes": 29078
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/LOG",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/LOCK",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/IDENTITY",
+      "bytes": 36
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000004.log",
+      "bytes": 0
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/MANIFEST-000005",
+      "bytes": 1887
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/CURRENT",
+      "bytes": 16
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000018.sst",
+      "bytes": 1290
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000019.sst",
+      "bytes": 1216
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/OPTIONS-000034",
+      "bytes": 24674
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/OPTIONS-000036",
+      "bytes": 29078
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000037.sst",
+      "bytes": 1710
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000039.sst",
+      "bytes": 1339
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_000.rs",
+      "bytes": 2794
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_005.rs",
+      "bytes": 2794
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_010.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_015.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_020.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_025.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_030.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_035.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_040.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_045.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_050.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_055.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_060.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_065.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_070.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_075.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_080.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_085.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_090.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_095.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_100.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_105.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_110.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_115.rs",
+      "bytes": 2642
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_001.rs",
+      "bytes": 2746
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_006.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_011.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_016.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_021.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_026.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_031.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_036.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_041.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_046.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_051.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_056.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_061.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_066.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_071.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_076.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_081.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_086.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_091.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_096.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_101.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_106.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_111.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_116.rs",
+      "bytes": 2594
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_002.rs",
+      "bytes": 2675
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_007.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_012.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_017.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_022.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_027.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_032.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_037.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_042.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_047.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_052.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_057.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_062.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_067.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_072.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_077.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_082.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_087.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_092.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_097.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_102.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_107.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_112.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_117.rs",
+      "bytes": 2523
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_003.rs",
+      "bytes": 2792
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_008.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_013.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_018.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_023.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_028.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_033.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_038.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_043.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_048.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_053.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_058.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_063.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_068.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_073.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_078.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_083.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_088.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_093.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_098.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_103.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_108.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_113.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_118.rs",
+      "bytes": 2640
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_004.rs",
+      "bytes": 2705
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_009.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_014.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_019.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_024.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_029.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_034.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_039.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_044.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_049.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_054.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_059.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_064.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_069.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_074.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_079.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_084.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_089.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_094.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_099.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_104.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_109.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_114.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_119.rs",
+      "bytes": 2553
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_000.rs",
+      "bytes": 163
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_001.rs",
+      "bytes": 163
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_002.rs",
+      "bytes": 163
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_003.rs",
+      "bytes": 163
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_004.rs",
+      "bytes": 163
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_005.rs",
+      "bytes": 163
+    },
+    {
+      "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/Cargo.toml",
+      "bytes": 74
+    }
+  ],
+  "errors": [],
+  "before": {
+    "pages_total": 1280,
+    "pages_resident": 1280,
+    "resident_fraction": 1.0,
+    "errors": [
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/freshness.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/manifest.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/schema.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/file-ids.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/health.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/OPTIONS-000031",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/OPTIONS-000033",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/OPTIONS-000011",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/OPTIONS-000013",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/000014.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000034.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000035.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000036.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000038.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000039.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000040.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000041.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/OPTIONS-000072",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/OPTIONS-000074",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000075.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000077.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/OPTIONS-000011",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/OPTIONS-000013",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000014.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000015.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000016.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000017.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000018.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/OPTIONS-000015",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/OPTIONS-000017",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000018.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000019.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/OPTIONS-000034",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/OPTIONS-000036",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000039.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/OPTIONS-000027",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/OPTIONS-000029",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000030.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000031.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000032.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000033.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000034.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000035.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000036.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/OPTIONS-000052",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/OPTIONS-000054",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000055.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000057.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/OPTIONS-000015",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/OPTIONS-000017",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000018.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000019.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/OPTIONS-000034",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/OPTIONS-000036",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000039.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_000.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_005.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_010.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_015.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_020.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_025.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_030.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_035.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_040.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_045.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_050.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_055.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_060.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_065.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_070.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_075.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_080.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_085.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_090.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_095.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_100.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_105.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_110.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_115.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_001.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_006.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_011.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_016.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_021.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_026.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_031.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_036.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_041.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_046.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_051.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_056.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_061.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_066.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_071.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_076.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_081.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_086.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_091.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_096.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_101.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_106.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_111.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_116.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_002.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_007.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_012.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_017.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_022.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_027.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_032.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_037.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_042.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_047.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_052.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_057.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_062.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_067.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_072.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_077.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_082.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_087.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_092.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_097.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_102.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_107.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_112.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_117.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_003.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_008.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_013.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_018.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_023.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_028.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_033.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_038.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_043.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_048.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_053.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_058.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_063.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_068.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_073.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_078.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_083.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_088.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_093.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_098.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_103.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_108.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_113.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_118.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_004.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_009.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_014.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_019.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_024.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_029.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_034.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_039.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_044.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_049.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_054.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_059.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_064.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_069.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_074.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_079.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_084.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_089.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_094.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_099.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_104.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_109.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_114.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_119.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_000.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_001.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_002.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_003.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_004.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_005.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/Cargo.toml",
+        "error": "ValueError('mmap length is greater than file size')"
+      }
+    ]
+  },
+  "after": {
+    "pages_total": 1280,
+    "pages_resident": 0,
+    "resident_fraction": 0.0,
+    "errors": [
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/freshness.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/manifest.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/schema.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/file-ids.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/health.json",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/del.0",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/manifest.6",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/OPTIONS-000031",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/scalar.index.1.rocksdb/OPTIONS-000033",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/OPTIONS-000011",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/OPTIONS-000013",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/1/fts.2.rocksdb/000014.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000034.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000035.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000036.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000038.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000039.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000040.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000041.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/OPTIONS-000072",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/OPTIONS-000074",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000075.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/scalar.index.1.rocksdb/000077.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/OPTIONS-000011",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/OPTIONS-000013",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000014.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000015.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000016.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000017.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/fragments_c213/0/fts.2.rocksdb/000018.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/OPTIONS-000015",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/1/scalar.index.1.rocksdb/OPTIONS-000017",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000018.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000019.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/OPTIONS-000034",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/OPTIONS-000036",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/entities/0/scalar.index.1.rocksdb/000039.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/OPTIONS-000027",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/1/scalar.index.1.rocksdb/OPTIONS-000029",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000030.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000031.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000032.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000033.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000034.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000035.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000036.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/OPTIONS-000052",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/OPTIONS-000054",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000055.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/files/0/scalar.index.1.rocksdb/000057.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/OPTIONS-000007",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/idmap.0/000008.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.0.ipc",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/OPTIONS-000015",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/1/scalar.index.1.rocksdb/OPTIONS-000017",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/IDENTITY",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/MANIFEST-000005",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/CURRENT",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000018.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000019.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/OPTIONS-000034",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/OPTIONS-000036",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000037.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/.zvec-grep/index/directories/0/scalar.index.1.rocksdb/000039.sst",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_000.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_005.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_010.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_015.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_020.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_025.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_030.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_035.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_040.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_045.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_050.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_055.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_060.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_065.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_070.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_075.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_080.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_085.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_090.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_095.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_100.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_105.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_110.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/auth/component_115.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_001.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_006.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_011.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_016.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_021.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_026.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_031.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_036.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_041.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_046.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_051.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_056.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_061.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_066.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_071.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_076.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_081.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_086.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_091.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_096.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_101.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_106.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_111.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/storage/component_116.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_002.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_007.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_012.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_017.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_022.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_027.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_032.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_037.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_042.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_047.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_052.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_057.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_062.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_067.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_072.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_077.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_082.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_087.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_092.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_097.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_102.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_107.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_112.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/search/component_117.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_003.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_008.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_013.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_018.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_023.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_028.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_033.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_038.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_043.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_048.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_053.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_058.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_063.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_068.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_073.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_078.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_083.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_088.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_093.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_098.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_103.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_108.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_113.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/daemon/component_118.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_004.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_009.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_014.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_019.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_024.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_029.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_034.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_039.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_044.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_049.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_054.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_059.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_064.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_069.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_074.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_079.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_084.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_089.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_094.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_099.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_104.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_109.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_114.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/cli/component_119.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_000.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_001.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_002.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_003.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_004.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/src/maintenance/retired_005.rs",
+        "error": "ValueError('mmap length is greater than file size')"
+      },
+      {
+        "path": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace/Cargo.toml",
+        "error": "ValueError('mmap length is greater than file size')"
+      }
+    ]
+  },
+  "scope": "only synthetic workspace source files and scratch .zvec-grep index files"
+}

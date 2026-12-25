@@ -1,0 +1,9 @@
+{
+  "files": 6,
+  "mutation_seconds": 0.000639091,
+  "source_manifest_after": {
+    "file_count": 4313,
+    "source_bytes": 10898734,
+    "sha256": "e12f28656f2709447d752778b31eced7c324261a5cfce843554f64e354df6cb5"
+  }
+}

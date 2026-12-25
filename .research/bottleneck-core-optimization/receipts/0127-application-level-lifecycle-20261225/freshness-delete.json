@@ -1,0 +1,25 @@
+{
+  "wall_s": 0.046794051,
+  "arguments": {
+    "root": "/home/masis/.cache/zvec-grep-appperf-20261225/workspace",
+    "fts": [
+      "APPPERF_DELETE_CANARY_003"
+    ],
+    "limit": 5,
+    "preview": "short",
+    "freshness": "wait_for_fresh"
+  },
+  "result": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "freshness: fresh\nNo matches.\n"
+        }
+      ],
+      "isError": false
+    }
+  }
+}

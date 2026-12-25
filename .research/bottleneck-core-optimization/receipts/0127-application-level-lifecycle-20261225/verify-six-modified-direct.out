@@ -1,0 +1,23 @@
+#1 src/auth/component_000.rs:49-49
+symbol: [function] refresh_after_change_000
+  49: pub fn refresh_after_change_000() -> &'static str { "APPPERF_MODIFY_NEW_000" }
+
+#1 src/storage/component_001.rs:49-49
+symbol: [function] refresh_after_change_001
+  49: pub fn refresh_after_change_001() -> &'static str { "APPPERF_MODIFY_NEW_001" }
+
+#1 src/search/component_002.rs:49-49
+symbol: [function] refresh_after_change_002
+  49: pub fn refresh_after_change_002() -> &'static str { "APPPERF_MODIFY_NEW_002" }
+
+#1 src/daemon/component_003.rs:49-49
+symbol: [function] refresh_after_change_003
+  49: pub fn refresh_after_change_003() -> &'static str { "APPPERF_MODIFY_NEW_003" }
+
+#1 src/cli/component_004.rs:49-49
+symbol: [function] refresh_after_change_004
+  49: pub fn refresh_after_change_004() -> &'static str { "APPPERF_MODIFY_NEW_004" }
+
+#1 src/auth/component_005.rs:49-49
+symbol: [function] refresh_after_change_005
+  49: pub fn refresh_after_change_005() -> &'static str { "APPPERF_MODIFY_NEW_005" }

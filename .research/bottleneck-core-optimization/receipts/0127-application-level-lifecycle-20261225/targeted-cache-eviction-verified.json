@@ -1,0 +1,18 @@
+{
+  "scope": "synthetic scratch workspace source + workspace .zvec-grep index only",
+  "file_count": 434,
+  "bytes_targeted": 25834465,
+  "before": {
+    "pages_total": 6520,
+    "pages_resident": 6038,
+    "fraction": 0.9260736196319018,
+    "errors": []
+  },
+  "after_fadvise": {
+    "pages_total": 6520,
+    "pages_resident": 0,
+    "fraction": 0.0,
+    "errors": []
+  },
+  "fadvise_errors": []
+}

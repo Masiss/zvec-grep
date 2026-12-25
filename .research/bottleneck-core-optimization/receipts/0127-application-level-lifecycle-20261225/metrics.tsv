@@ -1,0 +1,13 @@
+stage	app_wall_ms	engine_job_ms	daemon_cpu_s	daemon_read_bytes	daemon_write_bytes	key_result
+server_start	60					ready; pid 1352236; scratch home and port
+initial_full_index	334950	334607	1317.23	2977792	44216320	127 files; 1213 entities; 0 failures
+mcp_targeted_cold_query	136.276		0.30	3366912	0	index/source pages evicted; model and daemon warm; 5 hits
+mcp_warm_same_session	97.106		0.25	0	0	same MCP client, same query, 5 hits
+warm_mcp_five_query_median	74.290					five requests range 65.112-96.876 ms
+unchanged_index	28.392	4				127 scanned; 127 unchanged; 0 entities
+incremental_add_6	1982.390	1754	6.05	4096	14626816	6 added; 6 entities; mutation-to-fresh result 2603.442 ms
+incremental_modify_6	1302.045	1231	3.61	139264	14118912	6 source edits; CLI reports 5 modified/55 entities; all six markers verified afterward
+incremental_delete_6	414.073	341	0.29	61440	18149376	6 deleted; 0 entities; freshness query 46.794 ms; no match
+idle_40s	40480		0.09	0	0	PSS 649.4 MiB; RSS 653.8 MiB; 102 threads; stable
+restart_first_mcp_query	551.4		0.71	466944	0	persisted marker found; PSS 22.3 to 552.5 MiB
+server_stop	60					stopped cleanly; verified

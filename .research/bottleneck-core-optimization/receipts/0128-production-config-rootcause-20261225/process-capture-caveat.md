@@ -1,0 +1,3 @@
+# Process-level capture correction (2026-12-25)
+
+The first 0128 script version sampled the MCP stdio bridge PID, not its child daemon PID. Its `process_delta` fields in already-written per-call JSON are therefore not valid daemon CPU/I/O attribution and must not be used. The internal `ZG_INDEX_RESOURCE_PROFILE` snapshots do contain the daemon PID and per-stage `/proc` counters; those are valid. The runner now resolves the exact child daemon by `--server run --home <scratch-home>`, samples that PID, and records CPU affinity/thread names. The index result timings, API wall times, scratch index inventory deltas, and model profiler events from the earlier run are unaffected.

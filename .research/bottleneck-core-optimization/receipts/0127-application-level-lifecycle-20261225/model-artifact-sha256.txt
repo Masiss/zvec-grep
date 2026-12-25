@@ -1,0 +1,2 @@
+b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63  /home/masis/.cache/qmd/models/hf_ggml-org_embeddinggemma-300M-Q8_0.gguf
+b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63  /home/masis/.cache/zvec-grep-appperf-20261225/model-cache/hf_ggml-org_embeddinggemma-300M-Q8_0.gguf

@@ -1,0 +1,19 @@
+{
+  "initialize_s": 0.00866624,
+  "query_s": 0.551433516,
+  "expected_marker": "APPPERF_ADD_CANARY_003",
+  "marker_found": true,
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "freshness: fresh\n#1 src/application_add/new_003.rs:2-2\nsymbol: [function] new_workspace_route_003\n  2: pub fn new_workspace_route_003() -> &'static str { \"APPPERF_ADD_CANARY_003\" }\n\n#2 src/daemon/component_003.rs:49-49\nsymbol: [function] refresh_after_change_003\n  49: pub fn refresh_after_change_003() -> &'static str { \"APPPERF_MODIFY_NEW_003\" }\n\n#3 src/application_add/new_005.rs:2-2\nsymbol: [function] new_workspace_route_005\n  2: pub fn new_workspace_route_005() -> &'static str { \"APPPERF_ADD_CANARY_005\" }\n\n#4 src/application_add/new_002.rs:2-2\nsymbol: [function] new_workspace_route_002\n  2: pub fn new_workspace_route_002() -> &'static str { \"APPPERF_ADD_CANARY_002\" }\n\n#5 src/application_add/new_001.rs:2-2\nsymbol: [function] new_workspace_route_001\n  2: pub fn new_workspace_route_001() -> &'static str { \"APPPERF_ADD_CANARY_001\" }\n"
+        }
+      ],
+      "isError": false
+    }
+  }
+}

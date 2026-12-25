@@ -1,0 +1,15 @@
+{
+  "files_deleted": 6,
+  "paths": [
+    "src/maintenance/retired_000.rs",
+    "src/maintenance/retired_001.rs",
+    "src/maintenance/retired_002.rs",
+    "src/maintenance/retired_003.rs",
+    "src/maintenance/retired_004.rs",
+    "src/maintenance/retired_005.rs"
+  ],
+  "mutation_s": 0.062782509,
+  "index_cli_s": 0.414073025,
+  "freshness_query_s": 0.046794051,
+  "deleted_source_absent": true
+}

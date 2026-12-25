@@ -1,0 +1,15 @@
+source_commit=7a4705981324aaea0424738249b60a817c512c46
+working_tree_status=0 lines
+release_executable=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg
+release_executable_sha256=587b497cc4c8c1764f9efd8c5b9328b861cbab9f3d6a5d2adb1b595c9dc33c5c
+native_sdk=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round62-zero-copy-ipc-testfix-sdk/libzvec_c_api.so
+native_sdk_sha256=4f167fe25f177fb0b0ebfb4ab80bbe90f1461b8dfbd569dc0bdbcac0126f996f
+model_file=/home/masis/.cache/zvec-grep-appperf-20261225/model-cache/hf_ggml-org_embeddinggemma-300M-Q8_0.gguf
+model_sha256=b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63
+listen=127.0.0.1:47225
+mcp_toolset=agent
+workspace=/home/masis/.cache/zvec-grep-appperf-20261225/workspace
+app_home=/home/masis/.cache/zvec-grep-appperf-20261225/app-home
+model_cache=/home/masis/.cache/zvec-grep-appperf-20261225/model-cache
+device=cpu
+watcher_idle_timeout_seconds=15 (scratch-only; source default 4h)

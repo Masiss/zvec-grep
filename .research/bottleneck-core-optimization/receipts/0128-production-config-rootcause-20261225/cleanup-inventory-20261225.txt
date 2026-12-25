@@ -1,0 +1,62 @@
+# Cleanup inventory before removal
+2026-12-25T14:51:18+07:00
+Filesystem               1B-blocks         Used   Available Use% Mounted on
+/dev/mapper/cryptroot 493838401536 466309009408 25601585152  95% /
+
+## Task-created scratch
+553472663	/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0128-production-config-rootcause-20261225/scratch
+
+## Obsolete SDK directories (preserving round62)
+38861166	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round11-sdk
+38861125	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round21-sdk
+38877472	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-baseline-guarded-sdk
+38877550	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-baseline-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-candidate-guard-normalconfig-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-candidate-guard-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-candidate-hnsw-close-fix-sdk
+38889838	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-candidate-normalconfig-sdk
+38889838	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-candidate-normal-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-instrumented-hnsw-close-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-instrumented-meta-serialize-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-readonly-cow-final-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-readonly-cow-sdk
+38889760	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round22-readonly-lazy-sdk
+38914414	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round23-route-lazy-sdk
+38914414	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round24-ipc-metadata-sdk
+38914414	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round24-ipc-metadata-v3-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round25-batched-scalar-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round26-dense-docid-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round27-direct-docid-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round33-ipc-madvise-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round34-ipc-subpage-willneed-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round35-ipc-subpage-willneed-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round36-ipc-rowcount-metadata-only-sdk
+38922606	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round37-ipc-rowcount-metadata-only-sdk
+38951278	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round39-late-fetch-sdk
+38951278	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round40-c-api-move-sdk
+38955436	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round41-flat-context-trace-sdk
+38955377	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round49-hnsw-context-trace-sdk
+38959489	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round50-flat-context-all-overloads-sdk
+38959469	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round51-flat-context-state-probe-sdk
+38963574	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round52-flat-streamer-context-trace-sdk
+38963591	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round53-flat-scan-attribution-sdk
+38963586	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round54-flat-scratch-reuse-sdk
+38951313	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round55-flat-scratch-reuse-clean-sdk
+38959539	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round57-flat-batch-distance-trace-sdk
+38955374	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round60-zero-copy-ipc-threadsafe-sdk
+38955374	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round61-zero-copy-ipc-tested-sdk
+38861166	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round11-sdk-open-mode-only
+38926702	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round38-vector-trace-sdk-retry
+38955374	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round58-zero-copy-ipc-sdk-retry1
+TOTAL_BYTES=1595687079
+
+## Old native build output (preserving patched source checkout and .git)
+1651386864	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round11-native-source/build-native
+
+## Preserved active artifacts
+34861861070	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target
+38955374	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round62-zero-copy-ipc-testfix-sdk
+2597140783	/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round11-native-source
+
+## Process/mapping check
+No scratch daemon or build process was active. `/proc/*/maps` scan found no mappings under `round11-native-source` or the round62 SDK; candidate artifacts were not open by a running process. The only process-list matches were the audit shell and its `rg` check.

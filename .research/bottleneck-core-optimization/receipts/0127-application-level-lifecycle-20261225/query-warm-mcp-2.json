@@ -1,0 +1,20 @@
+{
+  "label": "query-warm-mcp-2",
+  "wall_s": 0.078025622,
+  "query": "Find workspace watcher lifecycle, authorization policy validation, and semantic search query routing.",
+  "freshness": null,
+  "result": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "freshness: fresh\n#1 src/search/component_052.rs:5-5\nsymbol: [class] Record052\n  5: pub struct Record052 { pub id: u64, pub label: String, pub enabled: bool }\n\n#2 src/search/component_042.rs:5-5\nsymbol: [class] Record042\n  5: pub struct Record042 { pub id: u64, pub label: String, pub enabled: bool }\n\n#3 src/search/component_022.rs:5-5\nsymbol: [class] Record022\n  5: pub struct Record022 { pub id: u64, pub label: String, pub enabled: bool }\n\n#4 src/search/component_027.rs:5-5\nsymbol: [class] Record027\n  5: pub struct Record027 { pub id: u64, pub label: String, pub enabled: bool }\n\n#5 src/search/component_062.rs:5-5\nsymbol: [class] Record062\n  5: pub struct Record062 { pub id: u64, pub label: String, pub enabled: bool }\n"
+        }
+      ],
+      "isError": false
+    }
+  },
+  "notifications_seen": 0
+}

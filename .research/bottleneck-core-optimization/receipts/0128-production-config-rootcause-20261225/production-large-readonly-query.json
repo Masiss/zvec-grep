@@ -1,0 +1,130 @@
+{
+  "command": [
+    "zg-2c93560",
+    "--mode",
+    "server",
+    "--refresh",
+    "off",
+    "--limit",
+    "10",
+    "--preview",
+    "none",
+    "<query-redacted>"
+  ],
+  "root": "/home/masis/itc/Ricons",
+  "query_label": "pdf export controller",
+  "exit_code": 1,
+  "wall_seconds": 0.016473256,
+  "stdout_bytes": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "result_count_hints": [],
+  "stderr_bytes": 161,
+  "stderr_sha256": "34b911d8fd94a2e597723ae4c62b48b161184df3ad936c8978b7381fe6d8d047",
+  "index_inventory_before": {
+    "files": 746,
+    "bytes": 3062476583,
+    "sha256": "74f53fcf476e4c677527605980dce8c2e36c4f39ad9dd0288f9f2cec18bd0306"
+  },
+  "index_inventory_after": {
+    "files": 746,
+    "bytes": 3062476583,
+    "sha256": "74f53fcf476e4c677527605980dce8c2e36c4f39ad9dd0288f9f2cec18bd0306"
+  },
+  "canonical_index_unchanged": true,
+  "daemon_before": {
+    "cpu_user_ticks": 11748641,
+    "cpu_sys_ticks": 4172118,
+    "io": {
+      "rchar": 148590858617,
+      "wchar": 1372256848,
+      "syscr": 5543780806,
+      "syscw": 3854089,
+      "read_bytes": 10481741824,
+      "write_bytes": 1972973568,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 264800,
+      "Pss": 260351,
+      "Pss_Anon": 249684,
+      "Pss_File": 10667,
+      "Anonymous": 249684,
+      "Swap": 1353284
+    },
+    "threads": {
+      "zg-2c93560": 1,
+      "tokio-rt-worker": 70,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 8,
+      "notify-rs inoti": 1
+    }
+  },
+  "daemon_after": {
+    "cpu_user_ticks": 11748643,
+    "cpu_sys_ticks": 4172119,
+    "io": {
+      "rchar": 148590884661,
+      "wchar": 1372257814,
+      "syscr": 5543781703,
+      "syscw": 3854098,
+      "read_bytes": 10481745920,
+      "write_bytes": 1972973568,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 265584,
+      "Pss": 258857,
+      "Pss_Anon": 249688,
+      "Pss_File": 9169,
+      "Anonymous": 249688,
+      "Swap": 1353280
+    },
+    "threads": {
+      "zg-2c93560": 1,
+      "tokio-rt-worker": 70,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 8,
+      "notify-rs inoti": 1
+    }
+  },
+  "host_before": {
+    "loadavg": "2.77 3.37 2.69 2/1968 2136795",
+    "meminfo": {
+      "MemTotal": 16050336,
+      "MemAvailable": 5135176,
+      "SwapTotal": 24802296,
+      "SwapFree": 18911868
+    },
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2047370608\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.02 avg60=0.11 avg300=0.18 total=2304728889\nfull avg10=0.00 avg60=0.00 avg300=0.06 total=2034351318",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.06 total=236966429\nfull avg10=0.00 avg60=0.00 avg300=0.06 total=224077230"
+    }
+  },
+  "host_after": {
+    "loadavg": "2.77 3.37 2.69 3/1968 2136817",
+    "meminfo": {
+      "MemTotal": 16050336,
+      "MemAvailable": 5132560,
+      "SwapTotal": 24802296,
+      "SwapFree": 18911872
+    },
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2047370711\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.02 avg60=0.11 avg300=0.18 total=2304729360\nfull avg10=0.00 avg60=0.00 avg300=0.06 total=2034351781",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.06 total=236966562\nfull avg10=0.00 avg60=0.00 avg300=0.06 total=224077356"
+    }
+  },
+  "daemon_deltas": {
+    "cpu_user_ticks": 2,
+    "cpu_sys_ticks": 1,
+    "io_read_bytes": 4096,
+    "io_write_bytes": 0
+  }
+}

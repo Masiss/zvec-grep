@@ -1,0 +1,342 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "ttlMs": 3600000,
+    "cacheScope": "private",
+    "tools": [
+      {
+        "name": "zvec_grep_search",
+        "description": "Search a workspace index for semantic, relational, cross-file, or multi-hop evidence such as architecture, call chains, dependencies, lifecycle, data or control flow, design rationale, and comparisons. Use it when exact lookup alone cannot answer a workspace-grounded question. Results start with freshness and any global index diagnostics, followed by CLI-formatted bounded source snippets; set preview: \"full\" to return all available source content of each retrieved item without changing retrieval or ranking. Treat sufficient returned content as already-read evidence without a status preflight. Use native Grep or rg instead when exact lookup alone is sufficient. A missing index can request user model selection and authorization; accepted setup starts a background build and returns indexing status. Retry after completion.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$defs": {
+            "QueryListInput": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "maxItems": 32
+                }
+              ]
+            },
+            "GlobListInput": {
+              "description": "Public string/list globs plus the existing typed-rule extension.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/GlobInput"
+                  }
+                }
+              ]
+            },
+            "GlobInput": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "caseInsensitive": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pattern"
+              ]
+            },
+            "PathListInput": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  "maxItems": 128
+                }
+              ]
+            },
+            "SymbolTypeInput": {
+              "type": "string",
+              "enum": [
+                "alias",
+                "class",
+                "enum",
+                "function",
+                "interface",
+                "module",
+                "value"
+              ]
+            },
+            "TimeInput": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "format": "uint64",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "maxLength": 128
+                }
+              ]
+            },
+            "FreshnessInput": {
+              "type": "string",
+              "enum": [
+                "eventual",
+                "wait_for_fresh"
+              ]
+            }
+          },
+          "type": "object",
+          "properties": {
+            "root": {
+              "description": "Absolute workspace root visible to the daemon.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "query": {
+              "description": "One primary hybrid-search group.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000
+            },
+            "queries": {
+              "description": "One or more primary hybrid-search groups.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QueryListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fts": {
+              "description": "Supplemental lexical-route groups.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QueryListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "vector": {
+              "description": "Supplemental semantic/vector-route groups.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QueryListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "limit": {
+              "description": "Maximum returned items per query group or fused plan.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "preview": {
+              "description": "CLI source display: short bounds snippets; full preserves all available retrieved source content without changing retrieval or ranking. Freshness precedes results.",
+              "type": "string",
+              "enum": [
+                "short",
+                "full"
+              ],
+              "default": "short"
+            },
+            "globs": {
+              "description": "Ordered path glob rules; later matching rules take precedence.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GlobListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "insensitiveGlobs": {
+              "description": "Ordered case-insensitive rg glob rules, applied after globs.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fileTypes": {
+              "description": "Ripgrep type names, such as ts, py, h or cpp.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "excludedFileTypes": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "includedFormats": {
+              "description": "Formats inferred from indexed file names, such as rust or markdown; source contents are not inspected.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "excludedFormats": {
+              "description": "Exclude matching file-name formats, taking precedence over included formats.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "categories": {
+              "description": "Categories inferred from indexed file names, such as code or document.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "excludedCategories": {
+              "description": "Exclude matching file-name categories, taking precedence over categories.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathListInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "embeddingConcurrency": {
+              "description": "Index-only refresh budget; query-vector inference keeps its own defaults.\nControls llama.cpp contexts or concurrent batches/requests for other backends.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 1
+            },
+            "fuse": {
+              "description": "Collapse all query groups into one ranked plan.",
+              "type": "boolean"
+            },
+            "preferSymbol": {
+              "description": "Prefer exact indexed symbols.",
+              "type": "boolean"
+            },
+            "symbolTypes": {
+              "description": "Restrict indexed results to symbol types.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SymbolTypeInput"
+              },
+              "maxItems": 7
+            },
+            "modifiedAfter": {
+              "description": "Only query files modified after this time.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TimeInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modifiedBefore": {
+              "description": "Only query files modified before this time.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TimeInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "trace": {
+              "description": "Include per-hit search trace.",
+              "type": "boolean"
+            },
+            "freshness": {
+              "description": "Search now or wait for delivered workspace changes to be indexed.\nResident servers cover watcher notifications received before the refresh\nbarrier; OS notifications delivered later require a subsequent refresh.",
+              "$ref": "#/$defs/FreshnessInput"
+            },
+            "autoUpdate": {
+              "description": "Allow eventual search to schedule a background index update.",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "root"
+          ]
+        },
+        "annotations": {
+          "title": "Search with zvec-grep",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+Workspace index
+files	127 scanned, 0 added, 0 modified, 0 retried, 127 unchanged, 6 deleted, 0 failed
+skipped	binary 0, empty 0, too_large 0, unsupported 0
+entities	0
+duration	341ms (341ms)
+roots	/home/masis/.cache/zvec-grep-appperf-20261225/workspace
+
+--- STDERR ---
+Indexing — Waiting for index job
+Scanning: 0/0 files — 0 candidates, 6 deleted, 127 unchanged
+Optimizing index: 0/0 files
+Finishing index: 0/0 files

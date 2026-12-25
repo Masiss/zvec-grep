@@ -1,0 +1,17 @@
+{
+  "files_modified": 6,
+  "paths": [
+    "src/auth/component_000.rs",
+    "src/storage/component_001.rs",
+    "src/search/component_002.rs",
+    "src/daemon/component_003.rs",
+    "src/cli/component_004.rs",
+    "src/auth/component_005.rs"
+  ],
+  "mutation_s": 0.051931989,
+  "index_cli_s": 1.302045283,
+  "new_marker_query_s": 0.100002921,
+  "old_marker_absence_query_s": 0.004766278,
+  "new_marker_found": true,
+  "old_marker_absent": true
+}

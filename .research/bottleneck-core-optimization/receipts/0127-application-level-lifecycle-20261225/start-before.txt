@@ -1,0 +1,26 @@
+2026-12-25T12:31:44+07:00
+ 12:31:44 up 4 days, 23:59,  1 user,  load average: 2.73, 3.32, 3.42
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       6.7Gi       3.8Gi       888Mi       6.0Gi       8.6Gi
+Swap:           23Gi       6.0Gi        17Gi
+some avg10=0.00 avg60=0.00 avg300=0.00 total=2037831247
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.03 avg300=0.17 total=2285020521
+full avg10=0.00 avg60=0.02 avg300=0.15 total=2016449594
+some avg10=0.00 avg60=0.04 avg300=0.37 total=234518244
+full avg10=0.00 avg60=0.04 avg300=0.37 total=221652727
+    PID    PPID STAT %CPU   RSS ELAPSED COMMAND
+3992100 3991981 Sl    108 256908 142359 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+3759379    2004 Sl+  15.1 517836   9246 /opt/zen-browser-bin/zen-bin
+3910263 3760334 Sl+   5.0 682716   8441 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56000 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d11a2685-9282-4d79-ba34-2c7892af8674} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 10 tab
+ 532894 3760334 Sl+   3.6 455164   4318 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56000 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d489287b-0f48-473a-87e5-d5275900d933} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 17 tab
+3072301   70842 Sl+   3.0 382676 129274 pi
+1205765 1205755 Ssl   2.7 93140     782 nvim --embed
+   2004    1936 Sl+   2.7 42692  431932 Hyprland --watchdog-fd 5
+1208357 1205765 Ssl   2.6 244400    778 rust-analyzer
+3760565 3760334 Sl+   2.1 279644   9242 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:47014 -prefMapHandle 1:323612 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c35cc39d-03c6-432e-b9fe-45782e304efe} -parentPid 3759379 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+   2237       1 Sl    1.7 31676  431930 /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+   4801    1916 SLsl  0.9 21784  431910 /usr/bin/pipewire-pulse
+  70817       1 Ssl   0.9 10024  430957 /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   0.8 14936  431930 /usr/bin/pipewire
+1204695    2004 Sl+   0.7 70524     788 kitty

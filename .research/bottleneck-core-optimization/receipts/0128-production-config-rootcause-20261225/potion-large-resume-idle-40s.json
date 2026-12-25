@@ -1,0 +1,126 @@
+{
+  "idle_seconds": 40.002742464,
+  "daemon_pid": 2640307,
+  "before": {
+    "cpu_user_ticks": 81,
+    "cpu_sys_ticks": 55,
+    "io": {
+      "rchar": 47034566,
+      "wchar": 4451878,
+      "syscr": 19982,
+      "syscw": 14170,
+      "read_bytes": 16384,
+      "write_bytes": 42758144,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 183724,
+      "Pss": 167513,
+      "Pss_Anon": 133592,
+      "Pss_File": 33921,
+      "Anonymous": 133592,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 67,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-profile-writ": 4,
+      "zg-model-comput": 12,
+      "notify-rs inoti": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "after": {
+    "cpu_user_ticks": 86,
+    "cpu_sys_ticks": 61,
+    "io": {
+      "rchar": 47395282,
+      "wchar": 4464739,
+      "syscr": 25394,
+      "syscw": 14231,
+      "read_bytes": 16384,
+      "write_bytes": 42778624,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 183696,
+      "Pss": 167486,
+      "Pss_Anon": 133564,
+      "Pss_File": 33922,
+      "Anonymous": 133564,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 66,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-profile-writ": 3,
+      "zg-model-comput": 12
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "host": {
+    "loadavg": "2.35 2.95 4.16 2/2049 2649452",
+    "meminfo_kb": {
+      "MemTotal": 16050336,
+      "MemAvailable": 6435388,
+      "SwapTotal": 24802296,
+      "SwapFree": 18526112
+    },
+    "pressure": {
+      "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2075283147\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+      "io": "some avg10=0.00 avg60=0.02 avg300=0.05 total=2319242259\nfull avg10=0.00 avg60=0.01 avg300=0.01 total=2046207140",
+      "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=238958169\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=226008031"
+    },
+    "nproc": 20
+  }
+}

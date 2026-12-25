@@ -1,0 +1,143 @@
+diff --git a/crates/zg-engine/src/models/backends/model2vec/model/tokenizer.rs b/crates/zg-engine/src/models/backends/model2vec/model/tokenizer.rs
+index d33f4306..476d115b 100644
+--- a/crates/zg-engine/src/models/backends/model2vec/model/tokenizer.rs
++++ b/crates/zg-engine/src/models/backends/model2vec/model/tokenizer.rs
+@@ -1,5 +1,13 @@
+ //! Model2Vec tokenizer runtime (extracted from model.rs).
+
++use std::{
++    sync::{
++        OnceLock,
++        atomic::{AtomicU64, Ordering},
++    },
++    time::Duration,
++};
++
+ use super::*;
+
+ pub(super) struct HuggingFaceTokenizer {
+@@ -72,6 +80,16 @@ pub(super) fn embed_model2vec_texts(
+     signal: Option<&CancellationToken>,
+ ) -> Result<EmbeddingResult, ModelError> {
+     check_cancelled(signal)?;
++    static PROFILER: OnceLock<Option<crate::profiling::Profiler>> = OnceLock::new();
++    let profiler = PROFILER.get_or_init(|| {
++        crate::profiling::Profiler::from_env(
++            "model2vec_substages",
++            serde_json::json!({"operation": "model2vec_substages"}),
++        )
++    });
++    let profile_enabled = profiler.is_some();
++    let tokenization_ns = AtomicU64::new(0);
++    let pooling_ns = AtomicU64::new(0);
+     let unknown_token_id = tokenizer.unknown_token_id();
+     // One parallel pass per text: encode, pool and normalize fused. The
+     // previous two-phase shape materialized every text's token ids for the
+@@ -84,18 +102,45 @@ pub(super) fn embed_model2vec_texts(
+         .enumerate()
+         .map(|(index, text)| {
+             check_cancelled(signal)?;
++            let tokenization_started = profile_enabled.then(std::time::Instant::now);
+             let encoded = tokenizer.encode(text)?;
++            if let Some(started) = tokenization_started {
++                tokenization_ns.fetch_add(
++                    u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
++                    Ordering::Relaxed,
++                );
++            }
+             let was_truncated = encoded.len() > max_input_tokens;
++            let pooling_started = profile_enabled.then(std::time::Instant::now);
+             let vector = pool_token_ids(
+                 encoded.iter().take(max_input_tokens),
+                 unknown_token_id,
+                 table,
+                 normalize,
+             )?;
++            if let Some(started) = pooling_started {
++                pooling_ns.fetch_add(
++                    u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
++                    Ordering::Relaxed,
++                );
++            }
+             Ok((index, vector, was_truncated))
+         })
+         .collect::<Vec<Result<_, ModelError>>>();
+
++    if let Some(profiler) = profiler {
++        let count = u64::try_from(texts.len()).unwrap_or(u64::MAX);
++        profiler.record_accumulated(
++            "model2vec_tokenization_work",
++            Duration::from_nanos(tokenization_ns.load(Ordering::Relaxed)),
++            count,
++        );
++        profiler.record_accumulated(
++            "model2vec_pool_normalize_work",
++            Duration::from_nanos(pooling_ns.load(Ordering::Relaxed)),
++            count,
++        );
++    }
+     let mut vectors = Vec::with_capacity(per_text.len());
+     let mut truncated = Vec::new();
+     for result in per_text {
+diff --git a/crates/zg-engine/src/pipelines/indexing/embedding_control.rs b/crates/zg-engine/src/pipelines/indexing/embedding_control.rs
+index 1bb39b82..0a0b9e92 100644
+--- a/crates/zg-engine/src/pipelines/indexing/embedding_control.rs
++++ b/crates/zg-engine/src/pipelines/indexing/embedding_control.rs
+@@ -4,7 +4,7 @@
+ //! task submission/draining and commit ordering.
+
+ use std::{
+-    sync::{Mutex, MutexGuard},
++    sync::{Mutex, MutexGuard, OnceLock},
+     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+ };
+
+@@ -34,6 +34,16 @@ pub(super) const EMBEDDING_RATE_LIMIT_RETRY_MAX_DELAY: Duration = Duration::from
+ pub(super) const EMBEDDING_RETRY_JITTER_MILLIS: u64 = 500;
+ pub(super) const EMBEDDING_SUCCESS_STREAK_MIN: usize = 4;
+
++fn index_embedding_profiler() -> &'static Option<crate::profiling::Profiler> {
++    static PROFILER: OnceLock<Option<crate::profiling::Profiler>> = OnceLock::new();
++    PROFILER.get_or_init(|| {
++        crate::profiling::Profiler::from_env(
++            "index_model_embedding",
++            serde_json::json!({"operation": "index_model_embedding"}),
++        )
++    })
++}
++
+ #[derive(Clone, Copy)]
+ pub(super) struct EmbeddingConcurrencyPolicy {
+     initial: usize,
+@@ -243,7 +253,23 @@ pub(super) async fn embed_with_retry(
+         if signal.is_some_and(CancellationToken::is_cancelled) {
+             return Err(ModelError::cancelled("embedding was cancelled"));
+         }
++        let profiler = index_embedding_profiler();
++        let admission_started = Instant::now();
+         let permit = scheduler.acquire(signal).await?;
++        if let Some(profiler) = profiler {
++            profiler.record_accumulated(
++                "index_embedding_admission_wait",
++                admission_started.elapsed(),
++                1,
++            );
++            profiler.counter(
++                "index_embedding_batch_input_count",
++                u64::try_from(contents.len()).unwrap_or(u64::MAX),
++            );
++        }
++        let model_call = profiler
++            .as_ref()
++            .map(|profiler| profiler.start("index_embedding_model_call", None));
+         let result = model
+             .embed(
+                 contents,
+@@ -255,6 +281,7 @@ pub(super) async fn embed_with_retry(
+                 progress.clone(),
+             )
+             .await;
++        drop(model_call);
+         drop(permit);
+         match result {
+             Ok(result) => {
