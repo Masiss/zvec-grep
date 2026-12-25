@@ -1,0 +1,132 @@
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.h b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.h
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.h
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.h
+@@ -179,6 +179,11 @@
+   // for the duration of slice creation (typically very short). Is thread-safe.
+   Result<std::shared_ptr<Buffer>> ReadAt(int64_t position, int64_t nbytes) override;
+ 
++  /// Return a zero-copy mapped slice without proactively advising the kernel
++  /// to page in the full range. Pages are faulted when the returned buffer is
++  /// accessed.
++  Result<std::shared_ptr<Buffer>> ReadAtNoPrefetch(int64_t position, int64_t nbytes);
++
+   // Raw copy of the memory at specified position. Thread-safe, but
+   // locks out other readers for the duration of memcpy. Prefer the
+   // zero copy method
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/io/file.cc
+@@ -687,6 +687,17 @@
+   return memory_map_->Slice(position, nbytes);
+ }
+ 
++Result<std::shared_ptr<Buffer>> MemoryMappedFile::ReadAtNoPrefetch(int64_t position,
++                                                                   int64_t nbytes) {
++  RETURN_NOT_OK(memory_map_->CheckClosed());
++  auto guard_resize = memory_map_->writable()
++                          ? std::unique_lock<std::mutex>(memory_map_->resize_lock())
++                          : std::unique_lock<std::mutex>();
++  ARROW_ASSIGN_OR_RAISE(
++      nbytes, internal::ValidateReadRange(position, nbytes, memory_map_->size()));
++  return memory_map_->Slice(position, nbytes);
++}
++
+ Result<int64_t> MemoryMappedFile::ReadAt(int64_t position, int64_t nbytes, void* out) {
+   RETURN_NOT_OK(memory_map_->CheckClosed());
+   auto guard_resize = memory_map_->writable()
+diff --git a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/message.cc b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/message.cc
+--- a/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/message.cc
++++ b/thirdparty/arrow/apache-arrow-21.0.0/cpp/src/arrow/ipc/message.cc
+@@ -27,6 +27,7 @@
+ 
+ #include "arrow/buffer.h"
+ #include "arrow/device.h"
++#include "arrow/io/file.h"
+ #include "arrow/io/interfaces.h"
+ #include "arrow/ipc/metadata_internal.h"
+ #include "arrow/ipc/options.h"
+@@ -299,6 +300,12 @@
+   }
+   internal::IoRecordedRandomAccessFile io_recorded_random_access_file(required_size);
+   RETURN_NOT_OK(fields_loader(batch, &io_recorded_random_access_file));
++  if (auto* mapped_file = dynamic_cast<io::MemoryMappedFile*>(file)) {
++    ARROW_ASSIGN_OR_RAISE(
++        body, mapped_file->ReadAtNoPrefetch(offset + metadata_length, required_size));
++    return Status::OK();
++  }
++  ARROW_ASSIGN_OR_RAISE(body, AllocateBuffer(required_size, default_memory_pool()));
+   auto const& read_ranges = io_recorded_random_access_file.GetReadRanges();
+   for (auto const& range : read_ranges) {
+     auto read_result = file->ReadAt(offset + metadata_length + range.offset, range.length,
+@@ -388,8 +395,6 @@
+     case MessageDecoder::State::BODY: {
+       std::shared_ptr<Buffer> body;
+       if (fields_loader) {
+-        ARROW_ASSIGN_OR_RAISE(
+-            body, AllocateBuffer(decoder.next_required_size(), default_memory_pool()));
+         RETURN_NOT_OK(ReadFieldsSubset(offset, metadata_length, file, fields_loader,
+                                        metadata, decoder.next_required_size(), body));
+       } else {
+diff --git a/src/db/index/storage/mmap_forward_store.cc b/src/db/index/storage/mmap_forward_store.cc
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -35,10 +35,9 @@
+ namespace zvec {
+ namespace {
+ 
+-// RecordBatchFileReader asks the mmap to page in each record-batch header while
+-// open_ipc builds its row-boundary index. Suppress kernel readahead for that
+-// sparse metadata scan, then restore the mapping's normal advice before query
+-// fetches use it.
++// IPC open scans record-batch headers, and indexed fetches touch selected rows.
++// Suppress kernel readahead for both sparse access patterns and restore normal
++// advice at the end of each scope.
+ class ScopedRandomMmapAdvice {
+  public:
+   explicit ScopedRandomMmapAdvice(
+@@ -600,6 +599,7 @@
+ 
+ TablePtr MmapForwardStore::fetch_ipc(const std::vector<std::string> &columns,
+                                      const std::vector<int> &indices) {
++  ScopedRandomMmapAdvice fetch_advice(file_);
+   const bool trace_access = native_access_trace::enabled();
+   const int64_t resident_before =
+       trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+@@ -778,6 +778,7 @@
+ 
+ ExecBatchPtr MmapForwardStore::fetch_ipc(
+     const std::vector<std::string> &columns, int index) {
++  ScopedRandomMmapAdvice fetch_advice(file_);
+   const bool trace_access = native_access_trace::enabled();
+   const int64_t resident_before =
+       trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+diff --git a/tests/db/index/storage/mmap_store_test.cc b/tests/db/index/storage/mmap_store_test.cc
+--- a/tests/db/index/storage/mmap_store_test.cc
++++ b/tests/db/index/storage/mmap_store_test.cc
+@@ -131,6 +131,13 @@
+   EXPECT_EQ(ids->Value(1), 1);
+   EXPECT_EQ(ids->Value(2), 4);
+   EXPECT_EQ(ids->Value(3), 7);
++  auto names = std::dynamic_pointer_cast<arrow::StringArray>(
++      fetched->column(0)->chunk(0));
++  ASSERT_NE(names, nullptr);
++  EXPECT_EQ(names->GetString(0), "Name6");
++  EXPECT_EQ(names->GetString(1), "Name0");
++  EXPECT_EQ(names->GetString(2), "Name3");
++  EXPECT_EQ(names->GetString(3), "Name6");
+   EXPECT_EQ(ipc_store->table_, nullptr);
+ 
+   auto table_reader = ipc_store->scan({"score", "id"});
+@@ -600,6 +607,12 @@
+ 
+     EXPECT_EQ(std::dynamic_pointer_cast<arrow::Int32Scalar>(id_scalar)->value,
+               index + 1);
++    auto name = std::dynamic_pointer_cast<arrow::StringScalar>(name_scalar);
++    ASSERT_NE(name, nullptr);
++    EXPECT_EQ(name->view(), "Name" + std::to_string(index));
++    EXPECT_DOUBLE_EQ(
++        std::dynamic_pointer_cast<arrow::DoubleScalar>(score_scalar)->value,
++        80.0 + index);
+   };
+ 
+   for (size_t i = 0; i < 10; i++) {

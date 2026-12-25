@@ -1,0 +1,152 @@
+diff --git a/src/db/index/storage/mmap_forward_store.h b/src/db/index/storage/mmap_forward_store.h
+--- a/src/db/index/storage/mmap_forward_store.h
++++ b/src/db/index/storage/mmap_forward_store.h
+@@ -175,6 +175,10 @@
+   /// The RandomAccessFile for reading data
+   std::shared_ptr<arrow::io::RandomAccessFile> file_;
+ 
++  /// Coordinates random-access advice transitions across concurrent readers.
++  std::mutex mmap_advice_mutex_;
++  size_t active_random_advice_users_{0};
++
+   /// The parquet file reader
+   std::unique_ptr<parquet::arrow::FileReader> parquet_reader_;
+ 
+diff --git a/src/db/index/storage/mmap_forward_store.cc b/src/db/index/storage/mmap_forward_store.cc
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -41,7 +41,9 @@
+ class ScopedRandomMmapAdvice {
+  public:
+   explicit ScopedRandomMmapAdvice(
+-      const std::shared_ptr<arrow::io::RandomAccessFile> &file) {
++      const std::shared_ptr<arrow::io::RandomAccessFile> &file,
++      std::mutex &advice_mutex, size_t &active_users)
++      : advice_mutex_(advice_mutex), active_users_(active_users) {
+ #if defined(__linux__)
+     auto mapped = std::dynamic_pointer_cast<arrow::io::MemoryMappedFile>(file);
+     if (!mapped) return;
+@@ -55,23 +57,30 @@
+     auto *base = const_cast<uint8_t *>(mapping_anchor_->data());
+     const size_t length = static_cast<size_t>(file_size);
+     if (static_cast<int64_t>(length) != file_size) return;
+-    if (::madvise(base, length, MADV_RANDOM) == 0) {
+-      base_ = base;
+-      length_ = length;
+-      active_ = true;
+-    }
++    std::lock_guard<std::mutex> lock(advice_mutex_);
++    if (active_users_ == 0 && ::madvise(base, length, MADV_RANDOM) != 0) return;
++    ++active_users_;
++    base_ = base;
++    length_ = length;
++    active_ = true;
+ #endif
+   }
+ 
+   ~ScopedRandomMmapAdvice() {
+ #if defined(__linux__)
+-    if (active_) ::madvise(base_, length_, MADV_NORMAL);
++    if (!active_) return;
++    std::lock_guard<std::mutex> lock(advice_mutex_);
++    if (--active_users_ == 0) ::madvise(base_, length_, MADV_NORMAL);
+ #endif
+   }
+ 
+-  bool active() const { return active_; }
++  bool active() const {
++    return active_;
++  }
+ 
+  private:
++  std::mutex &advice_mutex_;
++  size_t &active_users_;
+   std::shared_ptr<arrow::Buffer> mapping_anchor_;
+   uint8_t *base_ = nullptr;
+   size_t length_ = 0;
+@@ -236,7 +245,8 @@
+       trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+   int64_t row_count_buffer_bytes = 0;
+   const auto metadata_scan_started = std::chrono::steady_clock::now();
+-  ScopedRandomMmapAdvice metadata_advice(file);
++  ScopedRandomMmapAdvice metadata_advice(file, mmap_advice_mutex_,
++                                         active_random_advice_users_);
+   auto reader_result = arrow::ipc::RecordBatchFileReader::Open(file);
+   ARROW_RETURN_NOT_OK(reader_result.status());
+   auto ipc_reader = std::move(reader_result).ValueOrDie();
+@@ -599,7 +609,8 @@
+ 
+ TablePtr MmapForwardStore::fetch_ipc(const std::vector<std::string> &columns,
+                                      const std::vector<int> &indices) {
+-  ScopedRandomMmapAdvice fetch_advice(file_);
++  ScopedRandomMmapAdvice fetch_advice(file_, mmap_advice_mutex_,
++                                      active_random_advice_users_);
+   const bool trace_access = native_access_trace::enabled();
+   const int64_t resident_before =
+       trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+@@ -778,7 +789,8 @@
+ 
+ ExecBatchPtr MmapForwardStore::fetch_ipc(
+     const std::vector<std::string> &columns, int index) {
+-  ScopedRandomMmapAdvice fetch_advice(file_);
++  ScopedRandomMmapAdvice fetch_advice(file_, mmap_advice_mutex_,
++                                      active_random_advice_users_);
+   const bool trace_access = native_access_trace::enabled();
+   const int64_t resident_before =
+       trace_access ? native_access_trace::resident_bytes(file_path_) : -1;
+diff --git a/tests/db/index/storage/mmap_store_test.cc b/tests/db/index/storage/mmap_store_test.cc
+--- a/tests/db/index/storage/mmap_store_test.cc
++++ b/tests/db/index/storage/mmap_store_test.cc
+@@ -16,6 +16,7 @@
+ #include <filesystem>
+ #include <iostream>
+ #include <memory>
++#include <string>
+ #include <thread>
+ #include <arrow/api.h>
+ #include <arrow/result.h>
+@@ -179,6 +180,44 @@
+   EXPECT_EQ(local_id->value, 3);
+   EXPECT_EQ(id->value, 4);
+   EXPECT_EQ(ipc_store->table_, nullptr);
++}
++
++TEST_F(MmapStoreTest, IPCConcurrentSparseFetchPreservesResults) {
++  auto ipc_store = std::make_shared<MmapForwardStore>(ipc_path);
++  ASSERT_TRUE(ipc_store->open().ok());
++
++  struct FetchResult {
++    bool valid{false};
++    int32_t id{-1};
++    std::string name;
++  };
++  constexpr int kFetchCount = 8;
++  std::vector<FetchResult> results(kFetchCount);
++  std::vector<std::thread> readers;
++  readers.reserve(kFetchCount);
++  for (int row = 0; row < kFetchCount; ++row) {
++    readers.emplace_back([ipc_store, row, &results] {
++      auto table = ipc_store->fetch({"id", "name"}, std::vector<int>{row});
++      if (!table || table->num_rows() != 1 || table->num_columns() != 2) {
++        return;
++      }
++      auto ids = std::dynamic_pointer_cast<arrow::Int32Array>(
++          table->column(0)->chunk(0));
++      auto names = std::dynamic_pointer_cast<arrow::StringArray>(
++          table->column(1)->chunk(0));
++      if (!ids || !names) return;
++      results[row].valid = true;
++      results[row].id = ids->Value(0);
++      results[row].name = names->GetString(0);
++    });
++  }
++  for (auto &reader : readers) reader.join();
++
++  for (int row = 0; row < kFetchCount; ++row) {
++    ASSERT_TRUE(results[row].valid) << "fetch failed for row " << row;
++    EXPECT_EQ(results[row].id, row + 1);
++    EXPECT_EQ(results[row].name, "Name" + std::to_string(row));
++  }
+ }
+ 
+ TEST_F(MmapStoreTest, IPCFetchWithLocalRowID) {

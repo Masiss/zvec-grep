@@ -801,3 +801,37 @@ Next: attribute the exact `FlatStreamer` feature-scan work and resume the unisol
 Round49 confirmed all 20 opened vector indexes report `IndexType=1` (`kFlat`). Correct dispatch tracing showed `Index::_execute_dense_search` reaches `FlatStreamer::search_bf_impl`; prior `FlatSearcher` and HNSW hooks were not on this path. Round52 (cache-on, 4 s, 39 queries) recorded 780 counted searches and 756 context resets across 20 worker threads. The reset trace span had p50 0.673 µs, p90 1.127 µs, max 3.134 µs, 0.565 ms total; this includes trace formatting/writing and is an upper bound. Summed `vector_index_search` spans were 5.258 s (nested/concurrent, not wall time), so rebind is not a worthwhile target. Full first-result hash matched `f45455b3…50b9`; all 39 queries had positive hits; canonical manifest was unchanged. See `findings/0119-flat-streamer-context-rebind-20261225.md` and receipts under `receipts/0119-flat-context-rebind-20261225/round52-flat-streamer-context-trace-cache-on/`.
 
 One earlier `a5be…` result-hash outlier did not reproduce in 14 subsequent short/long baseline repeats or an instrumented repeat; keep it noted as low-reproducibility output variance, not attributed to an SDK change. Next: measure Flat feature scanning / cold IPC on synthetic files; no context-owner or recall-depth change.
+
+## 2026-12-25 09:25 — 0124 removes IPC body copies for sparse row fetch
+
+The synthetic IPC attribution isolated projected-body materialization: for
+200 scattered rows across 32 batches, 4 projected columns and 11 cold 54.28 MB
+files, the body-copy + `MADV_RANDOM` control read/resided in 20,594,688 bytes;
+zero-copy mapped bodies + `MADV_RANDOM` used 2,998,272 bytes (6.87x lower) with
+identical validated selected values. Zero-copy + normal mmap advice reached
+54,280,192 resident bytes (18.10x the random-advice candidate), so random advice
+remains necessary. Added native patches 0119/0120; native `mmap_store_test`
+passed 45/45 and SDK/ABI verification passed. A guarded canonical warm query
+preserved the first-result hash and positive 10-hit outputs, but the 13-vs-14
+query windows are not a timing comparison. Details and receipts:
+`findings/0124-selected-row-residency-20261225.md` and
+`receipts/0124-selected-row-residency-20261225/`.
+
+No cold canonical eviction was attempted: host availability was about 2.6 GiB
+with elevated I/O and memory PSI. Next, only when pressure is low, consider a
+matched read-only baseline/candidate check with targeted eviction of the 31
+scalar IPC paths in the prior query trace (1,559,608,822 bytes), and pre/post
+residency verification (never global `drop_caches`). Keep
+working on the separate Flat exact scan; earlier scratch-reuse and batch-kernel
+probes did not show a repeatable wall-time gain. No broad Stage 1 completion or
+end-to-end speedup is claimed.
+
+Source-level next lead (unmeasured): once the Flat top-k heap is full,
+`ailego::Heap::emplace` constructs an `IndexDocument` before comparing score
+with the root; `IndexDocument::operator<` compares score only. The source audit
+found no custom comparator path, and the threshold check precedes base-heap
+insertion. A strict score precheck appears equivalent but still needs tie,
+threshold-boundary and non-finite-score tests before measurement. The earlier
+0111 query trace identifies 31 scalar IPC fetch paths (1,559,608,822 bytes) for
+a narrower eventual cold-read allowlist; do not evict anything while host
+I/O/memory pressure remains elevated.
