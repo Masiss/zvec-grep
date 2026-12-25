@@ -1,0 +1,9 @@
+--- a/src/core/algorithm/flat/flat_streamer.h
++++ b/src/core/algorithm/flat/flat_streamer.h
+@@ -178,5 +178,5 @@
+  private:
+   //! Constants
+   static constexpr uint32_t kDefaultBlockVecCount = 32u;
+-  static constexpr uint32_t kDefaultSegmentSize = 4 * 1024 * 1024u;
++  static constexpr uint32_t kDefaultSegmentSize = 256 * 1024u;
+   static constexpr float kDefaultDocsSoftLimitRatio = 0.9f;

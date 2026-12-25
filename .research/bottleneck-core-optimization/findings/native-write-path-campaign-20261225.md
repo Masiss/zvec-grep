@@ -1,0 +1,92 @@
+# Native write-path campaign: FlatStreamer reservation reduction
+
+Date: 2026-12-25. Worktree: `zvec-grep-perf-open-20261220`. Model/config stayed **Potion Code 16M v2 / Model2Vec / CPU**. No canonical/production index was copied or mutated; all indexing used `.tmp/native-write-campaign-0131-*` synthetic scratch workspaces. No read-side optimization, audit, or RAG work was reopened.
+
+## Outcome
+
+A measurable, narrow source of persisted-capacity waste was confirmed and patched: new FlatStreamer segments reserved 4 MiB even when a short-lived fragment needed much less. Changing the default to 256 KiB reduces `fragments_bf8b` logical file growth by exactly 3,932,160 bytes on six-file add and modify (4 MiB minus 256 KiB), without changing staged write counts, payload counters, result contents, or observed warm-query latency. The patch is `native/patches/0121-flatstreamer-segment-reservation-256k.patch`.
+
+This is a **disk-capacity reduction, not a demonstrated latency optimization**. Matched latency is noisy and mixed; the full-index latency gates are not met. The native write campaign remains open and no cost floor has been proven.
+
+## Mechanism and native call path
+
+At the pinned source, `FlatStreamer::kDefaultSegmentSize` was 4 MiB (`native/patches/0121...` changes it to 256 KiB). `FlatStreamerEntity::adjust_segment_size` clamps the size to at least a linear block and page-aligns it (`src/core/algorithm/flat/flat_streamer_entity.h:355–363`); `alloc_segment` passes that capacity to `IndexStorage::append` (`flat_streamer_entity.cc:1283–1315`). `IndexMapping::append` page-aligns the capacity and extends the backing file with `file_.truncate(index_size_ + size)` (`src/core/framework/index_mapping.cc:378–410`). The capacity therefore persists in file length. It is distinct from the subsequent content writes; this explains why the `.proxima` file shrinks while `/proc/<pid>/io:write_bytes` does not reliably shrink.
+
+The actual candidate kept 256 KiB in the persisted segment metadata. A 4 MiB-default SDK reopened the candidate indexes, so this change did not require changing the reader's default to read the stored indexes.
+
+## Workload and method
+
+- Two valid matched A/B lifecycles, counterbalanced order (4 MiB→256 KiB, then 256 KiB→4 MiB), fresh scratch each time.
+- Each lifecycle: initial index, six-file add, six-file modify, six-file delete; small corpus 127 files/1,213 entities, large corpus 4,307 scanned files/43,013 entities.
+- Same release `zg` binary, same Potion model, CPU, same MCP entry path and native profiling. Baseline SDK SHA `10a642d2…cb09`; actual 256 KiB SDK SHA `38f01349…f101737`.
+- A third initial-only pass with the official patch-stack build is retained for build/correctness provenance but excluded from latency results: the host had load average 2.8–4.5, the installed `zg-2c93560` process at ~109% CPU, and other active processes. Its times were far outside the first two pairs.
+- A prior directory named `candidate-256k` was reclassified as a 4 MiB control: its build wrapper reset the COW source to the pin/patch stack, restoring 4 MiB before compilation. It is not candidate evidence. The separate `baseline-4m` directory is an earlier diagnostic build with extra native events and is also excluded from A/B.
+
+Raw configurations, host/process snapshots, results, native profiles, scripts and correction notes are in [receipt `flat-streamer-256k-pair/`](../receipts/0130-native-write-campaign-20261225/flat-streamer-256k-pair/README.md).
+
+## Storage growth and process writes
+
+Net index size delta, two valid runs (MB):
+
+| Operation | Corpus | 4 MiB | 256 KiB | Delta |
+|---|---|---:|---:|---:|
+| Initial | 1,213 entities | 9.182 | 5.758 | −3.424 (−37%) |
+| Initial | 43,013 entities | 133.875 | 131.614 | −2.261 (−1.7%) |
+| Add 6 files | either corpus | 5.615 | 1.683 | −3.932 (−70%) |
+| Modify 6 files | either corpus | 5.487 | 1.555 | −3.932 (−72%) |
+| Delete 6 files | either corpus | 0.129 | 0.129 | unchanged |
+
+The changes are in `index/fragments_bf8b`; entity, file and directory components are unchanged. The 4 MiB `.proxima` artifact is 5,263,360 bytes; at 256 KiB it is 1,331,200 bytes. Large initial indexing saves only 2.261 MB because more capacity is occupied by payload; incremental short-lived fragments save the full 3.932 MB each.
+
+Process `write_bytes` does **not** show a corresponding reduction. Two-run medians (4 MiB→256 KiB): initial small 47.05→45.14 MB; initial large 168.17→168.38 MB; add small 18.03→20.04 MB and large 20.09→17.76 MB; modify small 26.38→26.53 MB and large 26.30→26.01 MB; delete small 18.45→18.41 MB and large 18.49→18.32 MB. The deltas are mixed. The separate 14–26 MB process-write volume is **not yet attributable to physical writes by storage component**; it must not be inferred from net index growth or native serialized-buffer counters.
+
+One existing **4 MiB baseline** strace of the large six-file modify provides partial component attribution (receipt `cpp-finalize-profile-v1/strace-modify/`). It captured 462 successful `write`/`writev` calls on `index` paths totaling 5,369,255 bytes, plus 1,633 bytes to two atomic metadata files. Within `index`: `fragments_bf8b` 2,448,753 bytes, `entities` 2,003,305, `files` 909,633 and `directories` 7,311. The two largest syscall outputs were `fragments_bf8b/idmap.0/000037.sst` (2,291,199 bytes) and `entities/idmap.0/000037.sst` (1,945,118 bytes); numerous RocksDB `OPTIONS-*.dbtmp` files each received roughly 50–64 KB. Inventory showed 172 changed files: fragments +5,288,869 bytes, entities +6,973, files −126,329, directories unchanged; total net growth was 5,169,513 bytes. The trace also observed 36 `ftruncate` calls, including `fragments_bf8b/1/embedding.index.7.proxima` at 5,263,360 bytes, and 204 `fsync`/`fdatasync` calls totaling 148.5 ms. This supports two distinct costs: a 4 MiB Flat capacity reservation and multi-MB ID-map/RocksDB maintenance writes.
+
+The same process reported `write_bytes=18,006,016` and `wchar=5,462,208`. The path-annotated syscall return bytes nearly explain `wchar`, but not the 18.0 MB storage-layer counter: about 12.6 MB is not assigned to files by this trace (likely mmap dirty-page writeback and/or kernel accounting; exact cause remains unproven). The syscall totals are not physical block-write attribution. The large modify ratio `write_bytes/net-growth ≈3.48×` is an observed amplification for one baseline pass, not a stable corpus-wide factor. No matching component-level trace exists yet for the 256 KiB candidate or 1.2k corpus.
+
+## Latency and requested gates
+
+Engine times (ms; median of two valid runs per variant):
+
+| Operation | Corpus | 4 MiB | 256 KiB | Change |
+|---|---|---:|---:|---:|
+| Full index (gate ≤730 ms) | 1,213 | 809 | 866 | +7.0% |
+| Full index (gate ≤3,140 ms) | 43,013 | 3,945 | 3,534 | −10.4%, high run-to-run spread |
+| Add 6 files | 1,213 | 214 | 213 | −0.3% |
+| Add 6 files | 43,013 | 223 | 236 | +6.1% |
+| Modify 6 files (gate ≤440/590 ms) | 1,213 | 398 | 423 | +6.4% |
+| Modify 6 files (gate ≤440/590 ms) | 43,013 | 415 | 429 | +3.4% |
+| Delete 6 files (gate ≤345/320 ms) | 1,213 | 327 | 319 | −2.6% |
+| Delete 6 files (gate ≤345/320 ms) | 43,013 | 334 | 321 | −3.7% (about 1 ms over target) |
+
+Per-run raw values are in the receipt. The apparent large-index full-build improvement is not causal evidence: one 256 KiB run was 3.878 s and the other 3.191 s, while 4 MiB runs were 3.811 s and 4.080 s. The third official-SDK run was excluded for host contention. Small full indexing moved in the opposite direction. The incremental gates are near the observed range, but baseline already sits near them and these two-run medians do not establish a latency gain. No 80%-of-gap gate is claimed.
+
+Interleaved warm query guard, same daemon/SDK, 8 observations per persisted index: small-corpus p50 26.5 ms (4 MiB) vs 24.6 ms (256 KiB), p90 27.7 vs 28.5 ms; large-corpus p50 36.3 vs 34.6 ms, p90 38.1 vs 37.8 ms. This is a narrow no-regression guard, not a query-speed claim.
+
+## Native write-stage attribution
+
+`NATIVE_WRITE_PROFILE` aggregates the complete lifecycle per daemon; spans overlap and are not additive. Across both valid A/B lifecycle profiles, work counts are exactly identical:
+
+- 43k corpus: 412 staging batches, 90,340 staged docs, 1,755,479 FTS tokens, 1,047,615 terms, 365,653 scalar rows; 125.0 MB forward appended-doc memory, 69.7 MB evicted record-batch bytes, 31.9 MB estimated final FTS buffer, 86.0 MB FTS finish-batch output.
+- FTS spill calls = 0; segment rollovers = 0. No work-count reduction or obvious repeated per-row/rollover path was observed at this workload size.
+- Two-run native-profile medians (4 MiB→256 KiB, whole lifecycle): staging-write wall 2.254→2.095 s / thread CPU 2.080→1.941 s; FTS finish wall 1.189→1.076 s / CPU 424→390 ms; FTS merge CPU 398→366 ms; forward batch CPU 422→391 ms; scalar batch CPU 316→284 ms; FTS batch CPU 155→145 ms; vector batch CPU 75→99 ms. These lower candidate times are not isolated to the segment change and disagree with the small-corpus result; same counters plus shared-host variance prevent a causal speed claim.
+
+Engine-level large full-index phase medians also overlap: 256 KiB `index_commit` 2.738 s, `index_optimize` 1.887 s, `index_streaming` 1.618 s, `index_prepare` 0.760 s and embedding 0.264 s. Small `index_optimize` was 0.644 s. Their broad spans cannot be added to estimate exclusive cost. They show why the 3.140 s gate is tight, but do not establish an achievable floor or prove the gate impossible.
+
+## Correctness, build, and limitations
+
+- Restart/reopen and freshness passed on the actual candidate. Candidate canary result text matched the 4 MiB control; added/modified markers were present and deleted markers absent.
+- The 4 MiB-default reader opened the candidate-written indexes and found the new markers.
+- Official `native/build.sh` pin-and-patch rebuild applied patch 0121; `native/build.sh --check` and its `native/verify.sh` passed. Official SDK SHA exactly matches the directly compiled candidate. The build emitted warnings in untouched native files (`-Wshadow`, `-Wreorder`, unused parameters, initializer/variadic-macro warnings); the changed `flat_streamer.h` line emitted none.
+- The second full lifecycle's thread sampler had a non-fatal `/proc/<pid>/task` disappearance race during shutdown. Engine/MCP times, process I/O, file inventories and results were recorded; per-thread attribution from that pass is excluded.
+- All measurements are synthetic and single-host; no production mutation, exclusive CPU, cold-boot distribution, or corpus larger than 43k entities was tested. Full storage-layer `write_bytes` still lacks component attribution; one 4 MiB baseline trace captures the syscall-return payload by storage family, but not mmap dirty-page writeback. The counters are application/native logical-work evidence, not proof of disk physical writes.
+
+## Cleanup audit
+
+After the third initial-only pass, removed only completed synthetic scratch and a temporary patch-check directory (no receipts or SDKs): `.tmp/native-write-campaign-0131-repeat3-baseline-4m` (221,356,572 logical bytes), `.tmp/native-write-campaign-0131-repeat3-candidate-256k` (215,671,424), and `.tmp/patch-check-0121` (13,531); total logical size 437,041,527 bytes. Filesystem available space rose from 25,989,738,496 to 26,214,354,944 bytes (+224,616,448; sparse/reflink accounting may explain the difference). Kept the 0130 strace workspace, raw receipts, all SDKs whose hashes are referenced by measurements, profile source, and active Cargo target. Canonical/production paths were not touched.
+
+## Cost-floor assessment and next work
+
+The only proven avoidable amplification in this experiment was fixed Flat segment reservation. It is now reduced. The largest remaining observed costs are native commit/finalization and required representation work (FTS finish/merge, forward and scalar batches, forced seals); existing evidence shows no FTS spill and no segment rollover at 43k. Per-file sealing and bounded/deferred-maintenance approaches remain rejected/out of scope; no such NO-GO was repeated.
+
+The current data is insufficient to assign an exclusive cost floor because stage timers overlap, native profile is lifecycle-aggregate, physical write bytes are not assigned by component, and host contention causes large variance. Therefore the campaign is **not complete**. Next: explain the ~12.6 MB gap between traced syscall payload and storage-layer `write_bytes` (e.g. mmap/writeback accounting), obtain a matched candidate/small-corpus component trace if host conditions permit, and split native finalize/commit phases per operation; only then test an evidence-backed non-deferred write-path change. Keep Potion/CPU and all durability, freshness, recovery, query-result and format-compatibility invariants.
