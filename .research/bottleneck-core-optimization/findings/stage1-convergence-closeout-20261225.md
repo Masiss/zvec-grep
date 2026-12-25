@@ -2,7 +2,7 @@
 
 ## Decision
 
-**Stage 1 is complete and the integrated candidate is ready for an independent core audit.** The audit has not started. No formal qualification, RAG, merge, push, production install, or production mutation was performed.
+**Engine-core Stage 1 convergence is complete and the candidate is ready for an independent core audit. This is not a whole-application performance qualification.** No single run measured indexing, incremental maintenance, and query together in one daemon/application lifecycle. The query A/B calls `ZvecGrep::context` from an `zg-engine` test against the real read-only Ricons index; full indexing and the one-file incremental update call `ZvecGrep::index` against generated synthetic source in temporary directories. No daemon/API/UI/client/network path was included. The audit has not started. No formal qualification, RAG, merge, push, production install, or production mutation was performed.
 
 The remaining dominant query work is the exact Flat search itself. Lowering its recall depth changes the result set; no safe, material alternative to searching the 20 disjoint vector indexes was established. The major avoidable work found in scalar fetch/materialization and IPC residency was reduced and the integrated query candidate now has a repeated end-to-end win against the pre-campaign baseline. The remaining experiments were either rejected for correctness/performance or bounded as no-go; no unprocessed candidate with demonstrated material upside remains.
 
