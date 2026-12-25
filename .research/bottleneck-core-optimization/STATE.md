@@ -856,3 +856,63 @@ in `findings/0124-selected-row-residency-20261225.md` and
 Next: proceed with the already-prepared, unmeasured `IndexDocumentHeap`
 full-heap score precheck and direct tie/threshold/NaN tests; do not reuse the
 confounded process-read ratio as an optimization result.
+
+## 2026-12-25 10:47 — 0125 heap precheck correctness checkpoint
+
+- Prepared `native/patches/0121-indexdocumentheap-fast-reject.patch` (SHA-256
+  `b18738f4a27b968dc23e9dc8b40dcf179aa5f1b8f6ca683bc8839526136417cb`). It
+  moves the existing strict top-k comparison ahead of `IndexDocument` construction
+  after the heap is full; threshold acceptance remains first and unchanged.
+- Source proof: `IndexDocument::operator<` compares only score; the base max-heap
+  rejects a full-heap candidate unless `score < front().score()`. The precheck
+  duplicates that exact predicate before constructing the temporary object.
+- Focused test binary passed 5/5, including root ties, strict replacement,
+  threshold equality, the indexed overload, above-threshold values, and NaN.
+  Receipt: `receipts/0125-indexdocumentheap-fast-reject-20261225/manual-test.log`
+  plus `manual-test-environment.txt`. This is correctness evidence only; no
+  performance claim yet.
+- Official pinned-container native SDK build is running from this research
+  worktree with the complete patch stack. A first build invocation was
+  accidentally launched from the main worktree's scratch path; its generated
+  SDK was removed and is excluded from evidence. The main tracked worktree state
+  was unchanged. Use only outputs under this research worktree from here onward.
+
+Next: finish the official SDK build/test, then paired exact-query measurements
+against the pre-0121 SDK. Accept the heap change only if exact-result parity and
+repeatable end-to-end benefit survive controlled conditions; otherwise remove
+it. Continue the integrated `cd1dd5a2` comparison and assess the remaining core
+costs before declaring Stage 1 complete.
+
+## 2026-12-25 10:57 — 0125 pinned native build checkpoint
+
+- The complete pinned Docker build (GCC 10 / CMake 3.31.6) succeeded through
+  1,108/1,108 tasks. SDK: `.tmp/build/0125-indexdocumentheap-fast-reject-candidate-sdk/`,
+  C API SHA-256 `4bd4f4db07c136c44d4ec94bf1fc643afb239781a883ff71dad336cc15d6c047`.
+  `native/build.sh --check` and `native/verify.sh` passed.
+- Compiled the focused native test with the pinned GCC 10 toolchain and ran it:
+  5/5 passed. Receipt includes build log, compiler-10 test log, SDK and patch
+  hashes, and verifier output under
+  `receipts/0125-indexdocumentheap-fast-reject-20261225/`.
+- `ZVEC_SKIP_TESTS=ON` correctly omits the CMake `search_heap_test` target in the
+  SDK build, so the focused test was compiled/linked directly against the
+  just-built native sources and libraries; this was not a test failure.
+- A clean detached baseline worktree at `cd1dd5a2b0da82654a9aeafee2c0495cfb443d27`
+  now exists under `.tmp/baseline-cd1dd5a2`. The retained Round26 baseline SDK
+  passes that commit's `native/build.sh --check`; no dataset/index was copied.
+
+Next: build baseline and candidate `runtime_starvation` test binaries from their
+exact Rust commits; run matched cache-on/off query arms with result-hash and
+canonical-content checks. Separately measure the pre-0121 SDK against 0121 on
+the same current Rust binary to isolate the heap patch. Retain the 0121 patch
+only if repeated measurements support a meaningful E2E win.
+
+## 2026-12-25T11:52:42+07:00 — Stage 1 convergence closeout
+
+- Final integrated candidate is Rust 3db4a6eb1f48a23191e576d8b9b3633f1468a705 with Round62 SDK SHA-256 4f167fe25f177fb0b0ebfb4ab80bbe90f1461b8dfbd569dc0bdbcac0126f996f; baseline is cd1dd5a2b0da82654a9aeafee2c0495cfb443d27 / Round26 SDK. Report: findings/stage1-convergence-closeout-20261225.md.
+- Integrated warmed E2E query p50 improved 11.4% (read-session cache off) and 30.8% (cache on), with exact 10-hit expected result hashes in both measured runs per arm. Targeted-cold 51-file A/B read counters fell about 79.5%; one baseline ordered hash anomaly was not repeated and follow-up order-insensitive item hashes matched across four runs. Report retains the anomaly caveat.
+- Synthetic index/update probe generated 240 files / 38,400 entities in .tmp and cleaned its temporary indexes. Initial build was effectively tied. One-file update timings were noisy (candidate median 498ms vs baseline 395.5ms over four each); the matched stage pair was 376ms vs 388ms. No update speedup/regression attribution is claimed; per-file seal remains no-go.
+- 0121 heap precheck passed native correctness 5/5 but showed no repeatable normal cache-on E2E benefit; removed from active patch stack, exact patch/hash retained in the 0125 receipt. Final Round62 native patch-stack check and symbol verification passed.
+- No canonical data/index was cloned or written. Read-only query metadata inventory was unchanged. Removed the task-created baseline worktree, rejected 0121 builds, and temporary test executables; available disk increased about 1.30GB. Preserved raw receipts, probe diffs, research tools, Round26 baseline and Round62 final SDK.
+- **Stage 1 complete; ready for independent core audit.** The audit, formal qualification, and RAG have not started. Remaining limits: exact 20-index Flat scan/676,984 vectors, non-zero filesystem freshness floor, no production-scale ingestion run, synthetic incremental timing variance, and the single non-repeatable baseline ordering hash.
+
+Next: independent core audit is a separate activity; do not treat this Stage 1 closeout as audit or formal qualification.
