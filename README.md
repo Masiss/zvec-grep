@@ -6,12 +6,14 @@ ZVEC-GREP is a local-first, Rust-native workspace retrieval engine with a CLI, r
 
 Start with the canonical specifications and the full provenance map in [`docs/README.md`](docs/README.md):
 
-- [`PRODUCT.md`](PRODUCT.md) — product purpose, capabilities, quality requirements, boundaries, and non-goals.
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — dependency kinds, ownership/resource relations, execution paths, path-specific persistence/recovery, security, and preserved design constraints.
-- [`ENGINEERING.md`](ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification, native, and documentation obligations.
-- [`docs/specifications/`](docs/specifications/README.md) — subsystem, contract, native, verification, and debt-reconciliation specifications.
+- [`PRODUCT.md`](PRODUCT.md) — product identity, scope, commitments, quality requirements, and non-goals.
+- [`DESIGN.md`](DESIGN.md) — observable CLI/MCP/daemon/engine behavior, freshness, configuration, failure and compatibility semantics.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — ownership, read/write flows, persistence/recovery, native boundaries, and change map.
+- [`ENGINEERING.md`](ENGINEERING.md) — change discipline, verification, resource ownership, testing, and documentation obligations.
+- [`PERFORMANCE.md`](PERFORMANCE.md) — measured cost centers, accepted/rejected optimizations, and qualification limits (raw receipts stay linked).
+- [`docs/specifications/`](docs/specifications/README.md) — detailed subsystem, contract, native, verification, and alignment specifications.
 - [`docs/decisions/`](docs/decisions/README.md) — product-wide architecture decision records.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md), [`PLAN.md`](PLAN.md), and [`AGENTS.md`](AGENTS.md) — workflow, status/roadmap, and repository guidance.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md), [`PLAN.md`](PLAN.md), and [`AGENTS.md`](AGENTS.md) — practical workflow, current status, and repository guidance.
 
 This README is a mixed operational/build/packaging guide evolved from the upstream Rust README plus our project behavior additions; current operational parts are subordinate to canonical specs/current source. **Project knowledge** under `docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1/`, `docs/archive/workspace-history/`, `research/`, project benchmark suites/evidence, and native rationale is our accumulated technical knowledge—not automatically obsolete historical material—and is cited by specs for constraints/evidence. **Upstream documentation** (`docs/archive/typescript-legacy/`, upstream benchmark suites/docs, vendored dependency READMEs, inherited upstream links/context) is separated by location/authority and does not set current product architecture. The repository root is the Rust workspace.
 

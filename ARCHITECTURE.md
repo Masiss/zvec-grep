@@ -1,7 +1,7 @@
 # ZVEC-GREP Architecture Specification
 
-Status: **authoritative architecture specification** (2026-12-19, implementation alignment checkpoint applied).
-Authority: this document defines target architecture and binding invariants for the Rust-native product in [`PRODUCT.md`](PRODUCT.md). Engineering obligations are in [`ENGINEERING.md`](ENGINEERING.md). Subsystem details are in [`docs/specifications/`](docs/specifications/README.md). Project knowledge and upstream material are classified and linked in [`docs/README.md`](docs/README.md).
+Status: **canonical architecture specification**; source map reviewed on 2026-12-26.
+Authority: this document defines ownership, architecture and binding invariants for the Rust-native product. [`PRODUCT.md`](PRODUCT.md) defines product commitments; [`DESIGN.md`](DESIGN.md) describes user-visible behavior; [`ENGINEERING.md`](ENGINEERING.md) defines change/verification obligations; [`PERFORMANCE.md`](PERFORMANCE.md) bounds performance evidence. Detailed subsystem contracts are in [`docs/specifications/`](docs/specifications/README.md); provenance is in [`docs/README.md`](docs/README.md).
 
 ## 1. Scope and interpretation
 
@@ -65,6 +65,47 @@ This document distinguishes:
 ```
 
 Resident mode uses one local loopback daemon to share workspace runtimes, watchers, jobs, and model/index residency. Direct CLI/MCP runs use the engine directly where resident state is not needed. Both execute the same engine operations and workspace admission rules.
+
+### Read and write control flows
+
+The diagrams show ownership and direction, not every internal helper. The engine remains the owner of query/index semantics; adapters translate and present requests.
+
+```mermaid
+flowchart LR
+    User[User / agent host] --> CLI[zg + zg-cli]
+    User --> MCP[MCP client]
+    MCP --> Transport[zg-transport-mcp]
+    CLI -->|direct request| API[zg-engine typed API]
+    CLI -->|resident request| Daemon[zg-daemon + protocol]
+    Transport -->|direct request| API
+    Transport -->|resident request| Daemon
+    Daemon --> API
+    App[Rust embedding app] --> API
+    API --> Direct[path_search: direct lexical]
+    API --> Indexed[indexed_search]
+    Indexed --> Admit[workspace admission + freshness]
+    Admit --> Store[storage sessions]
+    Store --> Native[native vector / FTS / RocksDB]
+    Indexed --> Model[model runtime, when selected]
+    Indexed --> Context[bounded context assembly]
+    Context --> RAG[optional RAG expansion / generation]
+```
+
+```mermaid
+flowchart LR
+    Request[CLI / daemon / MCP / Rust API] --> IndexSvc[indexing service]
+    IndexSvc --> Select[file selection + scan/diff]
+    Select --> Extract[extraction + structural metadata]
+    Extract --> Embed[embedding, only when required]
+    Embed --> Queue[bounded commit preparation / queue]
+    Queue --> Sink[commit sink]
+    Sink --> Store[Store + native collection]
+    Store --> Finalize[commit / finalize / seal / optimize]
+    Finalize --> Publish[manifest, health/trust and publication state]
+    Publish --> Read[queries and restart recovery]
+```
+
+Full rebuild publication, incremental mutation, freshness settlement and recovery are intentionally distinct paths; see section 5 and [`indexing-storage.md`](docs/specifications/subsystems/indexing-storage.md).
 
 ### 3.2 Crate and module ownership
 
@@ -281,7 +322,7 @@ This section preserves selected hard-won rationale so structural refactoring doe
 - Pinned zvec 0.8.1 + ordered patch stack implement maintenance/WAL/integrity guards, fresh-staging bulk ingestion, rollover/IDMap/Arrow/FTS/scalar preparation/recovery, FTS sorted-run/grouped metadata/spill/buffer reuse, HNSW bulk/prune/query/lock fixes, and test-skip controls (`native/README.md`, `native/patches/`).
 - Preserve patch categories/invariants: native transactional ordering/tombstone/failure propagation, bounded bulk memory, safe stale-staging/recovery guards, FTS representation/posting reuse, and HNSW bulk/prune bounded lock behavior. Do not reintroduce a duplicate FTS representation/copy path or per-row commit scheme merely to simplify code.
 - Optimize/maintenance lock split is deliberate: fragment optimize outside store state lock; scalar/directory/entity finalization and collection maintenance under their implemented locks; M3-B outside-lock scalar maintenance remains blocked. Preserve durable pending markers/generation debt and daemon quiet/active-job gates.
-- Optional Flat/graph capabilities remain optional; promoting them or reopening native algorithm research requires separate authorization/qualification, not a refactor side effect.
+- Flat is the default for new vector collections (ADR 0010); HNSW remains optional/readable and graph remains optional/experimental. Existing persisted schemas are not silently migrated or rebuilt. Reopening native algorithm research requires separate authorization/qualification, not a refactor side effect.
 
 ### 9.4 Retrieval, ranking, context/RAG
 - Shared indexed-search policy ranks the recalled entity pool centrally: normalized RRF plus bounded documented symbol/definition/path/file-diversity factors; unknown metadata neutral; no per-surface ranking implementation. Trace/explanation strings are built conditionally, not unconditionally on every query.
@@ -294,18 +335,17 @@ This section preserves selected hard-won rationale so structural refactoring doe
 - Terminal job state/progress/results use a single consistent publication snapshot; never derive terminal values from stale transition cells (`docs/daemon-job-state-20261210.md`).
 - Shared redaction/sanitization is centralized; do not duplicate ad-hoc masking in surfaces or emit raw secrets on error paths.
 
-## 10. Implementation alignment status (2026-12-19)
+## 10. Common change map and current status sources
 
-The implementation alignment ledger [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md) records the reviewable slices and the retained-finding rationale. At this checkpoint:
+| Change | Primary source boundary | Contract / verification entry point |
+|---|---|---|
+| Product promise or user-visible behavior | `PRODUCT.md`, `DESIGN.md`, then the owning engine/adapter | Product acceptance tests; `docs/specifications/contracts.md` |
+| CLI flags, output, progress or setup | `crates/zg-cli/`, `crates/zg/` | `crates/zg/tests/`, CLI/interface specs; keep result semantics in the engine |
+| MCP schema, daemon protocol or lifecycle | `crates/zg-transport-mcp/`, `crates/zg-daemon-protocol/`, `crates/zg-daemon/` | protocol/parity/lifecycle tests and `interfaces-daemon.md` |
+| Query route, ranking, context or freshness | `crates/zg-engine/src/api/`, `pipelines/indexed_search/`, `pipelines/path_search/`, workspace admission | retrieval/context specs; query, ranking, freshness and concurrency tests |
+| Indexing, commit, publication or recovery | `crates/zg-engine/src/pipelines/indexing/`, `storage/`, `workspace/` | indexing/storage spec; staging, WAL, crash/reopen, tombstone and subsequent-write tests |
+| Model/artifact/authorization behavior | `crates/zg-engine/src/models/`, `authorization/`, config/workspace modules | model and workspace/config/authorization specs; real-model and grant/revoke tests |
+| Native SDK/FFI/build/package | `native/`, `crates/zvec-rust/`, engine storage wrappers | `docs/specifications/native.md`, native pin/patch checks, exact loaded-library identity and recovery tests |
+| Performance claim or resource behavior | owning implementation only after measurement | [`PERFORMANCE.md`](PERFORMANCE.md), frozen workload and raw receipt; distinguish component from whole-path evidence |
 
-- `zg-transport-mcp` depends on engine/protocol/observability, not `zg-cli`. Shared path display (`api::paths::output_path`), managed-ripgrep argument parsing (`api::context::rg_args`), FTS-only policy (`api::context::use_fts_only`) and canonical context/search result presentation (`presentation`) are engine-owned; CLI reexports preserve existing public helper paths, and CLI/MCP retain interface parsing, terminal diagnostics/help and color-capability resolution.
-- Engine API orchestration, indexing stages, workspace lock/admission/session ownership, extraction dispatch, retrieval/ranking boundaries, model catalog/artifacts, CLI installer/wiring, MCP input/output/provider conversion and benchmark response validation were separated according to their owning responsibilities in the preceding slices.
-- The engine `api::files` / `api::context` type cycle was removed by giving the ordered `RgGlob` rule to the file-selection API contract while retaining the existing context-options reexport.
-- Post-alignment `deslop-please` has 0 module-cycle findings (baseline 16), 5 tangle, 11 field-leak, 7 shallow-module, 9 wide-directory and 5 long-file findings. Retained findings are internal pure-codec/policy helper tangles, data-only workspace/scan/query structures, cohesive boundary modules and scenario-sized tests; they are not suppressed in an allowlist and do not justify getter churn, new DTO layers or mechanical file splitting.
-
-No open approved target-architecture correction from this ledger remains. Preserved native, ranking, embedding-default, index-format and recovery contracts are unchanged; verification evidence is in the task receipts and reported with the checkpoint.
-
-
-## Reset milestone status
-
-Architecture Reset was merged fast-forward into `main` at `3e2fb92f9a287392cb84dda1b021c73bb315f05a`; final alignment qualification receipt SHA-256 `49e8b1e69fd6e9b97b28d393182848cca96691757eb69483e4454cd1133c445d`. The pre-existing code-outline duplicate-entity failure was fixed at `7fc3b8ce` (JS/TS duplicate declaration ranges; validator preserved); the clean post-fix measured baseline and incremental/query verification are in [`docs/code-outline-fix-e2e-baseline-20261220.md`](docs/code-outline-fix-e2e-baseline-20261220.md), and the earlier limitation is retained in [`docs/post-reset-e2e-baseline-20261219.md`](docs/post-reset-e2e-baseline-20261219.md) as historical evidence. This status note does not change target architecture or contracts.
+Current AS-IS/TO-BE reconciliation remains in [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md); the 2026-12-19/20 reset history remains in [`docs/architecture-reset-20261219.md`](docs/architecture-reset-20261219.md). Neither historical alignment status nor a component test result is a release qualification. The native write campaign is summarized in [`PERFORMANCE.md`](PERFORMANCE.md): component-level convergence, global E2E pending, no proven global cost floor, not production-qualified.

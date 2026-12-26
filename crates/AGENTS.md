@@ -9,10 +9,11 @@ override the root repository policy.
 - This guidance applies to the repository root Rust workspace and its crates.
   The workspace and production crates live at the repository root (`Cargo.toml`,
   `crates/`); `crates/zvec-rust` remains excluded from workspace members.
-- Canonical product/architecture/engineering knowledge is in root
-  `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
-  `docs/specifications/` and `docs/decisions/`; `README.md`, `CONTRIBUTING.md`
-  and `PLAN.md` are operational/status guides subordinate to them.
+- Canonical product/design/architecture/engineering/performance knowledge is in
+  root `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, and
+  `PERFORMANCE.md`, with detailed contracts in `docs/specifications/` and
+  durable decisions in `docs/decisions/`. `README.md`, `CONTRIBUTING.md` and
+  `PLAN.md` are practical/status guides subordinate to those contracts.
 - Our accumulated **project knowledge** lives under `docs/refactor/`,
   `docs/rag/`, `docs/release/`, `docs/` dated reports, `docs/archive/v1/`,
   `docs/archive/workspace-history/`, `research/`, project benchmark
@@ -114,9 +115,11 @@ unpatched crates.io SDK when verifying maintenance or staging paths.
 
 ## Documentation placement
 
-- Canonical specs: root `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`,
-  `docs/specifications/`, `docs/decisions/`. Operational/status: `README.md`,
-  `CONTRIBUTING.md`, `PLAN.md` (subordinate to specs/source).
+- Canonical overviews: root `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`,
+  `ENGINEERING.md`, `PERFORMANCE.md`; detailed contracts: `docs/specifications/`
+  and `docs/decisions/`. The Stage 2 review entry point is
+  `docs/audits/stage-2-core-audit.md` (not an audit result). Operational/status:
+  `README.md`, `CONTRIBUTING.md`, `PLAN.md` (subordinate to specs/source).
 - Project knowledge: `docs/rag/` (RAG constraints/ADRs/evidence),
   `docs/refactor/` (discovery/reset/task reports), `docs/release/` (dated
   package/qualification evidence), dated reports under `docs/`, `research/`

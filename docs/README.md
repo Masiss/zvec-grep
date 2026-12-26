@@ -1,12 +1,12 @@
 # Documentation and Knowledge Map
 
-This repository keeps three kinds of documentation distinct by origin, location, and authority. They inform each other, but they are not interchangeable.
+This repository keeps documentation distinct by origin, location, and authority. The five root overviews are canonical by concern; detailed specifications, ADRs and project evidence support them without becoming competing copies.
 
 ## 1. Knowledge groups
 
 | Group | What it is | Locations | Authority |
 |---|---|---|---|
-| **Canonical specifications** | Current normative product, architecture, engineering, subsystem, contract, and product-wide decision definitions for ZVEC-GREP | Root [`PRODUCT.md`](../PRODUCT.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`ENGINEERING.md`](../ENGINEERING.md); [`specifications/`](specifications/README.md); product-wide [`decisions/`](decisions/README.md); operational contracts in [`README.md`](../README.md)/[`CONTRIBUTING.md`](../CONTRIBUTING.md)/[`PLAN.md`](../PLAN.md) | Normative for target/contracts. Canonical specs inherit and cite project knowledge for rationale/evidence rather than replacing it. |
+| **Canonical specifications** | Current product intent, user-visible design, architecture, engineering obligations, performance-evidence interpretation, detailed subsystem contracts, and product-wide decisions for ZVEC-GREP | Root [`PRODUCT.md`](../PRODUCT.md), [`DESIGN.md`](../DESIGN.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`ENGINEERING.md`](../ENGINEERING.md), [`PERFORMANCE.md`](../PERFORMANCE.md); detailed [`specifications/`](specifications/README.md); product-wide [`decisions/`](decisions/README.md) | Normative for their stated concern. The root README/CONTRIBUTING are practical guides; PLAN is a status/sequence note. They link to canonical contracts but do not override them. Canonical docs cite project knowledge rather than replacing it. |
 | **Project knowledge** | Technical knowledge accumulated while developing ZVEC-GREP: design rationale, algorithms, architecture decisions, RAG research, benchmark/evaluation evidence, optimization constraints, rejected approaches, native/patch rationale, handoffs, qualification records | [`rag/`](rag/), [`refactor/`](refactor/), [`release/`](release/), dated reports directly under `docs/`, [`archive/v1/`](archive/v1/), [`archive/workspace-history/`](archive/workspace-history/), [`research/`](../research/), project benchmark suites/evidence under `benchmarks/` (`harness-v2`, `rag-impact`, `retrieval-evidence`, `recover-rag-evidence`, `discovery-selection`, …), [`native/README.md`](../native/README.md) and patch/provenance records | Evidence and engineering knowledge, not automatically obsolete by age. Validity is judged by content, current source/tests, and established decisions. Some proposals/status/paths are dated/superseded; rationale, constraints, rejected paths, measurements, and provenance remain valuable and are cited by canonical specs. Does not override canonical specs on current contracts. |
 | **Upstream documentation** | Material inherited from original ZVEC-GREP repositories or upstream dependencies | [`archive/typescript-legacy/`](archive/typescript-legacy/) (upstream TypeScript product archive); upstream benchmark docs/suites introduced before the project fork (`benchmarks/README.md`, `README_CN.md`, `shared`, `browse-comp-plus`, `swe-qa-bench`, `zg-retrieval`); vendored dependency docs (e.g. [`crates/zvec-rust/README.md`](../crates/zvec-rust/README.md)); upstream links/context in mixed docs | Upstream provenance/context only, not current product authority or project knowledge. Factual dependency/API information can matter where our code still integrates it and has not changed it; verify against vendored code/current source. |
 
@@ -21,21 +21,24 @@ Do not mechanically classify old ZVEC-GREP documents as obsolete. Prefer preserv
 
 ## 2. Authority and conflict resolution
 
-1. **Canonical specifications** define target architecture, product contracts, ownership, and engineering obligations.
+1. **Canonical specifications** define product intent, user behavior, architecture, engineering obligations, performance-evidence limits, detailed contracts and durable decisions. The overview roles are distinct: PRODUCT → DESIGN → ARCHITECTURE → ENGINEERING/PERFORMANCE; detailed specifications define subsystem invariants.
 2. **Current Rust source/tests** define AS-IS implemented behavior. Differences from target are debt/corrections tracked in [`specifications/alignment-plan.md`](specifications/alignment-plan.md), not silently assumed to be target behavior.
 3. **Project knowledge** supplies rationale, measurements, rejected alternatives, and implementation constraints. Cite it rather than copying entire research histories; if current source/specs contradict a dated proposal, the dated proposal's status is limited, but its validated technical lessons remain available.
 4. **Upstream documentation** never overrides current product specs. It may explain upstream code/dependency APIs or original benchmark methodology where still relevant.
 
 ## 3. Canonical specification index
 
-- [`PRODUCT.md`](../PRODUCT.md) — product identity, capabilities, quality requirements, boundaries, non-goals.
-- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — dependency kinds, ownership, state/resource relations, execution paths, persistence/publication/recovery by path, security/native, preserved design constraints, TO-BE deviations.
-- [`ENGINEERING.md`](../ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification, native, documentation provenance/hygiene.
+- [`PRODUCT.md`](../PRODUCT.md) — product identity, commitments, capabilities, boundaries and non-goals.
+- [`DESIGN.md`](../DESIGN.md) — CLI/MCP/daemon/engine user behavior, retrieval/freshness/configuration semantics, UX and current/target boundaries.
+- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — ownership, data/control flows, resource relations, persistence/recovery, native boundaries and task-oriented change map.
+- [`ENGINEERING.md`](../ENGINEERING.md) — engineering principles, compatibility, resource efficiency, verification and documentation hygiene.
+- [`PERFORMANCE.md`](../PERFORMANCE.md) — current cost model, evidence, accepted/rejected work and qualification limits; raw receipts remain authoritative for run data.
 - [`specifications/README.md`](specifications/README.md) — subsystem index and reading order:
   - workspace/config/authorization; indexing/storage; extraction/code-outline; retrieval/context/RAG; models/artifacts; interfaces/daemon/installer; observability/host integration;
   - [`contracts.md`](specifications/contracts.md); [`native.md`](specifications/native.md); [`verification.md`](specifications/verification.md); [`alignment-plan.md`](specifications/alignment-plan.md).
 - [`decisions/README.md`](decisions/README.md) — product-wide ADRs 0001–0010 (including knowledge provenance and the Flat default).
-- [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`PLAN.md`](../PLAN.md), [`AGENTS.md`](../AGENTS.md), [`crates/AGENTS.md`](../crates/AGENTS.md) — practical workflow, current status/roadmap, and scoped agent guidance.
+- [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`PLAN.md`](../PLAN.md), [`AGENTS.md`](../AGENTS.md), [`crates/AGENTS.md`](../crates/AGENTS.md) — practical workflow/status and scoped agent guidance.
+- [`audits/stage-2-core-audit.md`](audits/stage-2-core-audit.md) — independent audit entry point and evidence map; it is not an audit result.
 
 ## 4. Project knowledge starting points
 
@@ -44,7 +47,7 @@ Do not mechanically classify old ZVEC-GREP documents as obsolete. Prefer preserv
 | RAG design/constraints/rejected options | [`rag/README.md`](rag/README.md), [`rag/adr/`](rag/adr/README.md), [`rag/results`](rag/RESULTS-SUMMARY-20261129.md), selector/pipeline audits |
 | Architecture/reset discovery & decisions | [`refactor/`](refactor/), [`architecture-reset-20261219.md`](architecture-reset-20261219.md), [`post-reset-e2e-baseline-20261219.md`](post-reset-e2e-baseline-20261219.md) |
 | Release/package qualification evidence | [`release/`](release/) (dated package/readiness/benchmark records; current status is in `PLAN.md`) |
-| Retrieval/index/native/embedding evaluations | Dated reports under `docs/` (E3–E8, native write/FTS/HNSW/allocation audits, RAG evidence benchmarks) and [`research/`](../research/) |
+| Retrieval/index/native/embedding evaluations | [`PERFORMANCE.md`](../PERFORMANCE.md) for current interpretation; dated reports under `docs/` (E3–E8, native write/FTS/HNSW/allocation audits, RAG evidence benchmarks) and [`research/`](../research/) for deeper/historical evidence |
 | Pre-reset project history | [`archive/v1/`](archive/v1/), [`archive/workspace-history/`](archive/workspace-history/) |
 | Project benchmark suites/evidence | `benchmarks/harness-v2`, `rag-impact`, `recover-rag-evidence`, `retrieval-evidence`, `discovery-selection` |
 | Native patch/build rationale | [`native/README.md`](../native/README.md), [`native/patches/`](../native/patches/), [`specifications/native.md`](specifications/native.md) |
@@ -60,7 +63,8 @@ For source-verified constraints that structural refactors must not accidentally 
 
 These remain in place where package/tool/test paths require them; their provenance/authority is separated by the notices above and at the relevant document entry points.
 
-## Current clean E2E baseline
+## Performance and qualification evidence
 
-- [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md) — clean full HIS_EMR E2E, CPU attribution, queries and incremental checks after the JS/TS code-outline fix (supersedes the earlier post-reset baseline measurement).
-- [`performance-research-handoff-20261220.md`](performance-research-handoff-20261220.md) — performance research checkpoint, evidence map, decisions, and rolling opportunities.
+- [`../PERFORMANCE.md`](../PERFORMANCE.md) — current canonical interpretation; component-level native write convergence, global E2E pending, no global cost floor, not production-qualified.
+- [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md) — historical clean HIS_EMR E2E after the JS/TS correctness fix; the run used an HNSW profile and is not qualification of the later Flat-default/current native-write stack.
+- [`performance-research-handoff-20261220.md`](performance-research-handoff-20261220.md) — historical Flat-vs-HNSW and model/runtime handoff; preserve its workload limits and raw evidence.

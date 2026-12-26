@@ -1,18 +1,16 @@
 # Rust contributor guide
 
 The Rust workspace lives at the repository root. Run the commands in this guide
-from the repository root. Canonical product/architecture/engineering contracts are in
-[`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
-[`ENGINEERING.md`](ENGINEERING.md), [`docs/specifications/`](docs/specifications/README.md),
-and [`docs/decisions/`](docs/decisions/README.md); this guide covers practical
+from the repository root. Canonical product, design, architecture, engineering, and performance
+contracts/evidence maps are [`PRODUCT.md`](PRODUCT.md), [`DESIGN.md`](DESIGN.md),
+[`ARCHITECTURE.md`](ARCHITECTURE.md), [`ENGINEERING.md`](ENGINEERING.md), and
+[`PERFORMANCE.md`](PERFORMANCE.md). Detailed subsystem contracts and durable
+choices are in [`docs/specifications/`](docs/specifications/README.md) and
+[`docs/decisions/`](docs/decisions/README.md); this guide covers practical
 commands and contributor conventions. [`docs/README.md`](docs/README.md) maps
-canonical specs, our accumulated project knowledge (`docs/rag`, `docs/refactor`,
-`docs/release`, dated reports, `research`, project benchmarks/evidence), and
-upstream documentation (`docs/archive/typescript-legacy`, upstream benchmark
-suites/docs, vendored dependency docs, inherited portions of mixed docs).
-Project knowledge remains valid by content/evidence and is cited for rationale;
-upstream documentation does not set current product architecture. The
-operational guide is [`README.md`](README.md) and current status is [`PLAN.md`](PLAN.md).
+authority, accumulated project knowledge and upstream provenance. The user
+command guide is [`README.md`](README.md), status/sequence is [`PLAN.md`](PLAN.md),
+and repository agent instructions are [`AGENTS.md`](AGENTS.md).
 
 ## Start
 

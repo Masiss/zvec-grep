@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-This directory holds **product-wide canonical** architecture decisions for ZVEC-GREP: concise, durable decisions shaping boundaries, ownership, persistence, execution paths, qualification, and knowledge authority. They anchor the normative specifications in [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), and [`ENGINEERING.md`](../../ENGINEERING.md).
+This directory holds **product-wide canonical** architecture decisions for ZVEC-GREP: concise, durable decisions shaping boundaries, ownership, persistence, execution paths, qualification, and knowledge authority. They anchor the canonical overviews [`PRODUCT.md`](../../PRODUCT.md), [`DESIGN.md`](../../DESIGN.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), and [`PERFORMANCE.md`](../../PERFORMANCE.md), and are applied through detailed subsystem specifications.
 
 Project knowledge/evidence lives under `docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1/`, `docs/archive/workspace-history/`, `research/`, and project benchmark suites; it is inherited/cited for rationale but not duplicated here. RAG ADRs under [`docs/rag/adr/`](../rag/adr/README.md) are project knowledge for RAG research, not obsolete and not product-wide canonical decisions. Upstream documentation is separated by location/authority in [`docs/README.md`](../README.md). Accepted records are not silently rewritten; superseding decisions link to the record they replace.
 

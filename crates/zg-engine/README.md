@@ -1,6 +1,6 @@
 # zg-engine
 
-`zg-engine` is the Rust library implementing workspace indexing and direct/indexed retrieval. Product behavior and architecture are defined by [`PRODUCT.md`](../../PRODUCT.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), and [`docs/specifications/`](../../docs/specifications/README.md); this crate README is only a short orientation.
+`zg-engine` is the Rust library implementing workspace indexing and direct/indexed retrieval. Product intent, user behavior, architecture, engineering practice and performance evidence are defined by [`PRODUCT.md`](../../PRODUCT.md), [`DESIGN.md`](../../DESIGN.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`ENGINEERING.md`](../../ENGINEERING.md), and [`PERFORMANCE.md`](../../PERFORMANCE.md), with detailed contracts in [`docs/specifications/`](../../docs/specifications/README.md); this crate README is only a short orientation.
 
 ## Usage
 

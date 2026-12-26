@@ -10,7 +10,7 @@ Inherited upstream documentation, accumulated project research/design/benchmarks
 ## Decision
 
 - Maintain three distinct groups by origin/location/authority (mapped in `docs/README.md`):
-  1. **Canonical specifications:** `PRODUCT.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `docs/specifications/`, product-wide `docs/decisions/`.
+  1. **Canonical specifications:** `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `PERFORMANCE.md`, `docs/specifications/`, and product-wide `docs/decisions/`. The 2026-12-26 documentation consolidation adds user-observable design and a bounded performance-evidence overview; it does not promote dated receipts or project research to contract authority.
   2. **Project knowledge:** our accumulated design/research/benchmark/decision/qualification knowledge (`docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1/`, `docs/archive/workspace-history/`, `research/`, project benchmark suites/evidence, native rationale). It is not automatically obsolete or historical by age; validity depends on content/current source/established decisions. Canonical specs inherit/cite its rationale, constraints, evidence, and rejected approaches.
   3. **Upstream documentation:** original TypeScript archive (`docs/archive/typescript-legacy/`), inherited upstream benchmark docs/suites, vendored dependency docs (`crates/zvec-rust`), and upstream portions of mixed docs/README. Preserve provenance; it does not define current product architecture, though factual dependency/API behavior matters where integrated unchanged.
 - Mixed documents preserve provenance and mark applicable/current parts. Do not create parallel copies, delete evidence, or mechanically classify older ZVEC-GREP docs as obsolete.

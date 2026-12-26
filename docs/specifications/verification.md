@@ -1,6 +1,6 @@
 # Verification Specification
 
-Sources of truth: [`ENGINEERING.md`](../../ENGINEERING.md), [`ARCHITECTURE.md`](../../ARCHITECTURE.md). Practical tooling: `scripts/check.sh`, workspace tests, `compat/`, `benchmarks/`, `native/`, `.github/workflows/bin.yml`, and package/native validation scripts.
+Sources of truth: [`PRODUCT.md`](../../PRODUCT.md) and [`DESIGN.md`](../../DESIGN.md) for acceptance behavior, [`ARCHITECTURE.md`](../../ARCHITECTURE.md) for changed boundaries, [`ENGINEERING.md`](../../ENGINEERING.md) for verification obligations, and [`PERFORMANCE.md`](../../PERFORMANCE.md) for measurement interpretation. Practical tooling: `scripts/check.sh`, workspace tests, `compat/`, `benchmarks/`, `native/`, `.github/workflows/bin.yml`, and package/native validation scripts.
 
 ## 1. Principles
 

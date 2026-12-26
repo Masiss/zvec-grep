@@ -1,7 +1,7 @@
 # ZVEC-GREP Engineering Specification
 
-Status: **authoritative engineering specification** (2026-12-19).
-This document defines how changes to ZVEC-GREP must be designed, implemented, verified, and documented. It applies with [`PRODUCT.md`](PRODUCT.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/specifications/`](docs/specifications/README.md), and repository-scoped `AGENTS.md` guidance. Practical command recipes remain in [`CONTRIBUTING.md`](CONTRIBUTING.md) and `scripts/`.
+Status: **canonical engineering specification**; reviewed on 2026-12-26.
+This document defines how changes to ZVEC-GREP must be designed, implemented, verified, and documented. It applies with [`PRODUCT.md`](PRODUCT.md), [`DESIGN.md`](DESIGN.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`PERFORMANCE.md`](PERFORMANCE.md), [`docs/specifications/`](docs/specifications/README.md), and repository-scoped `AGENTS.md` guidance. Practical command recipes remain in [`CONTRIBUTING.md`](CONTRIBUTING.md) and `scripts/`.
 
 ## 1. Engineering principles
 
@@ -60,7 +60,7 @@ Resource efficiency is a correctness concern for a local developer tool:
 2. **Respect host conditions.** Check available memory/disk/CPU and avoid destructive or unbounded work. Put large build targets, caches, indexes, and experiment artifacts outside the repository in a task-specific cache directory; check disk/memory before large builds.
 3. **Avoid unnecessary work in code.** Cache verified artifacts, reuse immutable metadata/vectors, stream/batch large inputs, avoid cloning large buffers/strings, avoid duplicate file scans, and avoid per-item FFI where batch APIs exist.
 4. **Bound everything.** Candidate counts, batch sizes, queues, worker pools, retries, cache entries, result bytes, and model concurrency need sensible bounds/backpressure. No unbounded `spawn` per file or candidate list of the entire corpus unless an explicit contract requires it and has been measured.
-5. **Respect optional capabilities.** Flat/experimental paths, alternative parsers, optional native libraries, and model runtimes must not enter default startup or memory footprint when unused.
+5. **Respect optional capabilities.** New vector collections use Flat by default; unselected HNSW/graph modes, alternative parsers, optional native libraries, and model runtimes must not enter startup or memory footprint when unused.
 6. **Verify relevant lifetime/execution changes.** Changes to startup paths, session ownership, caching/eviction, batching, allocations, lock scope, or native calls require targeted runtime checks (peak/retained memory where available, call counts, cold/warm behavior). A unit test PASS is not evidence of resource behavior.
 
 ## 6. Verification obligations
@@ -104,6 +104,12 @@ Test with real temporary workspaces/indexes, not only in-memory doubles where fe
 - Minimize runs to what answers the question; note uncertainty and do not cherry-pick noisy deltas. Measure both baseline and candidate under comparable conditions and preserve raw logs/receipts.
 - Report wall time plus resource metrics where relevant (CPU, peak/retained memory, I/O, native calls, allocation counts) and distinguish measured facts from estimates.
 - Do not rerun an expensive qualified benchmark solely to obtain a nicer metric if the evidence already records the measurement.
+- Separate component spans, complete-operation latency and whole-workload/resource cost. Profile parent/child spans as nested unless the instrumentation proves otherwise; state whether each number is wall time, thread CPU, process CPU, queue wait, or a sum across operations.
+- A target such as “remove 80% of avoidable work” applies only to the measured avoidable portion. Do not turn it into 80% of total operation time or claim a global cost floor without evidence for the remainder.
+- Verify the exact executable, native SDK, loaded shared-library path/hash, model, configuration and workload manifest. A compile success or stale `LD_LIBRARY_PATH` does not identify what the process measured.
+- Host load and CPU/I/O/memory PSI are telemetry. They are not an execution gate unless the owner explicitly authorizes a preregistered gate; do not replace an unavailable clean window with a new watcher or passively wait. Preserve contaminated runs and state which causal claims they cannot support.
+- Record memory and storage separately: RSS/PSS, retained memory, bytes/files, segments, WAL and maintenance debt are different outcomes. A short lifecycle does not qualify long-running behavior.
+- The canonical interpretation and current native-write evidence live in [`PERFORMANCE.md`](PERFORMANCE.md); receipts preserve the raw measurements and failed attempts.
 
 ### 6.6 Documentation and static-analysis changes
 
@@ -120,7 +126,7 @@ Test with real temporary workspaces/indexes, not only in-memory doubles where fe
 
 ## 8. Documentation and decision hygiene
 
-- **Three knowledge groups:** Keep canonical specifications (root `PRODUCT.md`/`ARCHITECTURE.md`/`ENGINEERING.md`, `docs/specifications/`, `docs/decisions/`), our project knowledge (`docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1`/`workspace-history`, `research/`, project benchmark suites/evidence, native rationale), and upstream documentation (original TypeScript archive, upstream benchmark suites/docs, dependency docs, inherited portions of mixed docs) distinct in origin/location/authority. `docs/README.md` is the map.
+- **Three knowledge groups:** Keep the five canonical overviews (`PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `ENGINEERING.md`, `PERFORMANCE.md`), detailed `docs/specifications/`, and `docs/decisions/`, our project knowledge (`docs/rag/`, `docs/refactor/`, `docs/release/`, dated reports, `docs/archive/v1`/`workspace-history`, `research/`, project benchmark suites/evidence, native rationale), and upstream documentation (original TypeScript archive, upstream benchmark suites/docs, dependency docs, inherited portions of mixed docs) distinct in origin/location/authority. `docs/README.md` is the map.
 - **Preserve depth:** Canonical specs inherit and cite relevant project knowledge for rationale, algorithm constraints, benchmark evidence, rejected approaches, and implementation invariants; they must not replace or flatten accumulated technical depth. Do not mark old ZVEC-GREP docs obsolete/historical by default—judge validity by content, source/tests, and established decisions, and mark specific superseded claims/statuses when needed.
 - **Mixed documents:** Preserve provenance. For documents combining upstream and project edits (e.g. root README, benchmarks tree, compatibility material), identify which parts are inherited upstream context versus current project instructions; upstream material does not set product architecture.
 - **AS-IS vs TO-BE:** Do not describe a planned refactor as implemented. Structural debt/known deviations belong in `docs/specifications/alignment-plan.md` with concrete scope/rationale; remove resolved items when verified. Path-specific persistence/recovery promises must match the actual execution path.

@@ -1,0 +1,67 @@
+# ZVEC-GREP Performance and Qualification
+
+Status: **canonical evidence overview**; native write-path checkpoint reconciled through 2026-12-26. This is an evidence map and interpretation, not a benchmark changelog or authorization to start an optimization campaign.
+Authority: product resource objectives are in [`PRODUCT.md`](PRODUCT.md); measurement and verification rules are in [`ENGINEERING.md`](ENGINEERING.md); source ownership and read/write paths are in [`ARCHITECTURE.md`](ARCHITECTURE.md). Raw logs, scripts, manifests and per-run analysis remain in their receipts and are linked below.
+
+## 1. Executive status
+
+- The native write-side has **converged at the evidence-backed component level** for the accepted 0121–0125 and queue-accounting changes.
+- **Global end-to-end performance qualification is pending.** There is no demonstrated global 80%-of-avoidable-work result and no global cost floor.
+- The candidate stack is **not production-qualified** by these component receipts. A passing engine suite and lifecycle canaries do not replace a matched, representative full-workload qualification.
+- Component savings and tradeoffs are reported separately. Do not add nested profiler spans, extrapolate one pair to a stable whole-operation speedup, or describe reduced capacity/reservation as a latency win.
+
+This document does not reopen the optimization campaign. A later measurement should answer a concrete decision, use an exact candidate/runtime identity and preserve contamination as evidence; host PSI is telemetry, not an execution gate, unless the owner explicitly authorizes a preregistered gate.
+
+## 2. Performance model and cost centers
+
+The indexing/write critical path contains distinct, sometimes overlapping work:
+
+```text
+workspace scan/diff -> extraction/structure -> model embedding (when selected)
+  -> bounded commit preparation/queue -> native segment/IDMap writes
+  -> commit/finalize -> FTS/vector build or seal -> maintenance/optimize
+  -> storage verification, close and trust-record publication
+```
+
+Read/query work has a different path: workspace/freshness admission -> lexical/FTS and/or vector search -> filtering/fusion/ranking -> bounded context assembly -> optional RAG expansion/generation. Direct `--rg` bypasses the index, model runtime and daemon.
+
+| Cost center | What can dominate | Evidence/interpretation |
+|---|---|---|
+| Scan and freshness | Tree traversal, diff and refresh policy; default refresh is not equivalent to `refresh=off`. | The 2026-12-20 historical E2E measured both paths; its query refresh overhead was about 1.06 s/query on that HNSW workload. This is not a current Flat-default SLA. |
+| Extraction and model | Language-specific parsing, embedding work, model cold/warm startup and persistent compute threads. | Keep the production-default model (`local/potion-code-16m-v2`) as the primary workload unless the owner explicitly approves another model. Do not substitute a backend and call it production behavior. |
+| Native vector build/search | New collections use Flat; HNSW remains a supported persisted/optional backend. | The 2026-12-20 Flat-vs-HNSW study found Flat competitive at 287,823 entities on its measured workload, but larger-scale crossover, memory lifecycle and recovery were not thereby qualified. |
+| IDMap and RocksDB | Fresh-ID preflight, pending overlay, batched writes, WAL/CF flush and commit. | 0123/0124 eliminate avoidable work only for proven-empty fresh state and reuse the pending lookup buffer; existing/reopened DB paths keep conservative reads. 0125 removes a duplicate default-CF flush invocation without proving fewer physical writes. |
+| Commit/finalize and FTS | Queued file commits, IDMap/entity/file finalization, segment sealing, FTS build and rollover. | 0145 profiles overlapping spans. `collection_optimize` 2.150 s, `segment_finalize/ensure_sealed` 1.630 s and `collection_flush` 0.749 s must not be summed as exclusive work. FTS construction/rollover contains required work. |
+| Storage close and trust | File/directory/storage verification, native close, post-drop fingerprinting and atomic trust-record publication. | The Rust `storage_close` boundary measured 77–227 ms; native Collection flush within it summed to 0.097–0.222 ms, and the traced native `CollectionImpl::close_internal` total was 7.244 ms across six calls. A separate 0125 follow-up showed candidate `storage_close` shorter in 3/4 pairs (median −31.1 ms), while native flush spans were slower in 2/4. The residual allocation and candidate effect are not causally attributed to a redundant substep. Preserve verification/trust behavior absent evidence and a contract review. |
+| Memory and persistent data | Model/runtime residency, Flat index buffers, daemon caches and retained allocator/RSS/PSS; index/segment growth. | 0122 observed about +6–24 MiB PSS across its no-gate ABBA arms. Exercised 0147 index file counts were stable by arm; this does not establish long-running production memory or maintenance behavior. |
+
+A process `write_bytes` versus traced `wchar` difference of about 12.6 MB in the native profile remains unattributed. mmap, page-cache or kernel accounting may contribute; it is not evidence of redundant application writes.
+
+## 3. Evidence ledger
+
+| Change / question | Observed result | Decision and limit | Primary evidence |
+|---|---|---|---|
+| **0121 — FlatStreamer reservation 4 MiB → 256 KiB** | Reduced logical capacity growth. | Retain for capacity/resource behavior only; stable latency improvement was not demonstrated. | [`STATE.md`](.research/bottleneck-core-optimization/STATE.md), campaign finding and native receipts. |
+| **0122 — preserve an unselected writer during targeted optimize** | Identified seal span fell from 127–360 ms to 1.2–1.5 μs. The 0146 no-gate ABBA reduced the target `index_optimize_files` span in all four pairs by 52.8–107.9 ms; observed candidate PSS was about 6–24 MiB higher. The 0147 cumulative pair16 was −101.5 ms / −2.16% over summed replies, but only one low-I/O pair; its reversed pair was contaminated by I/O pressure and an unrelated high-CPU process. | Retain as a narrow work-elimination change. Do not call it a stable whole-indexing latency win or a global cost floor. | [0122 evaluation](.research/bottleneck-core-optimization/receipts/0133-targeted-writer-0122-evaluation-20261226/performance/README.md), [0146](.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/README.md), [0147](.research/bottleneck-core-optimization/receipts/0147-current-stack-abba-20261226/README.md), [0148 convergence](.research/bottleneck-core-optimization/receipts/0148-native-write-convergence-20261226/README.md). |
+| **0123/0124 — fresh empty-IDMap preflight and pending lookup buffer** | Fresh-stage preflight estimate: 79.114 ms → 30.891 ms → 28.450 ms over 412 calls / 90,340 rows. About 50.664 ms removed (64.04% of baseline); 28.450 ms pending-overlay work remains necessary for duplicate semantics. | Retain. The 80%-of-avoidable target is met for this component estimate, not for total indexing. Existing/reopened DB lookups remain conservative. Exact-SDK suite and fresh/reopen/restart canaries passed; long-run maintenance debt is not established. | [0139](.research/bottleneck-core-optimization/receipts/0139-idmap-empty-db-preflight-20261226/README.md), [0140](.research/bottleneck-core-optimization/receipts/0140-idmap-preflight-component-pair-20261226/README.md), [0141](.research/bottleneck-core-optimization/receipts/0141-idmap-lookup-buffer-20261226/README.md), [0148](.research/bottleneck-core-optimization/receipts/0148-native-write-convergence-20261226/README.md). |
+| **0125 — skip duplicate default-CF flush** | Source confirms one duplicate default-CF flush invocation is removed; explicit flushes for requested column families remain. A follow-up set showed `storage_close` shorter in 3/4 pairs (median candidate-minus-baseline −31.1 ms), but native flush spans were slower in 2/4 and attribution is unresolved. | Retain the source-proven redundant call removal; no robust independent E2E latency or physical-write reduction is claimed. Preserve close/error/durability semantics. | [0143 receipt](.research/bottleneck-core-optimization/receipts/0143-rocksdb-default-flush-20261226/README.md), [source audit](.research/bottleneck-core-optimization/receipts/0143-rocksdb-default-flush-20261226/source-audit.md), [0144 close diagnostic](.research/bottleneck-core-optimization/receipts/0144-idmap-close-flush-diagnostic-20261226/README.md). |
+| **0142 — queued commit accounting** | Removed duplicate release-only accounting traversals. | Retain the bounded redundant-work removal; no whole-operation latency or physical-write saving is claimed. | [0142 receipt](.research/bottleneck-core-optimization/receipts/0142-queue-accounting-scan-20261226/README.md), [0148](.research/bottleneck-core-optimization/receipts/0148-native-write-convergence-20261226/README.md). |
+| **Forced/no-op finalization and close-flush suppression** | Profiled no-op/finalize spans were too small or not proven redundant; skipping durability or trust verification would weaken guarantees. | Rejected/deferred. Keep close flush/error handling, low-ROI no-op paths and health/trust verification. | [0145 audit](.research/bottleneck-core-optimization/receipts/0145-forced-finalize-no-op-audit-20261226/README.md), [0144](.research/bottleneck-core-optimization/receipts/0144-idmap-close-flush-diagnostic-20261226/README.md), [0148](.research/bottleneck-core-optimization/receipts/0148-native-write-convergence-20261226/README.md). |
+
+## 4. End-to-end and qualification context
+
+The clean HIS_EMR run after the JS/TS code-outline correctness fix is recorded in [`docs/code-outline-fix-e2e-baseline-20261220.md`](docs/code-outline-fix-e2e-baseline-20261220.md). It indexed 13,911/13,911 eligible files and 287,823 entities on a single shared-host run with the then-pinned HNSW profile: 61.45 s wall, 681.77 s process CPU, 1,830,880 kB max RSS and a 1,861,553,997-byte index footprint. It is valuable correctness/attribution evidence, but it predates the current Flat default and native writer candidate stack; it is not the missing matched global qualification. The run's query refresh comparison and detailed CPU attribution are in the linked historical report; neither is a current SLA.
+
+The 0147 cumulative workload used 4,307 files. Pair16 summed reply wall was 4,703.4 ms baseline versus 4,601.9 ms candidate; pair17 was not usable for causal attribution due to host I/O pressure and an unrelated process. The only supported conclusion is a single-pair point estimate plus the directly measured component savings. The exact candidate-SDK serial `zg-engine` suite passed 914 tests, with 0 failures and 33 ignored; that does not qualify the full workspace, package, all models/platforms, long-running memory, or global performance.
+
+## 5. Tradeoffs, non-claims and future evidence
+
+- **No universal SLA:** Product resource-efficiency objectives are not throughput/latency promises. A future claim must name workload, source manifest, model/index type, exact binaries and loaded native libraries, configuration, host/toolchain, run order, raw observations and uncertainty.
+- **Component versus total:** An 80% target applies to the measured avoidable portion only when that portion is identified. Never convert it into 80% of total work without evidence that the remainder is avoidable.
+- **Nested measurements:** Parent/child spans are not additive. State whether a number is wall time, thread CPU, process CPU, queue wait, or summed operation replies.
+- **Memory/disk:** PSS/RSS, retained allocator memory, index file count/bytes, segment count, WAL, cleanup and maintenance debt are distinct. A short test does not qualify a long-running service.
+- **Contamination:** Record concurrent jobs, load and CPU/I/O/memory PSI as telemetry. Label a run unusable for a causal claim when appropriate, but do not passively wait for a quiet window or install an execution gate unless explicitly authorized.
+- **Artifact identity:** Verify candidate executable and native SDK hashes plus the actual mapped `libzvec_c_api.so` path/hash at runtime. A successful compile or stale `LD_LIBRARY_PATH` is not candidate evidence.
+- **No new campaign is implied:** The component campaign is closed at its current ROI/evidence boundary. The remaining global qualification gap is recorded, not a reason to loop on the same benchmark or claim a cost floor.
+
+Primary navigation: campaign [`STATE.md`](.research/bottleneck-core-optimization/STATE.md), synthesis [`native-write-path-campaign-20261225.md`](.research/bottleneck-core-optimization/findings/native-write-path-campaign-20261225.md), latest convergence receipt [0148](.research/bottleneck-core-optimization/receipts/0148-native-write-convergence-20261226/README.md). Earlier reports under `docs/` remain dated project knowledge, not current universal guarantees.

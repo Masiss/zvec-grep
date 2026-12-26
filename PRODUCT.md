@@ -1,8 +1,8 @@
 # ZVEC-GREP Product Specification
 
-Status: **authoritative product specification** (2026-12-19).
+Status: **canonical product specification**; reviewed against current source on 2026-12-26.
 Scope: the independent, Rust-native ZVEC-GREP product in this repository.
-Change control: product-level behavior changes require updating this document; architecture-level mechanisms are defined in [`ARCHITECTURE.md`](ARCHITECTURE.md), and engineering obligations in [`ENGINEERING.md`](ENGINEERING.md). If an older document conflicts with these three files, these three files govern.
+Change control: product-level behavior changes require updating this document. User-observable behavior is described in [`DESIGN.md`](DESIGN.md), implementation ownership in [`ARCHITECTURE.md`](ARCHITECTURE.md), engineering obligations in [`ENGINEERING.md`](ENGINEERING.md), and performance evidence/qualification in [`PERFORMANCE.md`](PERFORMANCE.md). The five canonical overviews govern their respective concerns; detailed invariants live in [`docs/specifications/`](docs/specifications/README.md) and durable decisions in [`docs/decisions/`](docs/decisions/README.md).
 
 ## 1. Product identity and purpose
 
@@ -17,6 +17,18 @@ The product exists to solve three linked problems efficiently:
 3. **Expose the same retrieval semantics to people and agents.** Provide a CLI, a long-lived daemon, MCP tools, a typed Rust engine API, and native integration boundaries without duplicating retrieval logic.
 
 The primary design philosophy is: **one engine, clear execution paths, explicit ownership, small public contracts, and predictable resource use**.
+
+### Capability status and qualification
+
+Use these labels consistently across product and design documentation:
+
+- **CURRENT** — implemented behavior supported by current source/tests; not automatically release-qualified.
+- **TARGET** — intended product or subsystem contract whose implementation is incomplete or not yet evidenced.
+- **EXPERIMENTAL** — optional/research-facing behavior with a limited support envelope.
+- **QUALIFIED** — verified only for the named artifact, configuration, workload and environment.
+- **UNKNOWN / NOT QUALIFIED** — the evidence does not establish the stated claim.
+
+Feature availability and qualification are separate axes. A feature can be CURRENT while its performance, package, platform or production deployment remains NOT QUALIFIED. The detailed gap ledger is [`docs/specifications/alignment-plan.md`](docs/specifications/alignment-plan.md); performance claims are bounded by [`PERFORMANCE.md`](PERFORMANCE.md).
 
 ## 2. Users and operating contexts
 
@@ -95,6 +107,20 @@ A workspace owns a `.zvec-grep` directory with its index, staging, sidecar state
 
 Public CLI/MCP behavior, persisted index version handling, daemon framing/protocol compatibility, error semantics, ranking behavior, embedding defaults, and recovery behavior are contracts. Unsupported persisted formats must be rejected or require an explicit rebuild/migration as documented; they must not be silently interpreted with different semantics. The retired TypeScript implementation and captured fixtures are legacy/upstream compatibility evidence, not a runtime dependency or an authority over current Rust behavior.
 
+### 3.9 Capability and qualification snapshot
+
+| Capability | Product state | Acceptance boundary |
+|---|---|---|
+| Direct lexical search | **CURRENT** | Must remain usable without opening the index, starting a model runtime or requiring the daemon. Evidence: [`path_search/tests.rs`](crates/zg-engine/src/pipelines/path_search/tests.rs), [`rg_files.rs`](crates/zg/tests/rg_files.rs). |
+| Indexed lexical, semantic and hybrid retrieval | **CURRENT** | Semantic behavior depends on a compatible index/model route; missing optional capability is explicit, never fabricated. Evidence: [`indexed_search/pipeline/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/pipeline/tests.rs), [`fts_query.rs`](crates/zg-engine/tests/fts_query.rs). |
+| Structural/code-outline retrieval | **CURRENT** for supported languages | Unsupported or unparseable files remain text-searchable where their format permits; parser support is not universal. Evidence: [`outline/tests.rs`](crates/zg-engine/src/extraction/code/outline/tests.rs), [`csharp_coverage.rs`](crates/zg-engine/tests/csharp_coverage.rs). |
+| Context assembly and optional RAG | **CURRENT**, as separate layers | Context keeps addressable evidence and bounded budgets; generation is optional and model/authorization dependent. Evidence: [`indexed_search/context/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/context/tests.rs), [`authorization/tests.rs`](crates/zg-engine/src/authorization/tests.rs). |
+| CLI, daemon, MCP and typed Rust API | **CURRENT** | Adapters preserve engine semantics and protocol/authorization boundaries. Evidence: [`mcp_parity.rs`](crates/zg/tests/server_lifecycle/mcp_parity.rs), [`server_lifecycle.rs`](crates/zg/tests/server_lifecycle.rs). |
+| Latest native write candidate as a complete product | **NOT QUALIFIED** | Component evidence exists, but global E2E performance qualification and a global cost floor do not. See [`PERFORMANCE.md`](PERFORMANCE.md). |
+| Any explicit target-only behavior | **TARGET only if named by a detailed contract** | This overview does not promote dated proposals or research hypotheses into product promises. Check the owning subsystem spec and the historical [`alignment-plan.md`](docs/specifications/alignment-plan.md) provenance. |
+
+The product defines resource-efficiency objectives, not a universal latency/throughput SLA. Any implementation not established as CURRENT remains TARGET only where a subsystem/contract specification names it; do not infer target behavior from a dated proposal. A release or production claim must name the relevant version, model/index type, workload, platform and qualification evidence.
+
 ## 4. Explicit non-goals and boundaries
 
 ZVEC-GREP is not:
@@ -162,17 +188,19 @@ These are engineering objectives rather than fixed marketing numbers:
 3. **Reuse expensive resources on the resident path.** Daemon runtime, models, index read sessions, and watcher state are reused with idle expiration and explicit shutdown.
 4. **Stream and batch.** Scan/extract/embed/commit stages process bounded batches; large results and index writes are paginated or bounded; cancellation is checked at stage boundaries and within expensive loops.
 5. **Prefer existing copies and existing work.** Incremental refresh reuses unchanged file rows and index state; retrieval reuses indexed metadata/embeddings rather than recomputing them.
-6. **Keep optional features out of the hot path.** Flat/experimental execution, alternative parsers, and unused native capabilities are not loaded or paid for by default.
+6. **Keep unused optional features out of the hot path.** New vector collections use Flat by default (ADR 0010); unselected HNSW/graph modes, alternative parsers, and unused native capabilities must not be loaded or paid for.
 
 ## 7. Documentation and authority
 
 Current normative knowledge is in:
 
-1. [`PRODUCT.md`](PRODUCT.md) — what the product is and promises.
-2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — target architecture, dependency rules, responsibilities/ownership, execution paths, persistence/recovery contracts, and preserved design constraints.
-3. [`ENGINEERING.md`](ENGINEERING.md) — engineering principles, verification, resource, native, and maintenance obligations.
-4. `docs/specifications/` — subsystem/contract/native/verification/alignment specifications implementing the above.
-5. `docs/decisions/` — product-wide architecture decision records.
+1. [`PRODUCT.md`](PRODUCT.md) — product identity, commitments, scope and non-goals.
+2. [`DESIGN.md`](DESIGN.md) — user-visible behavior, surface semantics and current/target boundaries.
+3. [`ARCHITECTURE.md`](ARCHITECTURE.md) — ownership, data/control flows, persistence and recovery invariants.
+4. [`ENGINEERING.md`](ENGINEERING.md) — change discipline, verification, resource and maintenance obligations.
+5. [`PERFORMANCE.md`](PERFORMANCE.md) — measured costs, accepted/rejected hypotheses and qualification limits.
+6. `docs/specifications/` — detailed subsystem, contract, native, verification and alignment specifications.
+7. `docs/decisions/` — product-wide architecture decision records.
 
 Our accumulated technical design/research/benchmark/decision records are **project knowledge** (`docs/rag/`, `docs/refactor/`, `docs/release/`, `docs/archive/v1/`, `docs/archive/workspace-history/`, dated reports, `research/`, project benchmark suites/evidence, native rationale). They are inherited by and cited by canonical specifications; they are not automatically obsolete merely because dated, though individual proposals/statuses/paths may be superseded. Their rationale, constraints, measurements, and rejected approaches remain evidence.
 
