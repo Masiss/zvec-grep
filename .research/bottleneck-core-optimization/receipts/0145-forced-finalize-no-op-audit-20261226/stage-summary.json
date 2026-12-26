@@ -1,0 +1,380 @@
+{
+  "purpose": "source-backed no-op/ROI audit; no new measurement was run",
+  "operation_stage_samples": [
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair10-baseline/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1517762,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 153,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 328995,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 140,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair10-candidate/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1333965,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 97,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 258298,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 338,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair9-baseline/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1238112,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 50,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 229216,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 136,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair9-candidate/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1304539,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 51,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 325895,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 117,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair11-baseline/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1530359,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 59,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 251169,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 163,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair11-candidate/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1195659,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 55,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 247073,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 137,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair12-baseline/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1110808,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 50,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 228040,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 138,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair12-candidate/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1458320,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 59,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 271082,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 157,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0137-counterbalanced-clean-pair-20261226/pair13-baseline/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1208556,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 51,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 219500,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 139,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": ".research/bottleneck-core-optimization/receipts/0137-counterbalanced-clean-pair-20261226/pair13-candidate/large-4300.operations.json",
+      "stages": [
+        {
+          "name": "index_forced_seal_fragments",
+          "duration_micros": 1404099,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_fragment_indexes",
+          "duration_micros": 49,
+          "count": 1
+        },
+        {
+          "name": "index_forced_seal_scalars",
+          "duration_micros": 270821,
+          "count": 1
+        },
+        {
+          "name": "index_forced_build_scalar_indexes",
+          "duration_micros": 134,
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "native_profile_span_sums": {
+    "segment_finalize:ensure_sealed": {
+      "count": 2493,
+      "wall_ns": 1629514583,
+      "thread_cpu_ns": 633594696
+    },
+    "collection_flush_stage:maintenance_lock_wait": {
+      "count": 30,
+      "wall_ns": 28525,
+      "thread_cpu_ns": 18739
+    },
+    "collection_flush_stage:schema_handle_lock_wait": {
+      "count": 30,
+      "wall_ns": 31499,
+      "thread_cpu_ns": 20612
+    },
+    "collection_flush_stage:write_lock_wait": {
+      "count": 30,
+      "wall_ns": 26860,
+      "thread_cpu_ns": 17007
+    },
+    "segment_flush_stage:memory_store": {
+      "count": 12,
+      "wall_ns": 6756611,
+      "thread_cpu_ns": 6716989
+    },
+    "segment_flush_stage:inverted_indexers": {
+      "count": 14,
+      "wall_ns": 452187080,
+      "thread_cpu_ns": 5186960
+    },
+    "segment_flush_stage:fts_indexers": {
+      "count": 3,
+      "wall_ns": 58220958,
+      "thread_cpu_ns": 17577287
+    },
+    "segment_flush_stage:vector_indexer": {
+      "count": 3,
+      "wall_ns": 15447658,
+      "thread_cpu_ns": 15196101
+    },
+    "segment_flush_stage:id_map": {
+      "count": 14,
+      "wall_ns": 175142599,
+      "thread_cpu_ns": 70847483
+    },
+    "segment_flush_stage:finish_memory_components": {
+      "count": 12,
+      "wall_ns": 15276690,
+      "thread_cpu_ns": 4829073
+    },
+    "segment_flush_stage:update_version": {
+      "count": 14,
+      "wall_ns": 14133744,
+      "thread_cpu_ns": 1766541
+    },
+    "collection_flush_stage:flush_unsafe": {
+      "count": 30,
+      "wall_ns": 747713103,
+      "thread_cpu_ns": 126671900
+    },
+    "collection_flush_stage:write_lock_held": {
+      "count": 30,
+      "wall_ns": 747906741,
+      "thread_cpu_ns": 126863737
+    },
+    "collection_flush_stage:schema_handle_lock_held": {
+      "count": 30,
+      "wall_ns": 748274976,
+      "thread_cpu_ns": 127210392
+    },
+    "segment_finalize:dump_forward": {
+      "count": 8,
+      "wall_ns": 11493,
+      "thread_cpu_ns": 7908
+    },
+    "segment_finalize:scalar_seal": {
+      "count": 8,
+      "wall_ns": 501721661,
+      "thread_cpu_ns": 261508734
+    },
+    "segment_finalize:fts_seal": {
+      "count": 8,
+      "wall_ns": 1115679427,
+      "thread_cpu_ns": 363457096
+    },
+    "segment_finalize:seal_indexes": {
+      "count": 8,
+      "wall_ns": 1627333533,
+      "thread_cpu_ns": 632268785
+    },
+    "segment_flush_stage:wal_flush": {
+      "count": 10,
+      "wall_ns": 7709601,
+      "thread_cpu_ns": 1668522
+    },
+    "segment_flush_stage:wal_remove": {
+      "count": 10,
+      "wall_ns": 606851,
+      "thread_cpu_ns": 601860
+    },
+    "segment_flush_stage:delete_store": {
+      "count": 7,
+      "wall_ns": 504361,
+      "thread_cpu_ns": 498206
+    }
+  },
+  "source_sha256": {
+    ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair10-baseline/large-4300.operations.json": "2057cdb23e333985344835e3f33707f6dd67a8ca273b5a42b59beb785eef562f",
+    ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair10-candidate/large-4300.operations.json": "407670733bdf9fe50a510839760fc464526abe4b74744844053fdec147643230",
+    ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair9-baseline/large-4300.operations.json": "3ae55f8b55273fadfdd23e334374c5f03144b5cf8d4a2098b8a566a39d878448",
+    ".research/bottleneck-core-optimization/receipts/0135-clean-window-large-abba-20261226/pair9-candidate/large-4300.operations.json": "96d560db7114958e3fdaeae69c92990b9e28d1dd919113a7520011bc5e35ab2c",
+    ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair11-baseline/large-4300.operations.json": "557f02bb203a3bc75b1f518c8753f81849755e953896379c8e5443f006ef63be",
+    ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair11-candidate/large-4300.operations.json": "55f5ef4fd1ebb49a9701f9419aea8ed2419b7ae37c88d99e63f9d841e4eba2a6",
+    ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair12-baseline/large-4300.operations.json": "3fe5bd57b1a94fca4f8c850e55c18c5252e0024dbe1de83c48dfebfaaaa407be",
+    ".research/bottleneck-core-optimization/receipts/0136-clean-window-large-abba-20261226/pair12-candidate/large-4300.operations.json": "f344bd87dbbfc7dd581ea0408805ce7f6ebdeda2b2bf8f227e252c85a357a3af",
+    ".research/bottleneck-core-optimization/receipts/0137-counterbalanced-clean-pair-20261226/pair13-baseline/large-4300.operations.json": "ea6e6ae84e46498b125bbb204290900c754c0f692be23266554e13c773e0a457",
+    ".research/bottleneck-core-optimization/receipts/0137-counterbalanced-clean-pair-20261226/pair13-candidate/large-4300.operations.json": "412ef94a41f182ae002682836acac5af0b4c07dc4742953508a4ede1f5bf8cc8",
+    ".research/bottleneck-core-optimization/receipts/0130-native-write-campaign-20261225/cpp-finalize-profile-v1/large-4300.native-profile.log": "fdb4434405cef97c3663de833a277078e1774894154871ae5b761b796b37f32c"
+  },
+  "interpretation": {
+    "max_fragment_build_stage_us": 153,
+    "max_scalar_build_stage_us": 338,
+    "native_profile_note": "Span totals are aggregate spans across objects/threads and are not additive to the Rust wall-clock stage durations."
+  }
+}
