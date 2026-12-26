@@ -1,0 +1,8 @@
+round75 close-flush timeline SDK (0125 semantics + IDMap/close-flush spans)
+10a2da02ccf97ab47f255001bfc935e6abe8484a85ca9e1464129d7c49f114ef  .tmp/build/round75-native-close-flush-diagnostic-sdk/libzvec_c_api.so
+
+round76 close-breakdown SDK (0125 semantics + Collection/RocksDB close spans)
+d63969f6c9825e846f2ada5307ee32d121979d584642e5871799bd443bdfbaee  .tmp/build/round76-native-close-breakdown-diagnostic-sdk/libzvec_c_api.so
+
+round77 close-internal SDK (0125 semantics + destructor-path join/lock spans)
+c2c21aa2bbef8df55859a99de350df90b7f97fb9e099fecabe777dbbcd420318  .tmp/build/round77-native-close-internal-diagnostic-sdk/libzvec_c_api.so

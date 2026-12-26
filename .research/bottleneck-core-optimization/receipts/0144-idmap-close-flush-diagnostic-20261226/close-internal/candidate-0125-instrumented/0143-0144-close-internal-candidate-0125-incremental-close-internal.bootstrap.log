@@ -1,0 +1,242 @@
+NATIVE_PROFILE event=collection_close_diag stage=internal_stop_rollover_builder object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563433 wall_start_ns=457049311679162 wall_end_ns=457049311682239 wall_ns=3077 thread_cpu_ns=2455 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_maintenance_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563433 wall_start_ns=457049311748157 wall_end_ns=457049311749647 wall_ns=1490 thread_cpu_ns=821 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_schema_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563433 wall_start_ns=457049311757624 wall_end_ns=457049311759420 wall_ns=1796 thread_cpu_ns=1330 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dd8074ef0 item_id=-1 thread_id=1563433 wall_start_ns=457049312012312 wall_end_ns=457049312133183 wall_ns=120871 thread_cpu_ns=120287 clock_ok=1
+NATIVE_PROFILE event=id_map_close_diag stage=close object_id=0x7f6dd8074eb0 item_id=-1 thread_id=1563433 wall_start_ns=457049312011171 wall_end_ns=457049312142560 wall_ns=131389 thread_cpu_ns=130770 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563433 wall_start_ns=457049311669337 wall_end_ns=457049312309295 wall_ns=639958 thread_cpu_ns=628896 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825557030 wall_end_ns=457049825559052 wall_ns=2022 thread_cpu_ns=1314 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825592906 wall_end_ns=457049825594857 wall_ns=1951 thread_cpu_ns=1297 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825604937 wall_end_ns=457049825607241 wall_ns=2304 thread_cpu_ns=1722 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=wal_flush segment_id=1 wall_start_ns=457049825625174 wall_end_ns=457049826233100 wall_ns=607926 thread_cpu_ns=199406 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=memory_store segment_id=1 wall_start_ns=457049826248604 wall_end_ns=457049826463985 wall_ns=215381 thread_cpu_ns=214471 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=inverted_indexers segment_id=1 wall_start_ns=457049826475756 wall_end_ns=457049886327291 wall_ns=59851535 thread_cpu_ns=379515 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=fts_indexers segment_id=1 wall_start_ns=457049886352712 wall_end_ns=457049926278096 wall_ns=39925384 thread_cpu_ns=8951702 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=vector_indexer segment_id=1 wall_start_ns=457049926304582 wall_end_ns=457049926899504 wall_ns=594922 thread_cpu_ns=593323 clock_ok=1
+NATIVE_PROFILE event=id_map_flush_diag stage=flush object_id=0x7f6dbc2afd10 item_id=-1 thread_id=1563438 wall_start_ns=457049926910830 wall_end_ns=457049929299497 wall_ns=2388667 thread_cpu_ns=49960 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=id_map segment_id=1 wall_start_ns=457049926910039 wall_end_ns=457049929324499 wall_ns=2414460 thread_cpu_ns=76285 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=finish_memory_components segment_id=1 wall_start_ns=457049929333560 wall_end_ns=457049929549256 wall_ns=215696 thread_cpu_ns=214836 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=update_version segment_id=1 wall_start_ns=457049929558599 wall_end_ns=457049929749241 wall_ns=190642 thread_cpu_ns=189857 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=wal_remove segment_id=1 wall_start_ns=457049929757073 wall_end_ns=457049929796485 wall_ns=39412 thread_cpu_ns=38831 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825616941 wall_end_ns=457049929805500 wall_ns=104188559 thread_cpu_ns=11000322 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825616081 wall_end_ns=457049929813323 wall_ns=104197242 thread_cpu_ns=11008999 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825603941 wall_end_ns=457049929833904 wall_ns=104229963 thread_cpu_ns=11041680 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457049825552499 wall_end_ns=457049929840606 wall_ns=104288107 thread_cpu_ns=11098039 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929857366 wall_end_ns=457049929858589 wall_ns=1223 thread_cpu_ns=776 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929865665 wall_end_ns=457049929867228 wall_ns=1563 thread_cpu_ns=1101 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929874385 wall_end_ns=457049929875547 wall_ns=1162 thread_cpu_ns=713 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929882375 wall_end_ns=457049929884050 wall_ns=1675 thread_cpu_ns=1217 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929881690 wall_end_ns=457049929890443 wall_ns=8753 thread_cpu_ns=8270 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929873609 wall_end_ns=457049929896766 wall_ns=23157 thread_cpu_ns=22665 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457049929856169 wall_end_ns=457049929903090 wall_ns=46921 thread_cpu_ns=46413 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929911034 wall_end_ns=457049929912230 wall_ns=1196 thread_cpu_ns=732 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929918761 wall_end_ns=457049929919958 wall_ns=1197 thread_cpu_ns=718 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929926577 wall_end_ns=457049929927730 wall_ns=1153 thread_cpu_ns=700 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=wal_flush segment_id=1 wall_start_ns=457049929937539 wall_end_ns=457049930517544 wall_ns=580005 thread_cpu_ns=179649 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=memory_store segment_id=1 wall_start_ns=457049930541148 wall_end_ns=457049930654980 wall_ns=113832 thread_cpu_ns=112842 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=inverted_indexers segment_id=1 wall_start_ns=457049930665956 wall_end_ns=457049936847484 wall_ns=6181528 thread_cpu_ns=215101 clock_ok=1
+NATIVE_PROFILE event=id_map_flush_diag stage=flush object_id=0x7f6dbc01cf00 item_id=-1 thread_id=1563438 wall_start_ns=457049936878133 wall_end_ns=457049938891436 wall_ns=2013303 thread_cpu_ns=46292 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=id_map segment_id=1 wall_start_ns=457049936876250 wall_end_ns=457049938913628 wall_ns=2037378 thread_cpu_ns=70164 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=finish_memory_components segment_id=1 wall_start_ns=457049938926519 wall_end_ns=457049939158857 wall_ns=232338 thread_cpu_ns=222972 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=update_version segment_id=1 wall_start_ns=457049939180416 wall_end_ns=457049939420033 wall_ns=239617 thread_cpu_ns=237444 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=wal_remove segment_id=1 wall_start_ns=457049939456171 wall_end_ns=457049939561238 wall_ns=105067 thread_cpu_ns=103165 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929934401 wall_end_ns=457049939581405 wall_ns=9647004 thread_cpu_ns=1309283 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929933686 wall_end_ns=457049939595331 wall_ns=9661645 thread_cpu_ns=1324098 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929925836 wall_end_ns=457049939606791 wall_ns=9680955 thread_cpu_ns=1343367 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457049929910262 wall_end_ns=457049939617933 wall_ns=9707671 thread_cpu_ns=1370107 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939635581 wall_end_ns=457049939637857 wall_ns=2276 thread_cpu_ns=1408 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939649747 wall_end_ns=457049939652587 wall_ns=2840 thread_cpu_ns=1842 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939664384 wall_end_ns=457049939666715 wall_ns=2331 thread_cpu_ns=1485 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=wal_flush segment_id=4 wall_start_ns=457049939683213 wall_end_ns=457049940283517 wall_ns=600304 thread_cpu_ns=186733 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=memory_store segment_id=4 wall_start_ns=457049940311370 wall_end_ns=457049940474051 wall_ns=162681 thread_cpu_ns=160685 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=inverted_indexers segment_id=4 wall_start_ns=457049940491603 wall_end_ns=457049955698785 wall_ns=15207182 thread_cpu_ns=381370 clock_ok=1
+NATIVE_PROFILE event=id_map_flush_diag stage=flush object_id=0x7f6dd80873e0 item_id=-1 thread_id=1563438 wall_start_ns=457049955731625 wall_end_ns=457049957406037 wall_ns=1674412 thread_cpu_ns=42582 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=id_map segment_id=4 wall_start_ns=457049955729514 wall_end_ns=457049957432399 wall_ns=1702885 thread_cpu_ns=70922 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=delete_store segment_id=4 wall_start_ns=457049957447457 wall_end_ns=457049957581450 wall_ns=133993 thread_cpu_ns=132063 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=finish_memory_components segment_id=4 wall_start_ns=457049957595803 wall_end_ns=457049957819957 wall_ns=224154 thread_cpu_ns=222188 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=update_version segment_id=4 wall_start_ns=457049957841479 wall_end_ns=457049958060271 wall_ns=218792 thread_cpu_ns=204633 clock_ok=1
+NATIVE_PROFILE event=segment_flush_stage stage=wal_remove segment_id=4 wall_start_ns=457049958078056 wall_end_ns=457049958190819 wall_ns=112763 thread_cpu_ns=111039 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939678274 wall_end_ns=457049958292840 wall_ns=18614566 thread_cpu_ns=1735663 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939676649 wall_end_ns=457049958310761 wall_ns=18634112 thread_cpu_ns=1755457 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939662652 wall_end_ns=457049958322767 wall_ns=18660115 thread_cpu_ns=1781508 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457049939633247 wall_end_ns=457049958345543 wall_ns=18712296 thread_cpu_ns=1833544 clock_ok=1
+ZG-GC cand seg=2 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbc677770 item_id=-1 thread_id=1563438 wall_start_ns=457050133974953 wall_end_ns=457050133987021 wall_ns=12068 thread_cpu_ns=10937 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc677770 item_id=-1 thread_id=1563438 wall_start_ns=457050133970453 wall_end_ns=457050134666223 wall_ns=695770 thread_cpu_ns=683766 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163708194 wall_end_ns=457050163709821 wall_ns=1627 thread_cpu_ns=1106 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163726665 wall_end_ns=457050163728409 wall_ns=1744 thread_cpu_ns=1253 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163736141 wall_end_ns=457050163737496 wall_ns=1355 thread_cpu_ns=796 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163745012 wall_end_ns=457050163747347 wall_ns=2335 thread_cpu_ns=1860 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163744297 wall_end_ns=457050163754391 wall_ns=10094 thread_cpu_ns=9603 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163735372 wall_end_ns=457050163761234 wall_ns=25862 thread_cpu_ns=25362 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163703496 wall_end_ns=457050163768295 wall_ns=64799 thread_cpu_ns=61977 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163778054 wall_end_ns=457050163779371 wall_ns=1317 thread_cpu_ns=838 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163786337 wall_end_ns=457050163787534 wall_ns=1197 thread_cpu_ns=703 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163794586 wall_end_ns=457050163795724 wall_ns=1138 thread_cpu_ns=670 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163802897 wall_end_ns=457050163804209 wall_ns=1312 thread_cpu_ns=852 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163802192 wall_end_ns=457050163810958 wall_ns=8766 thread_cpu_ns=8277 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163793875 wall_end_ns=457050163817748 wall_ns=23873 thread_cpu_ns=23383 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050163777317 wall_end_ns=457050163824721 wall_ns=47404 thread_cpu_ns=46794 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163833391 wall_end_ns=457050163834682 wall_ns=1291 thread_cpu_ns=837 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163854092 wall_end_ns=457050163855432 wall_ns=1340 thread_cpu_ns=813 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163865478 wall_end_ns=457050163866634 wall_ns=1156 thread_cpu_ns=667 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163873649 wall_end_ns=457050163874980 wall_ns=1331 thread_cpu_ns=867 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163872946 wall_end_ns=457050163881829 wall_ns=8883 thread_cpu_ns=8380 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163864688 wall_end_ns=457050163888548 wall_ns=23860 thread_cpu_ns=23352 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050163832641 wall_end_ns=457050163895319 wall_ns=62678 thread_cpu_ns=62191 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=maintenance_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163903307 wall_end_ns=457050163904624 wall_ns=1317 thread_cpu_ns=851 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163911560 wall_end_ns=457050163912827 wall_ns=1267 thread_cpu_ns=772 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163919868 wall_end_ns=457050163921082 wall_ns=1214 thread_cpu_ns=748 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=flush_unsafe object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163928192 wall_end_ns=457050163929445 wall_ns=1253 thread_cpu_ns=796 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=write_lock_held object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163927493 wall_end_ns=457050163936181 wall_ns=8688 thread_cpu_ns=8188 clock_ok=1
+NATIVE_PROFILE event=collection_flush_stage stage=schema_handle_lock_held object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163919161 wall_end_ns=457050163942949 wall_ns=23788 thread_cpu_ns=23293 clock_ok=1
+NATIVE_PROFILE event=collection_flush stage=total object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050163902532 wall_end_ns=457050163949776 wall_ns=47244 thread_cpu_ns=46686 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_stop_rollover_builder object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050373664206 wall_end_ns=457050373667688 wall_ns=3482 thread_cpu_ns=2420 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_maintenance_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050373707212 wall_end_ns=457050373710489 wall_ns=3277 thread_cpu_ns=1961 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_schema_lock_wait object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050373722289 wall_end_ns=457050373724887 wall_ns=2598 thread_cpu_ns=1546 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbcaf6230 item_id=-1 thread_id=1563438 wall_start_ns=457050373741098 wall_end_ns=457050373762332 wall_ns=21234 thread_cpu_ns=20128 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbcaf6230 item_id=-1 thread_id=1563438 wall_start_ns=457050373738945 wall_end_ns=457050374329967 wall_ns=591022 thread_cpu_ns=579076 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbc26f800 item_id=-1 thread_id=1563438 wall_start_ns=457050374416992 wall_end_ns=457050374436799 wall_ns=19807 thread_cpu_ns=18835 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc26f800 item_id=-1 thread_id=1563438 wall_start_ns=457050374413871 wall_end_ns=457050375195354 wall_ns=781483 thread_cpu_ns=752629 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dd8087420 item_id=-1 thread_id=1563438 wall_start_ns=457050375529799 wall_end_ns=457050375536411 wall_ns=6612 thread_cpu_ns=6007 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dd8087420 item_id=-1 thread_id=1563438 wall_start_ns=457050375528919 wall_end_ns=457050375789949 wall_ns=261030 thread_cpu_ns=259961 clock_ok=1
+NATIVE_PROFILE event=id_map_close_diag stage=close object_id=0x7f6dd80873e0 item_id=-1 thread_id=1563438 wall_start_ns=457050375526759 wall_end_ns=457050375799338 wall_ns=272579 thread_cpu_ns=271704 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal object_id=0x7f6dd80a61e0 item_id=-1 thread_id=1563438 wall_start_ns=457050373659919 wall_end_ns=457050375837742 wall_ns=2177823 thread_cpu_ns=2139302 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_stop_rollover_builder object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050376404071 wall_end_ns=457050376405594 wall_ns=1523 thread_cpu_ns=1054 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_maintenance_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050376413657 wall_end_ns=457050376414899 wall_ns=1242 thread_cpu_ns=752 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_schema_lock_wait object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050376421219 wall_end_ns=457050376422527 wall_ns=1308 thread_cpu_ns=835 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dd8074ef0 item_id=-1 thread_id=1563438 wall_start_ns=457050376460532 wall_end_ns=457050376464266 wall_ns=3734 thread_cpu_ns=3218 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dd8074ef0 item_id=-1 thread_id=1563438 wall_start_ns=457050376459626 wall_end_ns=457050376642044 wall_ns=182418 thread_cpu_ns=181805 clock_ok=1
+NATIVE_PROFILE event=id_map_close_diag stage=close object_id=0x7f6dd8074eb0 item_id=-1 thread_id=1563438 wall_start_ns=457050376458549 wall_end_ns=457050376649724 wall_ns=191175 thread_cpu_ns=190515 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal object_id=0x7f6dd8080bb0 item_id=-1 thread_id=1563438 wall_start_ns=457050376402167 wall_end_ns=457050376687634 wall_ns=285467 thread_cpu_ns=284516 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_stop_rollover_builder object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050376701923 wall_end_ns=457050376703271 wall_ns=1348 thread_cpu_ns=842 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_maintenance_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050376709340 wall_end_ns=457050376710634 wall_ns=1294 thread_cpu_ns=731 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_schema_lock_wait object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050376716575 wall_end_ns=457050376717799 wall_ns=1224 thread_cpu_ns=732 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbc6989d0 item_id=-1 thread_id=1563438 wall_start_ns=457050376726257 wall_end_ns=457050376732635 wall_ns=6378 thread_cpu_ns=5843 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc6989d0 item_id=-1 thread_id=1563438 wall_start_ns=457050376725384 wall_end_ns=457050377035993 wall_ns=310609 thread_cpu_ns=300616 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbc01cf40 item_id=-1 thread_id=1563438 wall_start_ns=457050377125403 wall_end_ns=457050377128090 wall_ns=2687 thread_cpu_ns=2221 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc01cf40 item_id=-1 thread_id=1563438 wall_start_ns=457050377124673 wall_end_ns=457050377333601 wall_ns=208928 thread_cpu_ns=204333 clock_ok=1
+NATIVE_PROFILE event=id_map_close_diag stage=close object_id=0x7f6dbc01cf00 item_id=-1 thread_id=1563438 wall_start_ns=457050377123632 wall_end_ns=457050377345924 wall_ns=222292 thread_cpu_ns=217881 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal object_id=0x7f6dbc003c20 item_id=-1 thread_id=1563438 wall_start_ns=457050376701039 wall_end_ns=457050377380513 wall_ns=679474 thread_cpu_ns=665947 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_stop_rollover_builder object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050377394923 wall_end_ns=457050377396127 wall_ns=1204 thread_cpu_ns=747 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_maintenance_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050377402234 wall_end_ns=457050377403372 wall_ns=1138 thread_cpu_ns=658 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_schema_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050377409370 wall_end_ns=457050377410551 wall_ns=1181 thread_cpu_ns=717 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbc6d4220 item_id=-1 thread_id=1563438 wall_start_ns=457050377418134 wall_end_ns=457050377429997 wall_ns=11863 thread_cpu_ns=11288 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc6d4220 item_id=-1 thread_id=1563438 wall_start_ns=457050377417327 wall_end_ns=457050377889789 wall_ns=472462 thread_cpu_ns=471337 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbce5d450 item_id=-1 thread_id=1563438 wall_start_ns=457050377940127 wall_end_ns=457050377947110 wall_ns=6983 thread_cpu_ns=6430 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbce5d450 item_id=-1 thread_id=1563438 wall_start_ns=457050377938997 wall_end_ns=457050378313484 wall_ns=374487 thread_cpu_ns=364573 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=flush object_id=0x7f6dbc2afd50 item_id=-1 thread_id=1563438 wall_start_ns=457050379827698 wall_end_ns=457050379830955 wall_ns=3257 thread_cpu_ns=2778 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc2afd50 item_id=-1 thread_id=1563438 wall_start_ns=457050379826824 wall_end_ns=457050380235004 wall_ns=408180 thread_cpu_ns=356185 clock_ok=1
+NATIVE_PROFILE event=id_map_close_diag stage=close object_id=0x7f6dbc2afd10 item_id=-1 thread_id=1563438 wall_start_ns=457050379824815 wall_end_ns=457050380245351 wall_ns=420536 thread_cpu_ns=368496 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050377394045 wall_end_ns=457050380282304 wall_ns=2888259 thread_cpu_ns=2819282 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_stop_rollover_builder object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050579718843 wall_end_ns=457050579721628 wall_ns=2785 thread_cpu_ns=2164 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_maintenance_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050579752997 wall_end_ns=457050579754257 wall_ns=1260 thread_cpu_ns=746 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal_schema_lock_wait object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050579761451 wall_end_ns=457050579762819 wall_ns=1368 thread_cpu_ns=915 clock_ok=1
+NATIVE_PROFILE event=rocksdb_context_close_diag stage=total object_id=0x7f6dbc6272e0 item_id=-1 thread_id=1563438 wall_start_ns=457050580105033 wall_end_ns=457050580214116 wall_ns=109083 thread_cpu_ns=108351 clock_ok=1
+NATIVE_PROFILE event=id_map_close_diag stage=close object_id=0x7f6dbc6272a0 item_id=-1 thread_id=1563438 wall_start_ns=457050580103793 wall_end_ns=457050580224127 wall_ns=120334 thread_cpu_ns=119710 clock_ok=1
+NATIVE_PROFILE event=collection_close_diag stage=internal object_id=0x7f6dbc1eadb0 item_id=-1 thread_id=1563438 wall_start_ns=457050579713538 wall_end_ns=457050580286357 wall_ns=572819 thread_cpu_ns=564982 clock_ok=1
+NATIVE_WRITE_PROFILE version=1
+NATIVE_WRITE_PROFILE stage=ffi_staging_upsert calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=ffi_doc_convert calls=4 wall_ns=9747 thread_cpu_ns=7252
+NATIVE_WRITE_PROFILE stage=ffi_result_marshal calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_write_total calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_validate calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_duplicate_check calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_prepare calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_vector_prepare calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_prepare calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_tokenize calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_group calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=scalar_prepare calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=collection_lock_wait calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=collection_lock_held calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_id_preflight calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=staging_dispatch calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=segment_lock_wait calls=4 wall_ns=139253679 thread_cpu_ns=113057489
+NATIVE_WRITE_PROFILE stage=segment_owned_upsert calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=segment_existing_upsert calls=4 wall_ns=145803704 thread_cpu_ns=119492840
+NATIVE_WRITE_PROFILE stage=fingerprint calls=4 wall_ns=4773874 thread_cpu_ns=4708710
+NATIVE_WRITE_PROFILE stage=segment_internal_insert calls=4 wall_ns=1325870 thread_cpu_ns=1280845
+NATIVE_WRITE_PROFILE stage=id_map calls=4 wall_ns=98743 thread_cpu_ns=89401
+NATIVE_WRITE_PROFILE stage=scalar_insert calls=4 wall_ns=167474 thread_cpu_ns=168479
+NATIVE_WRITE_PROFILE stage=fts_insert calls=4 wall_ns=122056 thread_cpu_ns=122265
+NATIVE_WRITE_PROFILE stage=vector_insert calls=4 wall_ns=708216 thread_cpu_ns=689865
+NATIVE_WRITE_PROFILE stage=forward_append calls=4 wall_ns=24806 thread_cpu_ns=24810
+NATIVE_WRITE_PROFILE stage=segment_block_flush calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=segment_rollover calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=forward_arrow_build calls=3 wall_ns=259339 thread_cpu_ns=259523
+NATIVE_WRITE_PROFILE stage=forward_arrow_write calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_spill calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_finish calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_accumulate calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_spill_sort calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_spill_serialize_write calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_finish_sort calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_finish_merge calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_finish_batch_write calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=idmap_batch calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=scalar_batch calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=scalar_posting_group calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=scalar_posting_encode calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=scalar_batch_write calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=fts_batch calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=vector_batch calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE stage=forward_batch calls=0 wall_ns=0 thread_cpu_ns=0
+NATIVE_WRITE_PROFILE counter=staging_batches value=0
+NATIVE_WRITE_PROFILE counter=staging_docs value=0
+NATIVE_WRITE_PROFILE counter=owned_insert_docs value=0
+NATIVE_WRITE_PROFILE counter=replacement_docs value=0
+NATIVE_WRITE_PROFILE counter=segment_rollovers value=0
+NATIVE_WRITE_PROFILE counter=segment_block_flush_attempts value=0
+NATIVE_WRITE_PROFILE counter=forward_appended_rows value=4
+NATIVE_WRITE_PROFILE counter=forward_appended_doc_memory_bytes value=3967
+NATIVE_WRITE_PROFILE counter=forward_evicted_batches value=0
+NATIVE_WRITE_PROFILE counter=forward_evicted_rows value=0
+NATIVE_WRITE_PROFILE counter=forward_evicted_record_batch_bytes value=0
+NATIVE_WRITE_PROFILE counter=fts_spill_calls value=0
+NATIVE_WRITE_PROFILE counter=fts_spill_bytes value=0
+NATIVE_WRITE_PROFILE counter=fts_finish_memory_indexers value=0
+NATIVE_WRITE_PROFILE counter=fts_finish_spill_indexers value=0
+NATIVE_WRITE_PROFILE counter=fts_finish_empty_final_buffer value=0
+NATIVE_WRITE_PROFILE counter=fts_spill_runs value=0
+NATIVE_WRITE_PROFILE counter=fts_final_buffer_estimated_bytes value=0
+NATIVE_WRITE_PROFILE counter=fts_merge_bytes_read value=0
+NATIVE_WRITE_PROFILE counter=fts_prepared_tokens value=0
+NATIVE_WRITE_PROFILE counter=fts_prepared_terms value=0
+NATIVE_WRITE_PROFILE counter=fts_grouped_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_token_fallback_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_unprepared_rows value=0
+NATIVE_WRITE_PROFILE counter=scalar_prepared_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_input_postings value=0
+NATIVE_WRITE_PROFILE counter=fts_input_positions value=0
+NATIVE_WRITE_PROFILE counter=fts_stored_positions value=0
+NATIVE_WRITE_PROFILE counter=fts_ordered_docid_fastpath_runs value=0
+NATIVE_WRITE_PROFILE counter=fts_posting_group_sorts value=0
+NATIVE_WRITE_PROFILE counter=fts_merge_postings value=0
+NATIVE_WRITE_PROFILE counter=fts_finish_batch_write_calls value=0
+NATIVE_WRITE_PROFILE counter=fts_finish_batch_write_bytes value=0
+NATIVE_WRITE_PROFILE counter=idmap_batch_calls value=0
+NATIVE_WRITE_PROFILE counter=idmap_batch_rows value=0
+NATIVE_WRITE_PROFILE counter=scalar_batch_calls value=0
+NATIVE_WRITE_PROFILE counter=scalar_batch_rows value=0
+NATIVE_WRITE_PROFILE counter=scalar_input_merge_ops value=0
+NATIVE_WRITE_PROFILE counter=scalar_grouped_merge_ops value=0
+NATIVE_WRITE_PROFILE counter=scalar_batch_write_calls value=0
+NATIVE_WRITE_PROFILE counter=scalar_batch_payload_bytes value=0
+NATIVE_WRITE_PROFILE counter=fts_batch_calls value=0
+NATIVE_WRITE_PROFILE counter=fts_batch_rows value=0
+NATIVE_WRITE_PROFILE counter=vector_batch_calls value=0
+NATIVE_WRITE_PROFILE counter=vector_batch_rows value=0
+NATIVE_WRITE_PROFILE counter=forward_batch_calls value=0
+NATIVE_WRITE_PROFILE counter=forward_batch_rows value=0
+NATIVE_WRITE_PROFILE counter=staging_batch_errors value=0
+NATIVE_WRITE_PROFILE counter=fts_group_key_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_duplicate_reuse_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_duplicate_reused_tokens value=0
+NATIVE_WRITE_PROFILE counter=fts_duplicate_reused_terms value=0
+NATIVE_WRITE_PROFILE counter=fts_duplicate_key_mismatch_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_duplicate_reuse_fallback_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_meta_prefix_reuse_rows value=0
+NATIVE_WRITE_PROFILE counter=fts_meta_prefix_reused_tokens value=0
+NATIVE_WRITE_PROFILE counter=fts_meta_prefix_reused_terms value=0
+NATIVE_WRITE_PROFILE counter=fts_lowercase_ascii_fast_tokens value=15

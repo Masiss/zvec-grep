@@ -1,0 +1,5 @@
+Diagnostic spans were added only in the task-local source copy under .tmp/build/round69-idmap-empty-source, compiled into separate diagnostic SDKs, then source files were restored from backups. Exact restored SHA-256 values:
+4e32d0253efb837ed8a553b5b6e30fed0cca013729ba1bbf72e84fc9685dc4b9  .tmp/build/round69-idmap-empty-source/src/db/collection.cc
+a38fca4cbbf096c1f5fbc7f7158159e1d3721ff5e5c6535348c722f3e60859af  .tmp/build/round69-idmap-empty-source/src/db/common/rocksdb_context.cc
+a2167c1537a3bd730f081fbe98d42de60367a911a094e9a723b5f7da48782c25  .tmp/build/round69-idmap-empty-source/src/db/index/common/id_map.cc
+f0d8ba1979f1a7eb009e0562c5aa50a810800ea49afe3087c9637cde9975fd1c  .tmp/build/round69-idmap-empty-source/src/db/index/column/inverted_column/inverted_indexer.h

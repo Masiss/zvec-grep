@@ -1,0 +1,380 @@
+{
+  "sdk_sha256": "d63969f6c9825e846f2ada5307ee32d121979d584642e5871799bd443bdfbaee",
+  "result": {
+    "files_scanned": 4309,
+    "files_added": 1,
+    "files_modified": 0,
+    "files_pending": 0,
+    "files_deleted": 0,
+    "files_unchanged": 4308,
+    "files_failed": 0,
+    "entities_created": 1,
+    "duration_micros": 555230,
+    "timings": [
+      {
+        "name": "index_scan",
+        "duration_micros": 28680,
+        "count": 4309
+      },
+      {
+        "name": "index_diff",
+        "duration_micros": 1411,
+        "count": 4309
+      },
+      {
+        "name": "index_plan",
+        "duration_micros": 30091,
+        "count": 1
+      },
+      {
+        "name": "index_delete_stale",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_read_source",
+        "duration_micros": 31,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_decode",
+        "duration_micros": 1,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_extract",
+        "duration_micros": 10,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_code_parse",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_ast_walk",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_extraction_walk",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_classify",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_kind",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_resolve",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_js_facts",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_name",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_suffix",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_signature",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_doc",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_extractors",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_script_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_entity_emission",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_markdown_structure",
+        "duration_micros": 3,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_markdown_entity_emission",
+        "duration_micros": 4,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_text_entity_emission",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_chunking",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_range_validation",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_bind_entities",
+        "duration_micros": 7,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_fragment_materialization",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_fingerprint",
+        "duration_micros": 11,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_reconcile_existing",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare",
+        "duration_micros": 79,
+        "count": 1
+      },
+      {
+        "name": "index_embedding",
+        "duration_micros": 900,
+        "count": 1
+      },
+      {
+        "name": "index_commit",
+        "duration_micros": 121380,
+        "count": 1
+      },
+      {
+        "name": "index_streaming",
+        "duration_micros": 303491,
+        "count": 1
+      },
+      {
+        "name": "index_optimize",
+        "duration_micros": 228938,
+        "count": 1
+      },
+      {
+        "name": "index_flush_fragments",
+        "duration_micros": 54709,
+        "count": 1
+      },
+      {
+        "name": "index_flush_scalars",
+        "duration_micros": 24136,
+        "count": 1
+      },
+      {
+        "name": "index_optimize_files",
+        "duration_micros": 147415,
+        "count": 1
+      },
+      {
+        "name": "index_reconcile_row_read",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_reconcile_vector_fetch",
+        "duration_micros": 0,
+        "count": 0
+      }
+    ],
+    "counters": [
+      {
+        "name": "index_prepare_source_buffer_capacity_bytes",
+        "value": 81
+      },
+      {
+        "name": "index_prepare_decode_owned_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_capacity_bytes",
+        "value": 81
+      },
+      {
+        "name": "index_prepare_extraction_entities",
+        "value": 1
+      },
+      {
+        "name": "index_prepare_extraction_fragments",
+        "value": 1
+      },
+      {
+        "name": "index_prepare_retained_capacity_bytes",
+        "value": 393
+      },
+      {
+        "name": "index_prepare_temporary_capacity_bytes",
+        "value": 608
+      },
+      {
+        "name": "index_reconcile_row_hit",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_row_miss",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_embeddings_computed",
+        "value": 1
+      },
+      {
+        "name": "index_reconcile_content_addressed_reused",
+        "value": 0
+      },
+      {
+        "name": "index_embedding_requests",
+        "value": 1
+      },
+      {
+        "name": "index_embedding_unique_inputs",
+        "value": 1
+      },
+      {
+        "name": "index_embedding_cross_file_duplicates",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_source_buffer_peak_capacity_bytes",
+        "value": 81
+      },
+      {
+        "name": "index_prepare_decode_owned_peak_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_peak_bytes",
+        "value": 81
+      },
+      {
+        "name": "index_prepare_retained_peak_capacity_bytes",
+        "value": 393
+      },
+      {
+        "name": "index_prepare_temporary_peak_capacity_bytes",
+        "value": 608
+      },
+      {
+        "name": "index_prepare_prepared_payload_peak_bytes",
+        "value": 3682
+      }
+    ],
+    "skipped_counts": {
+      "binary": 0,
+      "empty": 0,
+      "too_large": 0,
+      "unsupported": 0
+    }
+  },
+  "mcp_wall_seconds": 1.027984115,
+  "timeline_summary": {
+    "collection_close_diag": {
+      "release_delete_store": {
+        "calls": 6,
+        "wall_ns_total": 12165,
+        "thread_cpu_ns_total": 10092,
+        "wall_ns_max": 3078
+      },
+      "release_id_map": {
+        "calls": 6,
+        "wall_ns_total": 1102589,
+        "thread_cpu_ns_total": 1068761,
+        "wall_ns_max": 298108
+      },
+      "release_segment_manager": {
+        "calls": 6,
+        "wall_ns_total": 1211950,
+        "thread_cpu_ns_total": 1202027,
+        "wall_ns_max": 697615
+      },
+      "release_version_manager": {
+        "calls": 6,
+        "wall_ns_total": 38846,
+        "thread_cpu_ns_total": 36579,
+        "wall_ns_max": 8587
+      },
+      "release_writing_segment": {
+        "calls": 6,
+        "wall_ns_total": 2202379,
+        "thread_cpu_ns_total": 2190796,
+        "wall_ns_max": 1518958
+      },
+      "unsafe": {
+        "calls": 6,
+        "wall_ns_total": 4803588,
+        "thread_cpu_ns_total": 4750068,
+        "wall_ns_max": 1862238
+      }
+    },
+    "id_map_close_diag": {
+      "close": {
+        "calls": 6,
+        "wall_ns_total": 862615,
+        "thread_cpu_ns_total": 829187,
+        "wall_ns_max": 274701
+      }
+    },
+    "id_map_flush_diag": {
+      "flush": {
+        "calls": 3,
+        "wall_ns_total": 5374774,
+        "thread_cpu_ns_total": 89222,
+        "wall_ns_max": 2103607
+      }
+    },
+    "rocksdb_context_close_diag": {
+      "flush": {
+        "calls": 10,
+        "wall_ns_total": 56908,
+        "thread_cpu_ns_total": 52911,
+        "wall_ns_max": 12788
+      },
+      "total": {
+        "calls": 12,
+        "wall_ns_total": 2683121,
+        "thread_cpu_ns_total": 2636474,
+        "wall_ns_max": 377567
+      }
+    }
+  }
+}

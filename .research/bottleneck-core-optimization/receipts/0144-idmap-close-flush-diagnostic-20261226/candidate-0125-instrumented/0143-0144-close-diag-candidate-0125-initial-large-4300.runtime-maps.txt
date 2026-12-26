@@ -1,0 +1,5 @@
+7f27b8e00000-7f27b8f93000 r--p 00000000 00:26 132430220                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-native-close-flush-diagnostic-sdk/libzvec_c_api.so
+7f27b8f93000-7f27bacb0000 r-xp 00193000 00:26 132430220                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-native-close-flush-diagnostic-sdk/libzvec_c_api.so
+7f27bacb0000-7f27bb258000 r--p 01eb0000 00:26 132430220                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-native-close-flush-diagnostic-sdk/libzvec_c_api.so
+7f27bb258000-7f27bb323000 r--p 02457000 00:26 132430220                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-native-close-flush-diagnostic-sdk/libzvec_c_api.so
+7f27bb323000-7f27bb329000 rw-p 02522000 00:26 132430220                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-native-close-flush-diagnostic-sdk/libzvec_c_api.so

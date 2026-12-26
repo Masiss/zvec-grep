@@ -1,0 +1,625 @@
+{
+  "result": {
+    "files_scanned": 4310,
+    "files_added": 1,
+    "files_modified": 0,
+    "files_pending": 0,
+    "files_deleted": 0,
+    "files_unchanged": 4309,
+    "files_failed": 0,
+    "entities_created": 1,
+    "duration_micros": 782231,
+    "timings": [
+      {
+        "name": "index_scan",
+        "duration_micros": 42132,
+        "count": 4310
+      },
+      {
+        "name": "index_diff",
+        "duration_micros": 2190,
+        "count": 4310
+      },
+      {
+        "name": "index_plan",
+        "duration_micros": 44323,
+        "count": 1
+      },
+      {
+        "name": "index_delete_stale",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_read_source",
+        "duration_micros": 62,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_decode",
+        "duration_micros": 1,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_extract",
+        "duration_micros": 15,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_code_parse",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_ast_walk",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_extraction_walk",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_classify",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_kind",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_resolve",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_js_facts",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_name",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_suffix",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_signature",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_doc",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_extractors",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_script_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_entity_emission",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_markdown_structure",
+        "duration_micros": 4,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_markdown_entity_emission",
+        "duration_micros": 7,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_text_entity_emission",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_chunking",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_range_validation",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_bind_entities",
+        "duration_micros": 11,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_fragment_materialization",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_fingerprint",
+        "duration_micros": 18,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_reconcile_existing",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare",
+        "duration_micros": 441,
+        "count": 1
+      },
+      {
+        "name": "index_embedding",
+        "duration_micros": 1842,
+        "count": 1
+      },
+      {
+        "name": "index_commit",
+        "duration_micros": 173380,
+        "count": 1
+      },
+      {
+        "name": "index_streaming",
+        "duration_micros": 429593,
+        "count": 1
+      },
+      {
+        "name": "index_optimize",
+        "duration_micros": 313288,
+        "count": 1
+      },
+      {
+        "name": "index_flush_fragments",
+        "duration_micros": 104301,
+        "count": 1
+      },
+      {
+        "name": "index_flush_scalars",
+        "duration_micros": 28517,
+        "count": 1
+      },
+      {
+        "name": "index_optimize_files",
+        "duration_micros": 177728,
+        "count": 1
+      },
+      {
+        "name": "index_reconcile_row_read",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_reconcile_vector_fetch",
+        "duration_micros": 0,
+        "count": 0
+      }
+    ],
+    "counters": [
+      {
+        "name": "index_prepare_source_buffer_capacity_bytes",
+        "value": 79
+      },
+      {
+        "name": "index_prepare_decode_owned_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_capacity_bytes",
+        "value": 79
+      },
+      {
+        "name": "index_prepare_extraction_entities",
+        "value": 1
+      },
+      {
+        "name": "index_prepare_extraction_fragments",
+        "value": 1
+      },
+      {
+        "name": "index_prepare_retained_capacity_bytes",
+        "value": 390
+      },
+      {
+        "name": "index_prepare_temporary_capacity_bytes",
+        "value": 606
+      },
+      {
+        "name": "index_reconcile_row_hit",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_row_miss",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_embeddings_computed",
+        "value": 1
+      },
+      {
+        "name": "index_reconcile_content_addressed_reused",
+        "value": 0
+      },
+      {
+        "name": "index_embedding_requests",
+        "value": 1
+      },
+      {
+        "name": "index_embedding_unique_inputs",
+        "value": 1
+      },
+      {
+        "name": "index_embedding_cross_file_duplicates",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_source_buffer_peak_capacity_bytes",
+        "value": 79
+      },
+      {
+        "name": "index_prepare_decode_owned_peak_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_peak_bytes",
+        "value": 79
+      },
+      {
+        "name": "index_prepare_retained_peak_capacity_bytes",
+        "value": 390
+      },
+      {
+        "name": "index_prepare_temporary_peak_capacity_bytes",
+        "value": 606
+      },
+      {
+        "name": "index_prepare_prepared_payload_peak_bytes",
+        "value": 3674
+      }
+    ],
+    "skipped_counts": {
+      "binary": 0,
+      "empty": 0,
+      "too_large": 0,
+      "unsupported": 0
+    }
+  },
+  "mcp_wall_seconds": 1.431623844,
+  "process_delta": {
+    "cpu_user_ticks": 75,
+    "cpu_sys_ticks": 56,
+    "read_bytes": 5730304,
+    "write_bytes": 21540864,
+    "wchar": 2089997
+  },
+  "profile": {
+    "ffi_staging_upsert": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "ffi_doc_convert": {
+      "calls": 4,
+      "wall_ns": 9747,
+      "thread_cpu_ns": 7252
+    },
+    "ffi_result_marshal": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_write_total": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_validate": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_duplicate_check": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_prepare": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_vector_prepare": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_prepare": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_tokenize": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_group": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "scalar_prepare": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "collection_lock_wait": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "collection_lock_held": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_id_preflight": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "staging_dispatch": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "segment_lock_wait": {
+      "calls": 4,
+      "wall_ns": 139253679,
+      "thread_cpu_ns": 113057489
+    },
+    "segment_owned_upsert": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "segment_existing_upsert": {
+      "calls": 4,
+      "wall_ns": 145803704,
+      "thread_cpu_ns": 119492840
+    },
+    "fingerprint": {
+      "calls": 4,
+      "wall_ns": 4773874,
+      "thread_cpu_ns": 4708710
+    },
+    "segment_internal_insert": {
+      "calls": 4,
+      "wall_ns": 1325870,
+      "thread_cpu_ns": 1280845
+    },
+    "id_map": {
+      "calls": 4,
+      "wall_ns": 98743,
+      "thread_cpu_ns": 89401
+    },
+    "scalar_insert": {
+      "calls": 4,
+      "wall_ns": 167474,
+      "thread_cpu_ns": 168479
+    },
+    "fts_insert": {
+      "calls": 4,
+      "wall_ns": 122056,
+      "thread_cpu_ns": 122265
+    },
+    "vector_insert": {
+      "calls": 4,
+      "wall_ns": 708216,
+      "thread_cpu_ns": 689865
+    },
+    "forward_append": {
+      "calls": 4,
+      "wall_ns": 24806,
+      "thread_cpu_ns": 24810
+    },
+    "segment_block_flush": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "segment_rollover": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "forward_arrow_build": {
+      "calls": 3,
+      "wall_ns": 259339,
+      "thread_cpu_ns": 259523
+    },
+    "forward_arrow_write": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_spill": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_finish": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_accumulate": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_spill_sort": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_spill_serialize_write": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_finish_sort": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_finish_merge": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_finish_batch_write": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "idmap_batch": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "scalar_batch": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "scalar_posting_group": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "scalar_posting_encode": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "scalar_batch_write": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "fts_batch": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "vector_batch": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    },
+    "forward_batch": {
+      "calls": 0,
+      "wall_ns": 0,
+      "thread_cpu_ns": 0
+    }
+  },
+  "segment_flush_stages": {
+    "id_map": {
+      "calls": 3,
+      "wall_ns": 6154723,
+      "thread_cpu_ns": 217371
+    },
+    "inverted_indexers": {
+      "calls": 3,
+      "wall_ns": 81240245,
+      "thread_cpu_ns": 975986
+    }
+  },
+  "storage_opened": {
+    "schema": "zg-index-resource-v1",
+    "event": "storage_opened",
+    "pid": 1563427,
+    "elapsed_us": 196356,
+    "timestamp_unix_ms": 1798287694324,
+    "details": {
+      "elapsed_us": 40904,
+      "fresh_generation": false,
+      "storage_is_empty": false
+    },
+    "process": {
+      "status": {
+        "VmHWM": 80120,
+        "VmRSS": 80120,
+        "RssAnon": 28524,
+        "RssFile": 51596,
+        "RssShmem": 0,
+        "VmSwap": 0,
+        "Threads": 88
+      },
+      "io": {
+        "rchar": 1535488,
+        "wchar": 51121,
+        "syscr": 1547,
+        "syscw": 1197,
+        "read_bytes": 12455936,
+        "write_bytes": 913408,
+        "cancelled_write_bytes": 0
+      },
+      "allocator": {
+        "in_use_bytes": 7713056,
+        "free_retained_bytes": 4984544,
+        "mmap_bytes": 11063296,
+        "keep_cost_bytes": 133216,
+        "arena_bytes": 12697600
+      },
+      "smaps_rollup": {
+        "Rss": 80120,
+        "Pss": 61574,
+        "Pss_Anon": 28524,
+        "Pss_File": 33050,
+        "Pss_Shmem": 0,
+        "Shared_Clean": 32948,
+        "Shared_Dirty": 0,
+        "Private_Clean": 18648,
+        "Private_Dirty": 28524,
+        "Anonymous": 28524,
+        "AnonHugePages": 0,
+        "Swap": 0,
+        "SwapPss": 0
+      },
+      "mappings": {
+        "anonymous": 27140096,
+        "code": 53714944,
+        "kernel": 16384,
+        "native_index": 1171456
+      }
+    }
+  },
+  "resource_profile_path": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0144-idmap-close-flush-diagnostic-20261226/close-internal/candidate-0125-instrumented/profiles/0143-0144-close-internal-candidate-0125-incremental-close-internal-index-resources.jsonl",
+  "sdk_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round77-native-close-internal-diagnostic-sdk",
+  "sdk_sha256": "c2c21aa2bbef8df55859a99de350df90b7f97fb9e099fecabe777dbbcd420318",
+  "binary_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg",
+  "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe"
+}

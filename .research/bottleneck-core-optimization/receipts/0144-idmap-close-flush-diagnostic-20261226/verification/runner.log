@@ -1,0 +1,679 @@
+components=4300 files=4307 generated_bytes=10892690
+{
+  "sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-native-close-flush-diagnostic-sdk",
+  "sdk_sha256": "10a2da02ccf97ab47f255001bfc935e6abe8484a85ca9e1464129d7c49f114ef",
+  "initial_result": {
+    "files_scanned": 4307,
+    "files_added": 4307,
+    "files_modified": 0,
+    "files_pending": 0,
+    "files_deleted": 0,
+    "files_unchanged": 0,
+    "files_failed": 0,
+    "entities_created": 43013,
+    "duration_micros": 4138292,
+    "timings": [
+      {
+        "name": "index_scan",
+        "duration_micros": 28025,
+        "count": 4307
+      },
+      {
+        "name": "index_diff",
+        "duration_micros": 1280,
+        "count": 4307
+      },
+      {
+        "name": "index_plan",
+        "duration_micros": 29365,
+        "count": 1
+      },
+      {
+        "name": "index_delete_stale",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_read_source",
+        "duration_micros": 466493,
+        "count": 4307
+      },
+      {
+        "name": "index_prepare_decode",
+        "duration_micros": 948,
+        "count": 4307
+      },
+      {
+        "name": "index_prepare_extract",
+        "duration_micros": 427076,
+        "count": 4307
+      },
+      {
+        "name": "index_prepare_code_parse",
+        "duration_micros": 105416,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_ast_walk",
+        "duration_micros": 214245,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_extraction_walk",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_classify",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_scan",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_kind",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_resolve",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_js_facts",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_name",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_suffix",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_signature",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_doc",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_walk_extractors",
+        "duration_micros": 0,
+        "count": 4306
+      },
+      {
+        "name": "index_prepare_code_script_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_entity_emission",
+        "duration_micros": 83523,
+        "count": 4307
+      },
+      {
+        "name": "index_prepare_markdown_structure",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_markdown_entity_emission",
+        "duration_micros": 0,
+        "count": 4307
+      },
+      {
+        "name": "index_prepare_text_entity_emission",
+        "duration_micros": 0,
+        "count": 43013
+      },
+      {
+        "name": "index_prepare_chunking",
+        "duration_micros": 1272,
+        "count": 43013
+      },
+      {
+        "name": "index_prepare_range_validation",
+        "duration_micros": 10,
+        "count": 43013
+      },
+      {
+        "name": "index_prepare_bind_entities",
+        "duration_micros": 79275,
+        "count": 43013
+      },
+      {
+        "name": "index_prepare_fragment_materialization",
+        "duration_micros": 1461,
+        "count": 43013
+      },
+      {
+        "name": "index_prepare_fingerprint",
+        "duration_micros": 115113,
+        "count": 43013
+      },
+      {
+        "name": "index_prepare_reconcile_existing",
+        "duration_micros": 1,
+        "count": 0
+      },
+      {
+        "name": "index_prepare",
+        "duration_micros": 1200246,
+        "count": 4307
+      },
+      {
+        "name": "index_embedding",
+        "duration_micros": 238509,
+        "count": 43013
+      },
+      {
+        "name": "index_commit",
+        "duration_micros": 2543311,
+        "count": 135
+      },
+      {
+        "name": "index_streaming",
+        "duration_micros": 1802121,
+        "count": 1
+      },
+      {
+        "name": "index_optimize",
+        "duration_micros": 2260674,
+        "count": 1
+      },
+      {
+        "name": "index_flush_fragments",
+        "duration_micros": 149370,
+        "count": 1
+      },
+      {
+        "name": "index_flush_scalars",
+        "duration_micros": 127912,
+        "count": 1
+      },
+      {
+        "name": "index_forced_seal_fragments",
+        "duration_micros": 1378144,
+        "count": 1
+      },
+      {
+        "name": "index_forced_build_fragment_indexes",
+        "duration_micros": 115,
+        "count": 1
+      },
+      {
+        "name": "index_forced_seal_scalars",
+        "duration_micros": 496914,
+        "count": 1
+      },
+      {
+        "name": "index_forced_build_scalar_indexes",
+        "duration_micros": 220,
+        "count": 1
+      },
+      {
+        "name": "index_reconcile_row_read",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_reconcile_vector_fetch",
+        "duration_micros": 0,
+        "count": 0
+      }
+    ],
+    "counters": [
+      {
+        "name": "index_prepare_source_buffer_capacity_bytes",
+        "value": 5390
+      },
+      {
+        "name": "index_prepare_decode_owned_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_capacity_bytes",
+        "value": 2594
+      },
+      {
+        "name": "index_prepare_extraction_entities",
+        "value": 10
+      },
+      {
+        "name": "index_prepare_extraction_fragments",
+        "value": 10
+      },
+      {
+        "name": "index_prepare_retained_capacity_bytes",
+        "value": 7613
+      },
+      {
+        "name": "index_prepare_temporary_capacity_bytes",
+        "value": 3491
+      },
+      {
+        "name": "index_budget_resident_bytes",
+        "value": 347073
+      },
+      {
+        "name": "index_budget_ceiling_bytes",
+        "value": 1073741824
+      },
+      {
+        "name": "index_reconcile_row_hit",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_row_miss",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_embeddings_computed",
+        "value": 43013
+      },
+      {
+        "name": "index_reconcile_content_addressed_reused",
+        "value": 0
+      },
+      {
+        "name": "index_embedding_requests",
+        "value": 43013
+      },
+      {
+        "name": "index_embedding_unique_inputs",
+        "value": 43013
+      },
+      {
+        "name": "index_embedding_cross_file_duplicates",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_source_buffer_peak_capacity_bytes",
+        "value": 5390
+      },
+      {
+        "name": "index_prepare_decode_owned_peak_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_peak_bytes",
+        "value": 2746
+      },
+      {
+        "name": "index_prepare_retained_peak_capacity_bytes",
+        "value": 7889
+      },
+      {
+        "name": "index_prepare_temporary_peak_capacity_bytes",
+        "value": 3776
+      },
+      {
+        "name": "index_prepare_prepared_payload_peak_bytes",
+        "value": 34418
+      },
+      {
+        "name": "index_budget_resident_pre_drain_peak_bytes",
+        "value": 3405063
+      }
+    ],
+    "skipped_counts": {
+      "binary": 0,
+      "empty": 0,
+      "too_large": 0,
+      "unsupported": 0
+    }
+  },
+  "incremental_result": {
+    "files_scanned": 4308,
+    "files_added": 1,
+    "files_modified": 0,
+    "files_pending": 0,
+    "files_deleted": 0,
+    "files_unchanged": 4307,
+    "files_failed": 0,
+    "entities_created": 1,
+    "duration_micros": 371503,
+    "timings": [
+      {
+        "name": "index_scan",
+        "duration_micros": 21343,
+        "count": 4308
+      },
+      {
+        "name": "index_diff",
+        "duration_micros": 1102,
+        "count": 4308
+      },
+      {
+        "name": "index_plan",
+        "duration_micros": 22446,
+        "count": 1
+      },
+      {
+        "name": "index_delete_stale",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_read_source",
+        "duration_micros": 31,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_decode",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_extract",
+        "duration_micros": 9,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_code_parse",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_ast_walk",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_extraction_walk",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_classify",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_kind",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_resolve",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_js_facts",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_name",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_suffix",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_signature",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_doc",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_walk_extractors",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_script_scan",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare_code_entity_emission",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_markdown_structure",
+        "duration_micros": 2,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_markdown_entity_emission",
+        "duration_micros": 4,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_text_entity_emission",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_chunking",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_range_validation",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_bind_entities",
+        "duration_micros": 7,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_fragment_materialization",
+        "duration_micros": 0,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_fingerprint",
+        "duration_micros": 10,
+        "count": 1
+      },
+      {
+        "name": "index_prepare_reconcile_existing",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_prepare",
+        "duration_micros": 82,
+        "count": 1
+      },
+      {
+        "name": "index_embedding",
+        "duration_micros": 1265,
+        "count": 1
+      },
+      {
+        "name": "index_commit",
+        "duration_micros": 134799,
+        "count": 1
+      },
+      {
+        "name": "index_streaming",
+        "duration_micros": 294649,
+        "count": 1
+      },
+      {
+        "name": "index_optimize",
+        "duration_micros": 56061,
+        "count": 1
+      },
+      {
+        "name": "index_flush_fragments",
+        "duration_micros": 32963,
+        "count": 1
+      },
+      {
+        "name": "index_flush_scalars",
+        "duration_micros": 20963,
+        "count": 1
+      },
+      {
+        "name": "index_reconcile_row_read",
+        "duration_micros": 0,
+        "count": 0
+      },
+      {
+        "name": "index_reconcile_vector_fetch",
+        "duration_micros": 0,
+        "count": 0
+      }
+    ],
+    "counters": [
+      {
+        "name": "index_prepare_source_buffer_capacity_bytes",
+        "value": 65
+      },
+      {
+        "name": "index_prepare_decode_owned_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_capacity_bytes",
+        "value": 65
+      },
+      {
+        "name": "index_prepare_extraction_entities",
+        "value": 1
+      },
+      {
+        "name": "index_prepare_extraction_fragments",
+        "value": 1
+      },
+      {
+        "name": "index_prepare_retained_capacity_bytes",
+        "value": 366
+      },
+      {
+        "name": "index_prepare_temporary_capacity_bytes",
+        "value": 586
+      },
+      {
+        "name": "index_reconcile_row_hit",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_row_miss",
+        "value": 0
+      },
+      {
+        "name": "index_reconcile_embeddings_computed",
+        "value": 1
+      },
+      {
+        "name": "index_reconcile_content_addressed_reused",
+        "value": 0
+      },
+      {
+        "name": "index_embedding_requests",
+        "value": 1
+      },
+      {
+        "name": "index_embedding_unique_inputs",
+        "value": 1
+      },
+      {
+        "name": "index_embedding_cross_file_duplicates",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_source_buffer_peak_capacity_bytes",
+        "value": 65
+      },
+      {
+        "name": "index_prepare_decode_owned_peak_capacity_bytes",
+        "value": 0
+      },
+      {
+        "name": "index_prepare_text_source_peak_bytes",
+        "value": 65
+      },
+      {
+        "name": "index_prepare_retained_peak_capacity_bytes",
+        "value": 366
+      },
+      {
+        "name": "index_prepare_temporary_peak_capacity_bytes",
+        "value": 586
+      },
+      {
+        "name": "index_prepare_prepared_payload_peak_bytes",
+        "value": 3606
+      }
+    ],
+    "skipped_counts": {
+      "binary": 0,
+      "empty": 0,
+      "too_large": 0,
+      "unsupported": 0
+    }
+  },
+  "initial_timeline": {
+    "id_map_close_diag": {
+      "calls": 5,
+      "wall_ns_total": 642202,
+      "thread_cpu_ns_total": 565168,
+      "wall_ns_max": 305031
+    },
+    "id_map_flush_diag": {
+      "calls": 4,
+      "wall_ns_total": 102253297,
+      "thread_cpu_ns_total": 70339798,
+      "wall_ns_max": 48809719
+    },
+    "rocksdb_context_close_diag": {
+      "calls": 14,
+      "wall_ns_total": 5360012,
+      "thread_cpu_ns_total": 2450552,
+      "wall_ns_max": 5287421
+    }
+  },
+  "incremental_timeline": {
+    "id_map_close_diag": {
+      "calls": 6,
+      "wall_ns_total": 777874,
+      "thread_cpu_ns_total": 621189,
+      "wall_ns_max": 315136
+    },
+    "id_map_flush_diag": {
+      "calls": 3,
+      "wall_ns_total": 3882323,
+      "thread_cpu_ns_total": 78873,
+      "wall_ns_max": 1336599
+    },
+    "rocksdb_context_close_diag": {
+      "calls": 10,
+      "wall_ns_total": 56892,
+      "thread_cpu_ns_total": 50877,
+      "wall_ns_max": 14864
+    }
+  }
+}

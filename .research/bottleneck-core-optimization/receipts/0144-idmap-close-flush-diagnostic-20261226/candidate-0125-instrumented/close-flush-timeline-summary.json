@@ -1,0 +1,554 @@
+{
+  "initial": {
+    "summary": {
+      "id_map_close_diag": {
+        "calls": 5,
+        "wall_ns_total": 642202,
+        "thread_cpu_ns_total": 565168,
+        "wall_ns_max": 305031
+      },
+      "id_map_flush_diag": {
+        "calls": 4,
+        "wall_ns_total": 102253297,
+        "thread_cpu_ns_total": 70339798,
+        "wall_ns_max": 48809719
+      },
+      "rocksdb_context_close_diag": {
+        "calls": 14,
+        "wall_ns_total": 5360012,
+        "thread_cpu_ns_total": 2450552,
+        "wall_ns_max": 5287421
+      }
+    },
+    "events": [
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7f27903a8a30",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456164128213139",
+        "wall_end_ns": "456164177022858",
+        "wall_ns": "48809719",
+        "thread_cpu_ns": "34273022",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7f279002a5d0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456164187534020",
+        "wall_end_ns": "456164189071941",
+        "wall_ns": "1537921",
+        "thread_cpu_ns": "39763",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7f2790364230",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456164221740805",
+        "wall_end_ns": "456164268710054",
+        "wall_ns": "46969249",
+        "thread_cpu_ns": "33389426",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7f27901640b0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456164305684450",
+        "wall_end_ns": "456164310620858",
+        "wall_ns": "4936408",
+        "thread_cpu_ns": "2637587",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f2790373a20",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166368524585",
+        "wall_end_ns": "456166368537009",
+        "wall_ns": "12424",
+        "thread_cpu_ns": "11188",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f2790158f40",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166368809388",
+        "wall_end_ns": "456166368818893",
+        "wall_ns": "9505",
+        "thread_cpu_ns": "9093",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f27901640f0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166369438034",
+        "wall_end_ns": "456166369439490",
+        "wall_ns": "1456",
+        "thread_cpu_ns": "1210",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7f27901640b0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166369436850",
+        "wall_end_ns": "456166369528251",
+        "wall_ns": "91401",
+        "thread_cpu_ns": "90767",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f2790463ca0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166370132457",
+        "wall_end_ns": "456166370140146",
+        "wall_ns": "7689",
+        "thread_cpu_ns": "6685",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f27900b1cb0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166370325626",
+        "wall_end_ns": "456166370330753",
+        "wall_ns": "5127",
+        "thread_cpu_ns": "4785",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f279002a610",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166370616268",
+        "wall_end_ns": "456166370617809",
+        "wall_ns": "1541",
+        "thread_cpu_ns": "1306",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7f279002a5d0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166370615490",
+        "wall_end_ns": "456166370709625",
+        "wall_ns": "94135",
+        "thread_cpu_ns": "93715",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f27900ca330",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166371123437",
+        "wall_end_ns": "456166371127601",
+        "wall_ns": "4164",
+        "thread_cpu_ns": "3884",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f279034d180",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166371273181",
+        "wall_end_ns": "456166371277457",
+        "wall_ns": "4276",
+        "thread_cpu_ns": "3995",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f2790364270",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166371673565",
+        "wall_end_ns": "456166371674706",
+        "wall_ns": "1141",
+        "thread_cpu_ns": "916",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7f2790364230",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166371672700",
+        "wall_end_ns": "456166371759207",
+        "wall_ns": "86507",
+        "thread_cpu_ns": "86015",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f279057b310",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166372310787",
+        "wall_end_ns": "456166372318568",
+        "wall_ns": "7781",
+        "thread_cpu_ns": "7424",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f27905aa360",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166372551202",
+        "wall_end_ns": "456166377838623",
+        "wall_ns": "5287421",
+        "thread_cpu_ns": "2383625",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f27903a2f30",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166378333439",
+        "wall_end_ns": "456166378342083",
+        "wall_ns": "8644",
+        "thread_cpu_ns": "8276",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f2790562fc0",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166379102604",
+        "wall_end_ns": "456166379106461",
+        "wall_ns": "3857",
+        "thread_cpu_ns": "3475",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7f27903a8a70",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166403710319",
+        "wall_end_ns": "456166403715305",
+        "wall_ns": "4986",
+        "thread_cpu_ns": "4690",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7f27903a8a30",
+        "item_id": "-1",
+        "thread_id": "1175871",
+        "wall_start_ns": "456166403708479",
+        "wall_end_ns": "456166404013510",
+        "wall_ns": "305031",
+        "thread_cpu_ns": "230925",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7f2790249690",
+        "item_id": "-1",
+        "thread_id": "1175865",
+        "wall_start_ns": "456166541859681",
+        "wall_end_ns": "456166541924809",
+        "wall_ns": "65128",
+        "thread_cpu_ns": "63746",
+        "clock_ok": "1"
+      }
+    ]
+  },
+  "incremental_after_restart": {
+    "summary": {
+      "id_map_close_diag": {
+        "calls": 6,
+        "wall_ns_total": 777874,
+        "thread_cpu_ns_total": 621189,
+        "wall_ns_max": 315136
+      },
+      "id_map_flush_diag": {
+        "calls": 3,
+        "wall_ns_total": 3882323,
+        "thread_cpu_ns_total": 78873,
+        "wall_ns_max": 1336599
+      },
+      "rocksdb_context_close_diag": {
+        "calls": 10,
+        "wall_ns_total": 56892,
+        "thread_cpu_ns_total": 50877,
+        "wall_ns_max": 14864
+      }
+    },
+    "events": [
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7fc4b007d010",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167054855426",
+        "wall_end_ns": "456167054924481",
+        "wall_ns": "69055",
+        "thread_cpu_ns": "67378",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b1384850",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167384204481",
+        "wall_end_ns": "456167384212215",
+        "wall_ns": "7734",
+        "thread_cpu_ns": "6007",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b01ff3b0",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167472437402",
+        "wall_end_ns": "456167473714382",
+        "wall_ns": "1276980",
+        "thread_cpu_ns": "34902",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b00af950",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167479020272",
+        "wall_end_ns": "456167480356871",
+        "wall_ns": "1336599",
+        "thread_cpu_ns": "31311",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_flush_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b0033be0",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167493296160",
+        "wall_end_ns": "456167494564904",
+        "wall_ns": "1268744",
+        "thread_cpu_ns": "12660",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b12e1d90",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167651327232",
+        "wall_end_ns": "456167651342096",
+        "wall_ns": "14864",
+        "thread_cpu_ns": "13039",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b05a1b00",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167651650944",
+        "wall_end_ns": "456167651660921",
+        "wall_ns": "9977",
+        "thread_cpu_ns": "9481",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b0033c20",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167652226143",
+        "wall_end_ns": "456167652227866",
+        "wall_ns": "1723",
+        "thread_cpu_ns": "1466",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7fc4b0033be0",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167652224833",
+        "wall_end_ns": "456167652339487",
+        "wall_ns": "114654",
+        "thread_cpu_ns": "113935",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b007d050",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167652682901",
+        "wall_end_ns": "456167652684429",
+        "wall_ns": "1528",
+        "thread_cpu_ns": "1286",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7fc4b007d010",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167652681888",
+        "wall_end_ns": "456167652773801",
+        "wall_ns": "91913",
+        "thread_cpu_ns": "91439",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b0ca5020",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167652803396",
+        "wall_end_ns": "456167652808152",
+        "wall_ns": "4756",
+        "thread_cpu_ns": "4471",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b00af990",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167653018043",
+        "wall_end_ns": "456167653019483",
+        "wall_ns": "1440",
+        "thread_cpu_ns": "1187",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7fc4b00af950",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167653017124",
+        "wall_end_ns": "456167653121053",
+        "wall_ns": "103929",
+        "thread_cpu_ns": "103225",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b0c6ce50",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167653149334",
+        "wall_end_ns": "456167653157140",
+        "wall_ns": "7806",
+        "thread_cpu_ns": "7497",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b129a2b0",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167653409711",
+        "wall_end_ns": "456167653414796",
+        "wall_ns": "5085",
+        "thread_cpu_ns": "4698",
+        "clock_ok": "1"
+      },
+      {
+        "event": "rocksdb_context_close_diag",
+        "stage": "flush",
+        "object_id": "0x7fc4b01ff3f0",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167654239707",
+        "wall_end_ns": "456167654241686",
+        "wall_ns": "1979",
+        "thread_cpu_ns": "1745",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7fc4b01ff3b0",
+        "item_id": "-1",
+        "thread_id": "1177140",
+        "wall_start_ns": "456167654238781",
+        "wall_end_ns": "456167654553917",
+        "wall_ns": "315136",
+        "thread_cpu_ns": "163547",
+        "clock_ok": "1"
+      },
+      {
+        "event": "id_map_close_diag",
+        "stage": "close",
+        "object_id": "0x7fc4b0568880",
+        "item_id": "-1",
+        "thread_id": "1177144",
+        "wall_start_ns": "456167770759103",
+        "wall_end_ns": "456167770842290",
+        "wall_ns": "83187",
+        "thread_cpu_ns": "81665",
+        "clock_ok": "1"
+      }
+    ]
+  }
+}
