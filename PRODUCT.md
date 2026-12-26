@@ -1,6 +1,6 @@
 # ZVEC-GREP Product Specification
 
-Status: **canonical product specification**; reviewed against current source on 2026-12-26.
+Status: **canonical product specification**; reviewed against current source on 2026-12-27.
 Scope: the independent, Rust-native ZVEC-GREP product in this repository.
 Change control: product-level behavior changes require updating this document. User-observable behavior is described in [`DESIGN.md`](DESIGN.md), implementation ownership in [`ARCHITECTURE.md`](ARCHITECTURE.md), engineering obligations in [`ENGINEERING.md`](ENGINEERING.md), and performance evidence/qualification in [`PERFORMANCE.md`](PERFORMANCE.md). The five canonical overviews govern their respective concerns; detailed invariants live in [`docs/specifications/`](docs/specifications/README.md) and durable decisions in [`docs/decisions/`](docs/decisions/README.md).
 
@@ -143,13 +143,13 @@ Products built from these specifications must meet the following observable qual
 
 - Results must refer to real workspace files/ranges and preserve source provenance; missing or stale files must be reported as explicit gaps/status, not fabricated matches.
 - Indexing must be lossless with respect to scan coverage: any file accepted by scan rules is either indexed, left unchanged, or reported as failed/skipped with a reason.
-- Index publication must be atomic from readers' perspective: readers observe the previous complete generation or the new complete generation, never a half-written index.
+- Full builds and rebuilds publish atomically from readers' perspective: readers observe the previous complete generation or the new complete generation, never a half-written index. Incremental refresh mutates the active generation in place under exclusive writer admission and excludes readers during mutation; it does not publish a replacement generation or promise rollback.
 - Ranking and tie-breaking must be deterministic for identical inputs and index state.
 - Authorization and scope checks must happen before remote model use or workspace mutation.
 
 ### 5.2 Reliability and recovery
 
-- A crash or cancellation during indexing must leave the previous published index readable and recoverable; stale staging/temporary state must be cleaned or safely ignored.
+- Full build/rebuild crash or cancellation before manifest commit preserves the previous published generation; interrupted publication is recovered through the durable build record or fails closed. Incremental refresh is in-place and may leave partial native/WAL state after failure or cancellation. Recover WAL before reuse; if recovery cannot establish a usable store, return a typed error or recovery/freshness status. A failed pass must not report success. After safe recovery, a subsequent successful refresh converges to current workspace state; previous-generation rollback is not required for incremental refresh.
 - A malformed, outdated, or partially written index must fail with a typed, actionable error or trigger the documented rebuild path.
 - Concurrent CLI, daemon, MCP, watcher, and direct requests must not corrupt shared workspace state. Mutable index ownership is serialized per workspace; reads use safe snapshots or engine-mediated sessions.
 - Daemon restart is safe for persisted state; in-memory prompts/jobs/caches are explicitly ephemeral.

@@ -139,6 +139,38 @@ async fn first_search_recovers_interrupted_incremental_wal() {
 }
 
 #[tokio::test]
+async fn recovered_incremental_wal_allows_subsequent_write_and_reopen() {
+    let _serial = WAL_RECOVERY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let fixture = Fixture::new();
+    let (_manifest, mut options) = fixture.publish();
+    interrupt_incremental_write(&fixture);
+
+    options.routes[0].query = "vineyard".into();
+    let indexing = WorkspaceIndexService::new();
+    let models = ModelRuntimeManager::new();
+    let recovered_cache = cache();
+    let recovered = context(&indexing, &models, &options, Some(&recovered_cache), false)
+        .await
+        .expect("recover the interrupted WAL before serving the query");
+    assert_eq!(recovered.items.len(), 1);
+    recovered_cache.close();
+
+    let (write_lock, storage) =
+        write_unclosed_text(&fixture.layout, &fixture.storage_home, "currant");
+    storage.close().expect("close subsequent incremental write");
+    drop(write_lock);
+    options.routes[0].query = "currant".into();
+    let reopened_cache = cache();
+    let reopened = context(&indexing, &models, &options, Some(&reopened_cache), false)
+        .await
+        .expect("reopen after a subsequent write");
+    assert_eq!(reopened.items.len(), 1, "subsequent write is queryable");
+    reopened_cache.close();
+}
+
+#[tokio::test]
 async fn first_status_recovers_interrupted_incremental_wal() {
     let _serial = WAL_RECOVERY_TEST_LOCK
         .lock()

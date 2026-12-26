@@ -1,6 +1,6 @@
 # ZVEC-GREP Design and User Behavior
 
-Status: **canonical user-observable design**; reviewed against source and subsystem specifications on 2026-12-26.
+Status: **canonical user-observable design**; reviewed against source and subsystem specifications on 2026-12-27.
 Authority: [`PRODUCT.md`](PRODUCT.md) defines product intent and commitments. This document describes how people and agents experience those commitments. [`ARCHITECTURE.md`](ARCHITECTURE.md) owns implementation boundaries; [`ENGINEERING.md`](ENGINEERING.md) owns change and verification obligations; [`PERFORMANCE.md`](PERFORMANCE.md) owns measurements and qualification state. Detailed contracts live in [`docs/specifications/`](docs/specifications/README.md).
 
 ## 1. Reading behavior and status
@@ -68,7 +68,7 @@ The user-visible lifecycle is:
 1. Discover/select files under the workspace's scan and ignore policy.
 2. Extract text and supported structural metadata; invoke a model only for routes requiring one.
 3. Build or update the index through the engine's single-writer coordination.
-4. Publish/recover according to the operation: staged publication for full rebuilds and a distinct WAL-backed in-place path for incremental mutation.
+4. Publish/recover by path: full builds and rebuilds stage a new generation and expose it atomically at manifest commit; incremental refresh holds exclusive writer admission and mutates in place with WAL recovery, without previous-generation rollback. Readers are excluded during mutation. Safe recovery may leave partial but structurally usable mutation results that a later successful refresh must converge; failed or unsafe recovery returns an error/status instead of a healthy-looking success.
 5. Serve reads under the selected freshness policy; explicit refresh/rebuild and watcher-driven updates converge through the same workspace ownership rules.
 
 A successful command means the operation returned according to its contract. It does not imply that every source file was indexable, that an index is production-qualified, or that a stale view was refreshed unless the requested freshness policy requires it. Status/readiness checks are diagnostics, not substitutes for query, recovery or integrity tests.
@@ -79,7 +79,7 @@ A successful command means the operation returned according to its contract. It 
 - Local processing is the default product posture. Direct lexical search needs no model. Remote embedding/generation requires the relevant configured capability and explicit authorization; model artifact downloads follow catalog/integrity/cache policy and do not imply permission to send source remotely. Requests must respect grant/revoke, secret-redaction and scope checks.
 - Errors identify the failed operation and preserve typed causes at the engine boundary. Adapters may map errors for their interface, but should not turn authorization, incompatible format, corruption or provider failures into success-shaped empty results.
 - Compatibility is explicit for CLI/MCP schemas, configuration and persisted formats. Existing index formats are not silently migrated or rebuilt merely because a newer implementation exists.
-- Recovery guarantees are path-specific. Full rebuild publication, incremental writes, WAL recovery, daemon restart and later writes have separate tests and claims; see [`indexing-storage.md`](docs/specifications/subsystems/indexing-storage.md).
+- Recovery guarantees are path-specific. Full rebuild publication keeps the prior generation until manifest commit. Incremental writes mutate in place, exclude readers during the pass, and rely on WAL recovery plus a later successful refresh for convergence. If storage cannot be recovered safely, return a typed error or recovery/freshness status; do not serve it as healthy or report a successful refresh. See [`indexing-storage.md`](docs/specifications/subsystems/indexing-storage.md).
 
 ## 7. Current behavior and qualification boundary
 

@@ -16,7 +16,7 @@ Sources of truth: [`PRODUCT.md`](../../PRODUCT.md) and [`DESIGN.md`](../../DESIG
 | Unit/module | Pure domain rules, parsing/ranking/extraction helpers, error mapping, config precedence | `cargo test -p ...` module tests, property/fixture cases |
 | Integration (Rust/workspace) | Engine operations on temp workspaces, index persistence/recovery, context/ranking, models with fixtures, daemon/CLI/MCP flows | Workspace test binaries; serial execution where process-wide native locks require it |
 | Contract/compat | Public engine API, JSON/MCP schemas, daemon protocol, CLI machine output, config/auth/persisted schema compatibility | Typed round-trip tests, `compat/` fixtures, golden/schema tests |
-| Concurrency/recovery | One-writer ownership, readers during refresh, cancellation/crash recovery, daemon restart/job loss, lock cleanup | Multi-process/thread integration tests, fault injection, temporary workspaces |
+| Concurrency/recovery | One-writer ownership, readers during refresh, full-build publication recovery, incremental WAL recovery plus later convergence, daemon restart/job loss, lock cleanup | Multi-process/thread integration tests, fault injection, temporary workspaces |
 | Native SDK/FFI | Pinned zvec build, ABI/handle behavior, storage/native lifecycle | `native/build.sh`, `native/verify.sh`, native/C API tests, documented container/toolchain |
 | Real model/runtime | Model2Vec CPU, ORT/Transformers, llama.cpp CPU/GPU, authorization/network paths | Ignored real-model tests via CI/manual qualified workflow, recorded model/cache/runtime evidence |
 | Packaging/release scripts | Launcher/npm/package assembly, ORT runtime staging, linkage/ABI, CLI smoke | Package workflows, scripts tests (e.g. npm local/meta/install), platform baseline images |

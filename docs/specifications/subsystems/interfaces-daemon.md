@@ -83,7 +83,7 @@ Expose the engine's typed operations through user and agent interfaces while cen
 - Bad CLI args / malformed protocol / invalid MCP tool input → typed invalid-input response or documented exit code before opening storage/models.
 - Daemon unavailable/version mismatch → actionable client error/upgrade path; no silent fallback to a different workspace or stale daemon protocol.
 - Workspace busy/job conflict → typed busy/queued/cancelled state per contract; no concurrent mutation.
-- Job failure/cancellation → terminal job state with error/cancel reason; previous index generation remains valid; runtime remains usable unless poisoned.
+- Job failure/cancellation → terminal job state with error/cancel reason. A failed full build/rebuild before publication keeps the previous generation; an interrupted incremental pass may leave partial native/WAL state and has no rollback guarantee. Recovery failures remain errors/status, and a later successful refresh converges incremental state; runtime remains usable unless poisoned.
 - Client disconnect/shutdown → cancel unowned work, release session/runtime resources, keep persisted state consistent.
 - Installer migration failure → leave existing package/runtime usable, report details; never delete unrelated agent configuration.
 

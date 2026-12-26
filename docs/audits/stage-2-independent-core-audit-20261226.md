@@ -194,3 +194,15 @@ Each row is a source-level `#[ignore]` attribute at the pinned candidate; “ign
 | [`crates/zg-engine/tests/round17_legacy_hnsw_readonly.rs:128`](../../crates/zg-engine/tests/round17_legacy_hnsw_readonly.rs#L128) | `read_only_open_query_close_legacy_hnsw` | manual or controlled probe |
 | [`crates/zg-engine/tests/runtime_starvation.rs:164`](../../crates/zg-engine/tests/runtime_starvation.rs#L164) | `real_workspaces_co_resident` | real workspace fixtures required |
 | [`crates/zg-llama-native/src/tests.rs:99`](../../crates/zg-llama-native/src/tests.rs#L99) | `real_cpu_plugin_ignores_gpu_override` | explicit fixture/environment required |
+
+
+## Stage 3 disposition update — 2026-12-27
+
+The owner decision for F1 is recorded by the active Stage 3 request: incremental indexing requires recoverability and eventual convergence, not rollback to the previous generation. Full build/rebuild retains staged construction and atomic manifest publication. Canonical contracts are being reconciled accordingly; source-level recovery already holds workspace admission, runs native WAL recovery before serving reads/writes, and propagates recovery errors. The new `recovered_incremental_wal_allows_subsequent_write_and_reopen` integration regression passes with the exact 0125 SDK; normal add/modify/delete/rename convergence remains covered by the existing engine integration suites.
+
+- **F1 — resolved product decision; implementation evidence under qualification.** Incremental failure may leave partial native/WAL state; no prior-generation rollback is promised. Safe recovery and a subsequent successful refresh converge to workspace state. Unsafe or failed recovery must return a typed error/status, not a healthy success.
+- **F2 — remediated** in `28de3a97` (`fix(native): retain cache locks through descendants`). POSIX SIGTERM/SIGKILL descendant-contender regressions pass. Windows Job Object implementation is present; Windows runtime qualification remains outstanding.
+- **F3 — remediated** in `47d26f47` (`fix(native): fingerprint inherited SDK inputs`). The fingerprint suite covers CPATH, CMAKE_PREFIX_PATH, AR, RANLIB, PKG_CONFIG_PATH and other effective environment inputs, toolchain/dependency file contents, and same-path compiler replacement; baseline and candidate evidence is retained in the Stage 3 receipt.
+- **F4 — deferred to the separate RAG mission** without changing the optional generation contract or introducing RAG integration in Stage 3.
+
+Stage 3 workspace, platform, native ABI/linkage and global performance/resource qualification are not yet complete. This update does not change the Stage 2 audit's original scope or grant merge approval.

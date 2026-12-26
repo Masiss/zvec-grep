@@ -1,6 +1,6 @@
 # ZVEC-GREP Engineering Specification
 
-Status: **canonical engineering specification**; reviewed on 2026-12-26.
+Status: **canonical engineering specification**; reviewed on 2026-12-27.
 This document defines how changes to ZVEC-GREP must be designed, implemented, verified, and documented. It applies with [`PRODUCT.md`](PRODUCT.md), [`DESIGN.md`](DESIGN.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`PERFORMANCE.md`](PERFORMANCE.md), [`docs/specifications/`](docs/specifications/README.md), and repository-scoped `AGENTS.md` guidance. Practical command recipes remain in [`CONTRIBUTING.md`](CONTRIBUTING.md) and `scripts/`.
 
 ## 1. Engineering principles
@@ -81,7 +81,7 @@ Test with real temporary workspaces/indexes, not only in-memory doubles where fe
 
 - fresh index build and incremental update/delete/rename convergence;
 - compatibility rejection/rebuild for wrong/old format/config;
-- crash/cancel/partial-write recovery preserving previous publication;
+- full-build/rebuild crash or cancellation preserving the previous publication; incremental failure returning an error, recovering WAL before reuse, and converging through a subsequent successful refresh;
 - concurrent readers/writers/processes obeying one-writer ownership;
 - daemon restart/idle eviction/job cancellation behavior.
 

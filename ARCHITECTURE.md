@@ -1,6 +1,6 @@
 # ZVEC-GREP Architecture Specification
 
-Status: **canonical architecture specification**; source map reviewed on 2026-12-26.
+Status: **canonical architecture specification**; source map reviewed on 2026-12-27.
 Authority: this document defines ownership, architecture and binding invariants for the Rust-native product. [`PRODUCT.md`](PRODUCT.md) defines product commitments; [`DESIGN.md`](DESIGN.md) describes user-visible behavior; [`ENGINEERING.md`](ENGINEERING.md) defines change/verification obligations; [`PERFORMANCE.md`](PERFORMANCE.md) bounds performance evidence. Detailed subsystem contracts are in [`docs/specifications/`](docs/specifications/README.md); provenance is in [`docs/README.md`](docs/README.md).
 
 ## 1. Scope and interpretation
@@ -170,7 +170,7 @@ All mutation resolves the workspace, obtains engine writer admission under the p
 2. **Incremental refresh (existing compatible active index):**
    - Acquire exclusive writer admission and hold the workspace/read-cache barrier for the whole pass. Existing readers finish/drain before mutation; new readers wait/error according to lock policy.
    - Open the active index in incremental mode, extract/embed as needed, and apply insert/update/delete changes through bounded commit batches/bulk native paths. The active index is mutated **in place**; there is no full copy-on-write generation swap.
-   - Flush/close storage before updating the manifest. Failures/cancellation before publication may leave partially applied native rows/WAL state; they do not provide prior-generation rollback. Next status/search/refresh recovers native WAL where supported and freshness/index refresh converges workspace state.
+   - Flush/close storage before updating the manifest. Failures/cancellation before publication may leave partially applied native rows/WAL state; they do not provide prior-generation rollback. Recovery runs under workspace admission before a reader or later writer reuses storage. If recovery cannot establish usable native state, return a typed error or documented recovery/freshness status. Safe recovery can leave partial but usable mutation results; a subsequent successful refresh converges them to workspace state, and a failed pass never claims success.
 3. **Maintenance (`maintain`):**
    - Idle maintenance acquires exclusive workspace admission, opens the active index read/write without scan/model/embedding, flushes dirty collections, settles deferred maintenance, and runs at most one global maintenance action per invocation.
    - Fragment optimize runs outside the store state lock; directory/entity/file/scalar collection optimization stays under the store state lock. Workspace writer exclusion remains separate from the store state lock. Durable `optimize.pending` and writer-generation guards prevent stale finalization; daemon quiet/active-job gates preserve deferral policy (see `crates/AGENTS.md` and `native/README.md`).
@@ -264,7 +264,7 @@ User-level configuration/daemon/authorization/model cache/log locations are sepa
 ### 6.4 Incremental in-place mutation
 
 - Incremental refresh holds exclusive workspace/read-cache admission; it does not stage a replacement generation. It opens the existing native storage incrementally, applies bounded changes, flushes/retires writers, closes storage, then writes/updates manifest state on completion.
-- A native write/embedding/process error before manifest update leaves the active index potentially partially mutated; the previous manifest does not restore old rows. The persisted native WAL/collection state is recovered/flushed on the next storage open/query/status/refresh using the implemented WAL recovery path, and successful later refresh/freshness convergence repairs logical workspace state. This path offers neither atomic whole-generation publication nor rollback to prior bytes.
+- A native write/embedding/process error before manifest update leaves the active index potentially partially mutated; the previous manifest does not restore old rows. The persisted native WAL/collection state is recovered/flushed on the next storage open/query/status/refresh under workspace admission. If native recovery fails or structural trust cannot be established, callers receive a typed error or documented recovery/freshness status. Safe recovery may expose a structurally usable partial state under the requested freshness contract; a later successful refresh repairs it to current workspace state. This path offers neither atomic whole-generation publication nor rollback to prior bytes.
 - Deleting/changing only metadata without matching active collections is invalid; sidecar/optimize markers never substitute for native rows.
 
 ### 6.5 Maintenance/optimize and deferred state
