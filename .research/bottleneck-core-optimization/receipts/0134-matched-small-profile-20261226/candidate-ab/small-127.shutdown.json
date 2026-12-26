@@ -1,0 +1,114 @@
+{
+  "daemon_pid": 2173490,
+  "shutdown_before": {
+    "cpu_user_ticks": 119,
+    "cpu_sys_ticks": 83,
+    "io": {
+      "rchar": 80090083,
+      "wchar": 13456925,
+      "syscr": 23701,
+      "syscw": 5646,
+      "read_bytes": 84135936,
+      "write_bytes": 109162496,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 364868,
+      "Pss": 344755,
+      "Pss_Anon": 306956,
+      "Pss_File": 37799,
+      "Anonymous": 306956,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 70,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 12,
+      "notify-rs inoti": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "last_observed_process_snapshot": {
+    "cpu_user_ticks": 119,
+    "cpu_sys_ticks": 83,
+    "io": {
+      "rchar": 80090083,
+      "wchar": 13457014,
+      "syscr": 23701,
+      "syscw": 5648,
+      "read_bytes": 84135936,
+      "write_bytes": 109162496,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 364868,
+      "Pss": 347630,
+      "Pss_Anon": 306956,
+      "Pss_File": 40674,
+      "Anonymous": 306956,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 70,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 12,
+      "notify-rs inoti": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "sample_count": 2,
+  "client_bridge_close_wall_ms": 7.462764,
+  "server_shutdown_wall_ms": 78.388983,
+  "shutdown_total_wall_ms": 91.034352,
+  "observed_write_bytes_through_shutdown": 0,
+  "observed_wchar_through_shutdown": 89
+}

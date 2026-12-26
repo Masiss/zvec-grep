@@ -1,0 +1,8 @@
+{
+  "receipt": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0134-matched-small-profile-20261226/candidate-ab",
+  "scratch": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0134-matched-small/candidate-ab",
+  "model": "local/potion-code-16m-v2",
+  "device": "cpu",
+  "run_label": "candidate-ab",
+  "sdk_sha256": "437fe3b532d680921c87e3dc84d7d382d61df9143bd653cb53db45590e9195b7"
+}

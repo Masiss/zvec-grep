@@ -1,0 +1,6019 @@
+[
+  {
+    "operation": "initial",
+    "operation_start_monotonic_ns": 421267382960173,
+    "mcp_reply_monotonic_ns": 421268609179762,
+    "accounting_end_monotonic_ns": 421270632527608,
+    "mutation_to_mcp_reply_wall_ms": 1226.219589,
+    "mutation_to_write_quiet_wall_ms": 3249.567435,
+    "write_quiescence": {
+      "stable_seconds": 2.0,
+      "max_seconds": 15.0,
+      "idle_drain_wall_seconds": 2.0203787900391035,
+      "sample_count": 5,
+      "write_bytes_during_explicit_mcp_call": 54276096,
+      "write_bytes_after_mcp_reply_until_quiet": 0,
+      "write_bytes_from_mutation_through_quiet": 54276096,
+      "wchar_from_mutation_through_quiet": 7408237,
+      "reached_quiet": true
+    },
+    "process_before_mutation": {
+      "cpu_user_ticks": 0,
+      "cpu_sys_ticks": 0,
+      "io": {
+        "rchar": 34253,
+        "wchar": 30614,
+        "syscr": 233,
+        "syscw": 248,
+        "read_bytes": 0,
+        "write_bytes": 163840,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 46988,
+        "Pss": 27371,
+        "Pss_Anon": 5840,
+        "Pss_File": 21531,
+        "Anonymous": 5840,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 21,
+        "index-read-cach": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "process_after_quiet": {
+      "cpu_user_ticks": 55,
+      "cpu_sys_ticks": 35,
+      "io": {
+        "rchar": 73062798,
+        "wchar": 7438851,
+        "syscr": 4244,
+        "syscw": 1352,
+        "read_bytes": 58859520,
+        "write_bytes": 54439936,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 237196,
+        "Pss": 217119,
+        "Pss_Anon": 184472,
+        "Pss_File": 32647,
+        "Anonymous": 184472,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 65,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "mutation": null,
+    "result_file": "cxx-small-127-initial.json",
+    "result": {
+      "label": "cxx-small-127-initial",
+      "model": "local/potion-code-16m-v2",
+      "pid": 2178367,
+      "mcp_bridge_pid": 2178345,
+      "mcp_wall_seconds": 1.212140701,
+      "result": {
+        "files_scanned": 127,
+        "files_added": 127,
+        "files_modified": 0,
+        "files_pending": 0,
+        "files_deleted": 0,
+        "files_unchanged": 0,
+        "files_failed": 0,
+        "entities_created": 1213,
+        "duration_micros": 881369,
+        "timings": [
+          {
+            "name": "index_scan",
+            "duration_micros": 4558,
+            "count": 127
+          },
+          {
+            "name": "index_diff",
+            "duration_micros": 31,
+            "count": 127
+          },
+          {
+            "name": "index_plan",
+            "duration_micros": 4606,
+            "count": 1
+          },
+          {
+            "name": "index_delete_stale",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_read_source",
+            "duration_micros": 1482,
+            "count": 127
+          },
+          {
+            "name": "index_prepare_decode",
+            "duration_micros": 18,
+            "count": 127
+          },
+          {
+            "name": "index_prepare_extract",
+            "duration_micros": 9912,
+            "count": 127
+          },
+          {
+            "name": "index_prepare_code_parse",
+            "duration_micros": 2488,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_ast_walk",
+            "duration_micros": 4827,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_extraction_walk",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_classify",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_scan",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_kind",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_resolve",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_js_facts",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_name",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_suffix",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_signature",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_doc",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_walk_extractors",
+            "duration_micros": 0,
+            "count": 126
+          },
+          {
+            "name": "index_prepare_code_script_scan",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_code_entity_emission",
+            "duration_micros": 2013,
+            "count": 127
+          },
+          {
+            "name": "index_prepare_markdown_structure",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_markdown_entity_emission",
+            "duration_micros": 0,
+            "count": 127
+          },
+          {
+            "name": "index_prepare_text_entity_emission",
+            "duration_micros": 0,
+            "count": 1213
+          },
+          {
+            "name": "index_prepare_chunking",
+            "duration_micros": 12,
+            "count": 1213
+          },
+          {
+            "name": "index_prepare_range_validation",
+            "duration_micros": 2,
+            "count": 1213
+          },
+          {
+            "name": "index_prepare_bind_entities",
+            "duration_micros": 2112,
+            "count": 1213
+          },
+          {
+            "name": "index_prepare_fragment_materialization",
+            "duration_micros": 9,
+            "count": 1213
+          },
+          {
+            "name": "index_prepare_fingerprint",
+            "duration_micros": 3121,
+            "count": 1213
+          },
+          {
+            "name": "index_prepare_reconcile_existing",
+            "duration_micros": 1,
+            "count": 0
+          },
+          {
+            "name": "index_prepare",
+            "duration_micros": 19471,
+            "count": 127
+          },
+          {
+            "name": "index_embedding",
+            "duration_micros": 6018,
+            "count": 1213
+          },
+          {
+            "name": "index_commit",
+            "duration_micros": 60324,
+            "count": 4
+          },
+          {
+            "name": "index_streaming",
+            "duration_micros": 209447,
+            "count": 1
+          },
+          {
+            "name": "index_optimize",
+            "duration_micros": 667279,
+            "count": 1
+          },
+          {
+            "name": "index_flush_fragments",
+            "duration_micros": 42350,
+            "count": 1
+          },
+          {
+            "name": "index_flush_scalars",
+            "duration_micros": 34708,
+            "count": 1
+          },
+          {
+            "name": "index_forced_seal_fragments",
+            "duration_micros": 267651,
+            "count": 1
+          },
+          {
+            "name": "index_forced_build_fragment_indexes",
+            "duration_micros": 63,
+            "count": 1
+          },
+          {
+            "name": "index_forced_seal_scalars",
+            "duration_micros": 319534,
+            "count": 1
+          },
+          {
+            "name": "index_forced_build_scalar_indexes",
+            "duration_micros": 367,
+            "count": 1
+          },
+          {
+            "name": "index_reconcile_row_read",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_reconcile_vector_fetch",
+            "duration_micros": 0,
+            "count": 0
+          }
+        ],
+        "counters": [
+          {
+            "name": "index_prepare_source_buffer_capacity_bytes",
+            "value": 2794
+          },
+          {
+            "name": "index_prepare_decode_owned_capacity_bytes",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_text_source_capacity_bytes",
+            "value": 2594
+          },
+          {
+            "name": "index_prepare_extraction_entities",
+            "value": 10
+          },
+          {
+            "name": "index_prepare_extraction_fragments",
+            "value": 10
+          },
+          {
+            "name": "index_prepare_retained_capacity_bytes",
+            "value": 7541
+          },
+          {
+            "name": "index_prepare_temporary_capacity_bytes",
+            "value": 3471
+          },
+          {
+            "name": "index_budget_resident_bytes",
+            "value": 565051
+          },
+          {
+            "name": "index_budget_ceiling_bytes",
+            "value": 1073741824
+          },
+          {
+            "name": "index_reconcile_row_hit",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_row_miss",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_embeddings_computed",
+            "value": 1213
+          },
+          {
+            "name": "index_reconcile_content_addressed_reused",
+            "value": 0
+          },
+          {
+            "name": "index_embedding_requests",
+            "value": 1213
+          },
+          {
+            "name": "index_embedding_unique_inputs",
+            "value": 1213
+          },
+          {
+            "name": "index_embedding_cross_file_duplicates",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_source_buffer_peak_capacity_bytes",
+            "value": 2794
+          },
+          {
+            "name": "index_prepare_decode_owned_peak_capacity_bytes",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_text_source_peak_bytes",
+            "value": 2794
+          },
+          {
+            "name": "index_prepare_retained_peak_capacity_bytes",
+            "value": 7847
+          },
+          {
+            "name": "index_prepare_temporary_peak_capacity_bytes",
+            "value": 3794
+          },
+          {
+            "name": "index_prepare_prepared_payload_peak_bytes",
+            "value": 34352
+          },
+          {
+            "name": "index_budget_resident_pre_drain_peak_bytes",
+            "value": 2667914
+          }
+        ],
+        "skipped_counts": {
+          "binary": 0,
+          "empty": 0,
+          "too_large": 0,
+          "unsupported": 0
+        }
+      },
+      "index_inventory_before": {
+        "files": 0,
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "groups": {}
+      },
+      "index_inventory_after": {
+        "files": 172,
+        "bytes": 5758009,
+        "sha256": "ba734256d3e2c57c0a1088b6a75a6c6b640958a75a88ed93282321e188ec6783",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 32,
+            "bytes": 126011
+          },
+          "index/entities": {
+            "files": 32,
+            "bytes": 1335406
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 38,
+            "bytes": 359661
+          },
+          "index/fragments_bf8b": {
+            "files": 61,
+            "bytes": 3934797
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_delta": {
+        "changed_files": 172,
+        "net_size_delta_bytes": 5758009,
+        "by_component": {
+          "freshness.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 281
+          },
+          "index/directories": {
+            "changed_files": 32,
+            "net_size_delta_bytes": 126011
+          },
+          "index/entities": {
+            "changed_files": 32,
+            "net_size_delta_bytes": 1335406
+          },
+          "index/file-ids.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 12
+          },
+          "index/files": {
+            "changed_files": 38,
+            "net_size_delta_bytes": 359661
+          },
+          "index/fragments_bf8b": {
+            "changed_files": 61,
+            "net_size_delta_bytes": 3934797
+          },
+          "index/health.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 250
+          },
+          "index/schema.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 231
+          },
+          "index/storage.lock": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "locks/home": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "locks/read-cache": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "locks/write-intent": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "manifest.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 1360
+          }
+        },
+        "changed_paths": [
+          {
+            "path": "freshness.json",
+            "before_bytes": null,
+            "after_bytes": 281
+          },
+          {
+            "path": "index/directories/0/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 1586
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/000018.sst",
+            "before_bytes": null,
+            "after_bytes": 1290
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/000019.sst",
+            "before_bytes": null,
+            "after_bytes": 1216
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 1710
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 1339
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 1887
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/OPTIONS-000034",
+            "before_bytes": null,
+            "after_bytes": 24674
+          },
+          {
+            "path": "index/directories/0/scalar.index.1.rocksdb/OPTIONS-000036",
+            "before_bytes": null,
+            "after_bytes": 29078
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 393
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000015",
+            "before_bytes": null,
+            "after_bytes": 24704
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000017",
+            "before_bytes": null,
+            "after_bytes": 29078
+          },
+          {
+            "path": "index/directories/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/del.0",
+            "before_bytes": null,
+            "after_bytes": 72
+          },
+          {
+            "path": "index/directories/idmap.0/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/000008.sst",
+            "before_bytes": null,
+            "after_bytes": 1277
+          },
+          {
+            "path": "index/directories/idmap.0/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/idmap.0/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/directories/idmap.0/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 172
+          },
+          {
+            "path": "index/directories/idmap.0/OPTIONS-000007",
+            "before_bytes": null,
+            "after_bytes": 7045
+          },
+          {
+            "path": "index/directories/manifest.6",
+            "before_bytes": null,
+            "after_bytes": 334
+          },
+          {
+            "path": "index/entities/0/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 1090730
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/000018.sst",
+            "before_bytes": null,
+            "after_bytes": 7388
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/000019.sst",
+            "before_bytes": null,
+            "after_bytes": 52390
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 10282
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 1283
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 1902
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/OPTIONS-000034",
+            "before_bytes": null,
+            "after_bytes": 24624
+          },
+          {
+            "path": "index/entities/0/scalar.index.1.rocksdb/OPTIONS-000036",
+            "before_bytes": null,
+            "after_bytes": 29018
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 363
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000015",
+            "before_bytes": null,
+            "after_bytes": 24644
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000017",
+            "before_bytes": null,
+            "after_bytes": 29018
+          },
+          {
+            "path": "index/entities/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/del.0",
+            "before_bytes": null,
+            "after_bytes": 72
+          },
+          {
+            "path": "index/entities/idmap.0/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/000008.sst",
+            "before_bytes": null,
+            "after_bytes": 55952
+          },
+          {
+            "path": "index/entities/idmap.0/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/idmap.0/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/entities/idmap.0/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 236
+          },
+          {
+            "path": "index/entities/idmap.0/OPTIONS-000007",
+            "before_bytes": null,
+            "after_bytes": 7045
+          },
+          {
+            "path": "index/entities/manifest.6",
+            "before_bytes": null,
+            "after_bytes": 303
+          },
+          {
+            "path": "index/file-ids.json",
+            "before_bytes": null,
+            "after_bytes": 12
+          },
+          {
+            "path": "index/files/0/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 72762
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000030.sst",
+            "before_bytes": null,
+            "after_bytes": 3506
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000031.sst",
+            "before_bytes": null,
+            "after_bytes": 6325
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000032.sst",
+            "before_bytes": null,
+            "after_bytes": 4229
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000033.sst",
+            "before_bytes": null,
+            "after_bytes": 6248
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000034.sst",
+            "before_bytes": null,
+            "after_bytes": 1890
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 1485
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 3999
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 4884
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000055.sst",
+            "before_bytes": null,
+            "after_bytes": 23023
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/000057.sst",
+            "before_bytes": null,
+            "after_bytes": 1474
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 4043
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/OPTIONS-000052",
+            "before_bytes": null,
+            "after_bytes": 51072
+          },
+          {
+            "path": "index/files/0/scalar.index.1.rocksdb/OPTIONS-000054",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 771
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": null,
+            "after_bytes": 51092
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/del.0",
+            "before_bytes": null,
+            "after_bytes": 72
+          },
+          {
+            "path": "index/files/idmap.0/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/000008.sst",
+            "before_bytes": null,
+            "after_bytes": 3853
+          },
+          {
+            "path": "index/files/idmap.0/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/idmap.0/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/idmap.0/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 173
+          },
+          {
+            "path": "index/files/idmap.0/OPTIONS-000007",
+            "before_bytes": null,
+            "after_bytes": 7045
+          },
+          {
+            "path": "index/files/manifest.6",
+            "before_bytes": null,
+            "after_bytes": 627
+          },
+          {
+            "path": "index/fragments_bf8b/0/embedding.index.3.proxima",
+            "before_bytes": null,
+            "after_bytes": 1839104
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/000014.sst",
+            "before_bytes": null,
+            "after_bytes": 1178
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/000015.sst",
+            "before_bytes": null,
+            "after_bytes": 161094
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/000016.sst",
+            "before_bytes": null,
+            "after_bytes": 504295
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/000017.sst",
+            "before_bytes": null,
+            "after_bytes": 1224
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/000018.sst",
+            "before_bytes": null,
+            "after_bytes": 1192
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 1149
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/OPTIONS-000011",
+            "before_bytes": null,
+            "after_bytes": 16043
+          },
+          {
+            "path": "index/fragments_bf8b/0/fts.2.rocksdb/OPTIONS-000013",
+            "before_bytes": null,
+            "after_bytes": 20494
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 813122
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000034.sst",
+            "before_bytes": null,
+            "after_bytes": 7388
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 52390
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 6269
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 3657
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": null,
+            "after_bytes": 7897
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 8766
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": null,
+            "after_bytes": 98401
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": null,
+            "after_bytes": 3700
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000075.sst",
+            "before_bytes": null,
+            "after_bytes": 19768
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/000077.sst",
+            "before_bytes": null,
+            "after_bytes": 1596
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 4471
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/OPTIONS-000072",
+            "before_bytes": null,
+            "after_bytes": 59872
+          },
+          {
+            "path": "index/fragments_bf8b/0/scalar.index.1.rocksdb/OPTIONS-000074",
+            "before_bytes": null,
+            "after_bytes": 64266
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000014.sst",
+            "before_bytes": null,
+            "after_bytes": 1178
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 357
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000011",
+            "before_bytes": null,
+            "after_bytes": 16043
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000013",
+            "before_bytes": null,
+            "after_bytes": 20494
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 899
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000031",
+            "before_bytes": null,
+            "after_bytes": 59892
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000033",
+            "before_bytes": null,
+            "after_bytes": 64266
+          },
+          {
+            "path": "index/fragments_bf8b/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/del.0",
+            "before_bytes": null,
+            "after_bytes": 72
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000008.sst",
+            "before_bytes": null,
+            "after_bytes": 65694
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 252
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/OPTIONS-000007",
+            "before_bytes": null,
+            "after_bytes": 7045
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.6",
+            "before_bytes": null,
+            "after_bytes": 1009
+          },
+          {
+            "path": "index/health.json",
+            "before_bytes": null,
+            "after_bytes": 250
+          },
+          {
+            "path": "index/schema.json",
+            "before_bytes": null,
+            "after_bytes": 231
+          },
+          {
+            "path": "index/storage.lock",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "locks/home",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "locks/read-cache",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "locks/write-intent",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "manifest.json",
+            "before_bytes": null,
+            "after_bytes": 1360
+          }
+        ]
+      },
+      "process_before": {
+        "cpu_user_ticks": 0,
+        "cpu_sys_ticks": 0,
+        "io": {
+          "rchar": 34253,
+          "wchar": 30614,
+          "syscr": 233,
+          "syscw": 248,
+          "read_bytes": 0,
+          "write_bytes": 163840,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 46988,
+          "Pss": 27371,
+          "Pss_Anon": 5840,
+          "Pss_File": 21531,
+          "Anonymous": 5840,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 21,
+          "index-read-cach": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_after": {
+        "cpu_user_ticks": 55,
+        "cpu_sys_ticks": 34,
+        "io": {
+          "rchar": 73062798,
+          "wchar": 7438701,
+          "syscr": 4244,
+          "syscw": 1350,
+          "read_bytes": 58859520,
+          "write_bytes": 54439936,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 237432,
+          "Pss": 217227,
+          "Pss_Anon": 184452,
+          "Pss_File": 32775,
+          "Anonymous": 184452,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 65,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_delta": {
+        "cpu_user_ticks": 55,
+        "cpu_sys_ticks": 34,
+        "read_bytes": 58859520,
+        "write_bytes": 54276096,
+        "wchar": 7408087
+      },
+      "host_before": {
+        "loadavg": "3.95 3.32 2.38 4/1767 2178395",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7666348,
+          "SwapTotal": 24802296,
+          "SwapFree": 19336884
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.02 total=2361284815\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.33 avg60=1.00 avg300=0.68 total=2641528976\nfull avg10=1.11 avg60=0.82 avg300=0.54 total=2325285767",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.40 total=333824896\nfull avg10=0.00 avg60=0.00 avg300=0.40 total=311950191"
+        },
+        "nproc": 20
+      },
+      "host_after": {
+        "loadavg": "3.95 3.32 2.38 2/1846 2179419",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7266160,
+          "SwapTotal": 24802296,
+          "SwapFree": 19336952
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.02 total=2361292341\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.45 avg60=1.03 avg300=0.69 total=2641574157\nfull avg10=1.27 avg60=0.86 avg300=0.55 total=2325321881",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.40 total=333826101\nfull avg10=0.00 avg60=0.00 avg300=0.40 total=311951394"
+        },
+        "nproc": 20
+      }
+    },
+    "thread_profile_file": "cxx-small-127-initial.thread-cpu.json"
+  },
+  {
+    "operation": "add",
+    "operation_start_monotonic_ns": 421270655307715,
+    "mcp_reply_monotonic_ns": 421271081524412,
+    "accounting_end_monotonic_ns": 421273104317495,
+    "mutation_to_mcp_reply_wall_ms": 426.216697,
+    "mutation_to_write_quiet_wall_ms": 2449.00978,
+    "write_quiescence": {
+      "stable_seconds": 2.0,
+      "max_seconds": 15.0,
+      "idle_drain_wall_seconds": 2.01987585099414,
+      "sample_count": 5,
+      "write_bytes_during_explicit_mcp_call": 17260544,
+      "write_bytes_after_mcp_reply_until_quiet": 0,
+      "write_bytes_from_mutation_through_quiet": 17260544,
+      "wchar_from_mutation_through_quiet": 1634048,
+      "reached_quiet": true
+    },
+    "process_before_mutation": {
+      "cpu_user_ticks": 55,
+      "cpu_sys_ticks": 35,
+      "io": {
+        "rchar": 73062798,
+        "wchar": 7438851,
+        "syscr": 4244,
+        "syscw": 1352,
+        "read_bytes": 58859520,
+        "write_bytes": 54439936,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 237196,
+        "Pss": 217119,
+        "Pss_Anon": 184472,
+        "Pss_File": 32647,
+        "Anonymous": 184472,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 65,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "process_after_quiet": {
+      "cpu_user_ticks": 69,
+      "cpu_sys_ticks": 49,
+      "io": {
+        "rchar": 74590000,
+        "wchar": 9072899,
+        "syscr": 8435,
+        "syscw": 3335,
+        "read_bytes": 58937344,
+        "write_bytes": 71700480,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 240272,
+        "Pss": 220195,
+        "Pss_Anon": 186396,
+        "Pss_File": 33799,
+        "Anonymous": 186396,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 65,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "mutation": {
+      "files": [
+        "src/added/added_000.rs",
+        "src/added/added_001.rs",
+        "src/added/added_002.rs",
+        "src/added/added_003.rs",
+        "src/added/added_004.rs",
+        "src/added/added_005.rs"
+      ],
+      "mutation_wall_ns": 297779,
+      "source_manifest": {
+        "file_count": 134,
+        "source_bytes": 318792,
+        "sha256": "138ddd1b993940aa457f8d3d9a42a1a4dd175e79a7b043982254f6d5dcacf553"
+      }
+    },
+    "result_file": "cxx-small-127-add.json",
+    "result": {
+      "label": "cxx-small-127-add",
+      "model": "local/potion-code-16m-v2",
+      "pid": 2178367,
+      "mcp_bridge_pid": 2178345,
+      "mcp_wall_seconds": 0.366520706,
+      "result": {
+        "files_scanned": 133,
+        "files_added": 6,
+        "files_modified": 0,
+        "files_pending": 0,
+        "files_deleted": 0,
+        "files_unchanged": 127,
+        "files_failed": 0,
+        "entities_created": 54,
+        "duration_micros": 211766,
+        "timings": [
+          {
+            "name": "index_scan",
+            "duration_micros": 2587,
+            "count": 133
+          },
+          {
+            "name": "index_diff",
+            "duration_micros": 83,
+            "count": 133
+          },
+          {
+            "name": "index_plan",
+            "duration_micros": 2671,
+            "count": 1
+          },
+          {
+            "name": "index_delete_stale",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_read_source",
+            "duration_micros": 95,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_decode",
+            "duration_micros": 1,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_extract",
+            "duration_micros": 346,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_parse",
+            "duration_micros": 86,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_ast_walk",
+            "duration_micros": 167,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_extraction_walk",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_classify",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_scan",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_kind",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_resolve",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_js_facts",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_name",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_suffix",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_signature",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_doc",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_extractors",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_script_scan",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_code_entity_emission",
+            "duration_micros": 72,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_markdown_structure",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_markdown_entity_emission",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_text_entity_emission",
+            "duration_micros": 0,
+            "count": 54
+          },
+          {
+            "name": "index_prepare_chunking",
+            "duration_micros": 1,
+            "count": 54
+          },
+          {
+            "name": "index_prepare_range_validation",
+            "duration_micros": 0,
+            "count": 54
+          },
+          {
+            "name": "index_prepare_bind_entities",
+            "duration_micros": 83,
+            "count": 54
+          },
+          {
+            "name": "index_prepare_fragment_materialization",
+            "duration_micros": 1,
+            "count": 54
+          },
+          {
+            "name": "index_prepare_fingerprint",
+            "duration_micros": 88,
+            "count": 54
+          },
+          {
+            "name": "index_prepare_reconcile_existing",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare",
+            "duration_micros": 706,
+            "count": 6
+          },
+          {
+            "name": "index_embedding",
+            "duration_micros": 414,
+            "count": 54
+          },
+          {
+            "name": "index_commit",
+            "duration_micros": 128629,
+            "count": 6
+          },
+          {
+            "name": "index_streaming",
+            "duration_micros": 130230,
+            "count": 1
+          },
+          {
+            "name": "index_optimize",
+            "duration_micros": 81513,
+            "count": 1
+          },
+          {
+            "name": "index_flush_fragments",
+            "duration_micros": 47503,
+            "count": 1
+          },
+          {
+            "name": "index_flush_scalars",
+            "duration_micros": 32065,
+            "count": 1
+          },
+          {
+            "name": "index_reconcile_row_read",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_reconcile_vector_fetch",
+            "duration_micros": 0,
+            "count": 0
+          }
+        ],
+        "counters": [
+          {
+            "name": "index_prepare_source_buffer_capacity_bytes",
+            "value": 996
+          },
+          {
+            "name": "index_prepare_decode_owned_capacity_bytes",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_text_source_capacity_bytes",
+            "value": 996
+          },
+          {
+            "name": "index_prepare_extraction_entities",
+            "value": 9
+          },
+          {
+            "name": "index_prepare_extraction_fragments",
+            "value": 9
+          },
+          {
+            "name": "index_prepare_retained_capacity_bytes",
+            "value": 5794
+          },
+          {
+            "name": "index_prepare_temporary_capacity_bytes",
+            "value": 2103
+          },
+          {
+            "name": "index_reconcile_row_hit",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_row_miss",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_embeddings_computed",
+            "value": 54
+          },
+          {
+            "name": "index_reconcile_content_addressed_reused",
+            "value": 0
+          },
+          {
+            "name": "index_embedding_requests",
+            "value": 54
+          },
+          {
+            "name": "index_embedding_unique_inputs",
+            "value": 54
+          },
+          {
+            "name": "index_embedding_cross_file_duplicates",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_source_buffer_peak_capacity_bytes",
+            "value": 996
+          },
+          {
+            "name": "index_prepare_decode_owned_peak_capacity_bytes",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_text_source_peak_bytes",
+            "value": 996
+          },
+          {
+            "name": "index_prepare_retained_peak_capacity_bytes",
+            "value": 5794
+          },
+          {
+            "name": "index_prepare_temporary_peak_capacity_bytes",
+            "value": 2103
+          },
+          {
+            "name": "index_prepare_prepared_payload_peak_bytes",
+            "value": 26155
+          }
+        ],
+        "skipped_counts": {
+          "binary": 0,
+          "empty": 0,
+          "too_large": 0,
+          "unsupported": 0
+        }
+      },
+      "index_inventory_before": {
+        "files": 172,
+        "bytes": 5758009,
+        "sha256": "ba734256d3e2c57c0a1088b6a75a6c6b640958a75a88ed93282321e188ec6783",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 32,
+            "bytes": 126011
+          },
+          "index/entities": {
+            "files": 32,
+            "bytes": 1335406
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 38,
+            "bytes": 359661
+          },
+          "index/fragments_bf8b": {
+            "files": 61,
+            "bytes": 3934797
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_after": {
+        "files": 222,
+        "bytes": 7440898,
+        "sha256": "653ab8c5a817c1be05f5d32a9739f35eb3346c4523021d3492d244a9b99f81ee",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 38,
+            "bytes": 144275
+          },
+          "index/entities": {
+            "files": 38,
+            "bytes": 1399527
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 58,
+            "bytes": 501002
+          },
+          "index/fragments_bf8b": {
+            "files": 79,
+            "bytes": 5393960
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_delta": {
+        "changed_files": 136,
+        "net_size_delta_bytes": 1682889,
+        "by_component": {
+          "freshness.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "index/directories": {
+            "changed_files": 22,
+            "net_size_delta_bytes": 18264
+          },
+          "index/entities": {
+            "changed_files": 22,
+            "net_size_delta_bytes": 64121
+          },
+          "index/file-ids.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "index/files": {
+            "changed_files": 42,
+            "net_size_delta_bytes": 141341
+          },
+          "index/fragments_bf8b": {
+            "changed_files": 46,
+            "net_size_delta_bytes": 1459163
+          },
+          "index/health.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "manifest.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          }
+        },
+        "changed_paths": [
+          {
+            "path": "freshness.json",
+            "before_bytes": 281,
+            "after_bytes": 281
+          },
+          {
+            "path": "index/directories/1/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 1242
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000018.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000022.sst",
+            "before_bytes": null,
+            "after_bytes": 1260
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000023.sst",
+            "before_bytes": null,
+            "after_bytes": 1185
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000024.sst",
+            "before_bytes": null,
+            "after_bytes": 1192
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": 393,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/MANIFEST-000019",
+            "before_bytes": null,
+            "after_bytes": 924
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000015",
+            "before_bytes": 24704,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000021",
+            "before_bytes": null,
+            "after_bytes": 29079
+          },
+          {
+            "path": "index/directories/idmap.0/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/idmap.0/000011.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/000015.sst",
+            "before_bytes": null,
+            "after_bytes": 1153
+          },
+          {
+            "path": "index/directories/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000005",
+            "before_bytes": 172,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000012",
+            "before_bytes": null,
+            "after_bytes": 371
+          },
+          {
+            "path": "index/directories/idmap.0/OPTIONS-000014",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/directories/manifest.6",
+            "before_bytes": 334,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/manifest.7",
+            "before_bytes": null,
+            "after_bytes": 415
+          },
+          {
+            "path": "index/entities/1/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 41978
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000018.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000022.sst",
+            "before_bytes": null,
+            "after_bytes": 1235
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000023.sst",
+            "before_bytes": null,
+            "after_bytes": 1449
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000024.sst",
+            "before_bytes": null,
+            "after_bytes": 3462
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": 363,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000019",
+            "before_bytes": null,
+            "after_bytes": 935
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000015",
+            "before_bytes": 24644,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000021",
+            "before_bytes": null,
+            "after_bytes": 29019
+          },
+          {
+            "path": "index/entities/idmap.0/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/000011.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/000015.sst",
+            "before_bytes": null,
+            "after_bytes": 3597
+          },
+          {
+            "path": "index/entities/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000005",
+            "before_bytes": 236,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000012",
+            "before_bytes": null,
+            "after_bytes": 563
+          },
+          {
+            "path": "index/entities/idmap.0/OPTIONS-000014",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/entities/manifest.6",
+            "before_bytes": 303,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/manifest.7",
+            "before_bytes": null,
+            "after_bytes": 383
+          },
+          {
+            "path": "index/file-ids.json",
+            "before_bytes": 12,
+            "after_bytes": 12
+          },
+          {
+            "path": "index/files/1/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 8250
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000030.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 1292
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 1526
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 1350
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": null,
+            "after_bytes": 1425
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 1284
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": null,
+            "after_bytes": 1235
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": null,
+            "after_bytes": 1325
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000042.sst",
+            "before_bytes": null,
+            "after_bytes": 1350
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000060.sst",
+            "before_bytes": null,
+            "after_bytes": 1469
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000061.sst",
+            "before_bytes": null,
+            "after_bytes": 2252
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": 771,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/MANIFEST-000031",
+            "before_bytes": null,
+            "after_bytes": 4360
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": 51092,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": 55466,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000056",
+            "before_bytes": null,
+            "after_bytes": 51073
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000058",
+            "before_bytes": null,
+            "after_bytes": 55467
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 771
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": null,
+            "after_bytes": 51092
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/del.0",
+            "before_bytes": 72,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/del.1",
+            "before_bytes": null,
+            "after_bytes": 92
+          },
+          {
+            "path": "index/files/idmap.0/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/000008.sst",
+            "before_bytes": 3853,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/000011.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/000016.sst",
+            "before_bytes": null,
+            "after_bytes": 3978
+          },
+          {
+            "path": "index/files/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000005",
+            "before_bytes": 173,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000012",
+            "before_bytes": null,
+            "after_bytes": 385
+          },
+          {
+            "path": "index/files/idmap.0/OPTIONS-000014",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/files/manifest.6",
+            "before_bytes": 627,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/manifest.8",
+            "before_bytes": null,
+            "after_bytes": 855
+          },
+          {
+            "path": "index/fragments_bf8b/1/embedding.index.3.proxima",
+            "before_bytes": null,
+            "after_bytes": 1331200
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000014.sst",
+            "before_bytes": 1178,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000020.sst",
+            "before_bytes": null,
+            "after_bytes": 4620
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000021.sst",
+            "before_bytes": null,
+            "after_bytes": 11301
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000022.sst",
+            "before_bytes": null,
+            "after_bytes": 12253
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000023.sst",
+            "before_bytes": null,
+            "after_bytes": 2560
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000024.sst",
+            "before_bytes": null,
+            "after_bytes": 2264
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000025.sst",
+            "before_bytes": null,
+            "after_bytes": 1224
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/IDENTITY",
+            "before_bytes": 36,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/LOCK",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/MANIFEST-000005",
+            "before_bytes": 357,
+            "after_bytes": 1186
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000011",
+            "before_bytes": 16043,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000013",
+            "before_bytes": 20494,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000017",
+            "before_bytes": null,
+            "after_bytes": 29408
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000019",
+            "before_bytes": null,
+            "after_bytes": 33859
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 30618
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000034.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": null,
+            "after_bytes": 1384
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 1449
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": null,
+            "after_bytes": 3462
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": null,
+            "after_bytes": 1456
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000042.sst",
+            "before_bytes": null,
+            "after_bytes": 1322
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000043.sst",
+            "before_bytes": null,
+            "after_bytes": 1482
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000044.sst",
+            "before_bytes": null,
+            "after_bytes": 1507
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000045.sst",
+            "before_bytes": null,
+            "after_bytes": 5608
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000046.sst",
+            "before_bytes": null,
+            "after_bytes": 1349
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": 899,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000035",
+            "before_bytes": null,
+            "after_bytes": 2562
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000031",
+            "before_bytes": 59892,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000037",
+            "before_bytes": null,
+            "after_bytes": 64267
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000011.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000015.sst",
+            "before_bytes": null,
+            "after_bytes": 4037
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000005",
+            "before_bytes": 252,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000012",
+            "before_bytes": null,
+            "after_bytes": 611
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/OPTIONS-000014",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.6",
+            "before_bytes": 1009,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.7",
+            "before_bytes": null,
+            "after_bytes": 1252
+          },
+          {
+            "path": "index/health.json",
+            "before_bytes": 250,
+            "after_bytes": 250
+          },
+          {
+            "path": "manifest.json",
+            "before_bytes": 1360,
+            "after_bytes": 1360
+          }
+        ]
+      },
+      "process_before": {
+        "cpu_user_ticks": 55,
+        "cpu_sys_ticks": 35,
+        "io": {
+          "rchar": 73070430,
+          "wchar": 7438875,
+          "syscr": 4542,
+          "syscw": 1355,
+          "read_bytes": 58859520,
+          "write_bytes": 54439936,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 237196,
+          "Pss": 217119,
+          "Pss_Anon": 184472,
+          "Pss_File": 32647,
+          "Anonymous": 184472,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 65,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_after": {
+        "cpu_user_ticks": 68,
+        "cpu_sys_ticks": 49,
+        "io": {
+          "rchar": 74546531,
+          "wchar": 9071654,
+          "syscr": 7787,
+          "syscw": 3330,
+          "read_bytes": 58937344,
+          "write_bytes": 71700480,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 240268,
+          "Pss": 220191,
+          "Pss_Anon": 186392,
+          "Pss_File": 33799,
+          "Anonymous": 186392,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 65,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_delta": {
+        "cpu_user_ticks": 13,
+        "cpu_sys_ticks": 14,
+        "read_bytes": 77824,
+        "write_bytes": 17260544,
+        "wchar": 1632779
+      },
+      "host_before": {
+        "loadavg": "4.03 3.35 2.40 2/1843 2179563",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7294972,
+          "SwapTotal": 24802296,
+          "SwapFree": 19336952
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.02 total=2361299003\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.37 avg60=1.03 avg300=0.69 total=2641605149\nfull avg10=1.22 avg60=0.86 avg300=0.55 total=2325349140",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.39 total=333826550\nfull avg10=0.00 avg60=0.00 avg300=0.39 total=311951843"
+        },
+        "nproc": 20
+      },
+      "host_after": {
+        "loadavg": "4.03 3.35 2.40 4/1844 2180332",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7428444,
+          "SwapTotal": 24802296,
+          "SwapFree": 19336952
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.02 total=2361301343\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.37 avg60=1.03 avg300=0.69 total=2641619331\nfull avg10=1.22 avg60=0.86 avg300=0.55 total=2325361767",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.39 total=333827067\nfull avg10=0.00 avg60=0.00 avg300=0.39 total=311952361"
+        },
+        "nproc": 20
+      }
+    },
+    "thread_profile_file": "cxx-small-127-add.thread-cpu.json"
+  },
+  {
+    "operation": "modify",
+    "operation_start_monotonic_ns": 421273133508599,
+    "mcp_reply_monotonic_ns": 421273782658759,
+    "accounting_end_monotonic_ns": 421275819580362,
+    "mutation_to_mcp_reply_wall_ms": 649.15016,
+    "mutation_to_write_quiet_wall_ms": 2686.071763,
+    "write_quiescence": {
+      "stable_seconds": 2.0,
+      "max_seconds": 15.0,
+      "idle_drain_wall_seconds": 2.031999947037548,
+      "sample_count": 5,
+      "write_bytes_during_explicit_mcp_call": 26914816,
+      "write_bytes_after_mcp_reply_until_quiet": 0,
+      "write_bytes_from_mutation_through_quiet": 26914816,
+      "wchar_from_mutation_through_quiet": 2435647,
+      "reached_quiet": true
+    },
+    "process_before_mutation": {
+      "cpu_user_ticks": 69,
+      "cpu_sys_ticks": 49,
+      "io": {
+        "rchar": 74590000,
+        "wchar": 9072899,
+        "syscr": 8435,
+        "syscw": 3335,
+        "read_bytes": 58937344,
+        "write_bytes": 71700480,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 240272,
+        "Pss": 220195,
+        "Pss_Anon": 186396,
+        "Pss_File": 33799,
+        "Anonymous": 186396,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 65,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "process_after_quiet": {
+      "cpu_user_ticks": 95,
+      "cpu_sys_ticks": 70,
+      "io": {
+        "rchar": 77254129,
+        "wchar": 11508546,
+        "syscr": 12534,
+        "syscw": 4529,
+        "read_bytes": 58990592,
+        "write_bytes": 98615296,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 245380,
+        "Pss": 225303,
+        "Pss_Anon": 189956,
+        "Pss_File": 35347,
+        "Anonymous": 189956,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 70,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "mutation": {
+      "files": [
+        "src/auth/component_000.rs",
+        "src/storage/component_001.rs",
+        "src/search/component_002.rs",
+        "src/daemon/component_003.rs",
+        "src/cli/component_004.rs",
+        "src/auth/component_005.rs"
+      ],
+      "mutation_wall_ns": 1211468,
+      "source_manifest": {
+        "file_count": 134,
+        "source_bytes": 318786,
+        "sha256": "edbef4dfdbe688fc565f3f32d603efbc27c21902421c1048cd4b0c8471a5c617"
+      }
+    },
+    "result_file": "cxx-small-127-modify.json",
+    "result": {
+      "label": "cxx-small-127-modify",
+      "model": "local/potion-code-16m-v2",
+      "pid": 2178367,
+      "mcp_bridge_pid": 2178345,
+      "mcp_wall_seconds": 0.600570683,
+      "result": {
+        "files_scanned": 133,
+        "files_added": 0,
+        "files_modified": 6,
+        "files_pending": 0,
+        "files_deleted": 0,
+        "files_unchanged": 127,
+        "files_failed": 0,
+        "entities_created": 66,
+        "duration_micros": 356080,
+        "timings": [
+          {
+            "name": "index_scan",
+            "duration_micros": 2942,
+            "count": 133
+          },
+          {
+            "name": "index_diff",
+            "duration_micros": 50,
+            "count": 133
+          },
+          {
+            "name": "index_plan",
+            "duration_micros": 2992,
+            "count": 1
+          },
+          {
+            "name": "index_delete_stale",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_read_source",
+            "duration_micros": 152,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_decode",
+            "duration_micros": 4,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_extract",
+            "duration_micros": 620,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_parse",
+            "duration_micros": 149,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_ast_walk",
+            "duration_micros": 287,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_extraction_walk",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_classify",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_scan",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_kind",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_resolve",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_js_facts",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_name",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_suffix",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_signature",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_doc",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_walk_extractors",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_code_script_scan",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_code_entity_emission",
+            "duration_micros": 130,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_markdown_structure",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_prepare_markdown_entity_emission",
+            "duration_micros": 0,
+            "count": 6
+          },
+          {
+            "name": "index_prepare_text_entity_emission",
+            "duration_micros": 0,
+            "count": 66
+          },
+          {
+            "name": "index_prepare_chunking",
+            "duration_micros": 1,
+            "count": 66
+          },
+          {
+            "name": "index_prepare_range_validation",
+            "duration_micros": 0,
+            "count": 66
+          },
+          {
+            "name": "index_prepare_bind_entities",
+            "duration_micros": 117,
+            "count": 66
+          },
+          {
+            "name": "index_prepare_fragment_materialization",
+            "duration_micros": 2,
+            "count": 66
+          },
+          {
+            "name": "index_prepare_fingerprint",
+            "duration_micros": 168,
+            "count": 66
+          },
+          {
+            "name": "index_prepare_reconcile_existing",
+            "duration_micros": 31784,
+            "count": 60
+          },
+          {
+            "name": "index_prepare",
+            "duration_micros": 33028,
+            "count": 6
+          },
+          {
+            "name": "index_embedding",
+            "duration_micros": 221,
+            "count": 6
+          },
+          {
+            "name": "index_commit",
+            "duration_micros": 83768,
+            "count": 6
+          },
+          {
+            "name": "index_streaming",
+            "duration_micros": 117606,
+            "count": 1
+          },
+          {
+            "name": "index_optimize",
+            "duration_micros": 238442,
+            "count": 1
+          },
+          {
+            "name": "index_flush_fragments",
+            "duration_micros": 49364,
+            "count": 1
+          },
+          {
+            "name": "index_flush_scalars",
+            "duration_micros": 25649,
+            "count": 1
+          },
+          {
+            "name": "index_optimize_files",
+            "duration_micros": 161384,
+            "count": 1
+          },
+          {
+            "name": "index_reconcile_row_read",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_reconcile_vector_fetch",
+            "duration_micros": 31636,
+            "count": 60
+          }
+        ],
+        "counters": [
+          {
+            "name": "index_prepare_source_buffer_capacity_bytes",
+            "value": 2793
+          },
+          {
+            "name": "index_prepare_decode_owned_capacity_bytes",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_text_source_capacity_bytes",
+            "value": 2745
+          },
+          {
+            "name": "index_prepare_extraction_entities",
+            "value": 11
+          },
+          {
+            "name": "index_prepare_extraction_fragments",
+            "value": 11
+          },
+          {
+            "name": "index_prepare_retained_capacity_bytes",
+            "value": 7814
+          },
+          {
+            "name": "index_prepare_temporary_capacity_bytes",
+            "value": 3754
+          },
+          {
+            "name": "index_reconcile_row_hit",
+            "value": 6
+          },
+          {
+            "name": "index_reconcile_row_miss",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_embeddings_computed",
+            "value": 6
+          },
+          {
+            "name": "index_reconcile_content_addressed_reused",
+            "value": 0
+          },
+          {
+            "name": "index_embedding_requests",
+            "value": 6
+          },
+          {
+            "name": "index_embedding_unique_inputs",
+            "value": 6
+          },
+          {
+            "name": "index_embedding_cross_file_duplicates",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_source_buffer_peak_capacity_bytes",
+            "value": 2793
+          },
+          {
+            "name": "index_prepare_decode_owned_peak_capacity_bytes",
+            "value": 0
+          },
+          {
+            "name": "index_prepare_text_source_peak_bytes",
+            "value": 2793
+          },
+          {
+            "name": "index_prepare_retained_peak_capacity_bytes",
+            "value": 7844
+          },
+          {
+            "name": "index_prepare_temporary_peak_capacity_bytes",
+            "value": 3792
+          },
+          {
+            "name": "index_prepare_prepared_payload_peak_bytes",
+            "value": 34344
+          }
+        ],
+        "skipped_counts": {
+          "binary": 0,
+          "empty": 0,
+          "too_large": 0,
+          "unsupported": 0
+        }
+      },
+      "index_inventory_before": {
+        "files": 222,
+        "bytes": 7440898,
+        "sha256": "653ab8c5a817c1be05f5d32a9739f35eb3346c4523021d3492d244a9b99f81ee",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 38,
+            "bytes": 144275
+          },
+          "index/entities": {
+            "files": 38,
+            "bytes": 1399527
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 58,
+            "bytes": 501002
+          },
+          "index/fragments_bf8b": {
+            "files": 79,
+            "bytes": 5393960
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_after": {
+        "files": 265,
+        "bytes": 8995769,
+        "sha256": "cb1d29c3ecde4e45b49765377a84983da4d70eedae91b47b39bd6bc7da4a5382",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 48,
+            "bytes": 196516
+          },
+          "index/entities": {
+            "files": 42,
+            "bytes": 1410890
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 78,
+            "bytes": 633478
+          },
+          "index/fragments_bf8b": {
+            "files": 87,
+            "bytes": 6752750
+          },
+          "index/gc.cursor": {
+            "files": 1,
+            "bytes": 1
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_delta": {
+        "changed_files": 197,
+        "net_size_delta_bytes": 1554871,
+        "by_component": {
+          "freshness.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "index/directories": {
+            "changed_files": 31,
+            "net_size_delta_bytes": 52241
+          },
+          "index/entities": {
+            "changed_files": 26,
+            "net_size_delta_bytes": 11363
+          },
+          "index/files": {
+            "changed_files": 80,
+            "net_size_delta_bytes": 132476
+          },
+          "index/fragments_bf8b": {
+            "changed_files": 56,
+            "net_size_delta_bytes": 1358790
+          },
+          "index/gc.cursor": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 1
+          },
+          "index/health.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "manifest.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          }
+        },
+        "changed_paths": [
+          {
+            "path": "freshness.json",
+            "before_bytes": 281,
+            "after_bytes": 281
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000018.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000022.sst",
+            "before_bytes": 1260,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000027.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000048.sst",
+            "before_bytes": null,
+            "after_bytes": 1306
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/000049.sst",
+            "before_bytes": null,
+            "after_bytes": 1415
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/MANIFEST-000019",
+            "before_bytes": 924,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/MANIFEST-000028",
+            "before_bytes": null,
+            "after_bytes": 1957
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000017",
+            "before_bytes": 29078,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000021",
+            "before_bytes": 29079,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000044",
+            "before_bytes": null,
+            "after_bytes": 24675
+          },
+          {
+            "path": "index/directories/1/scalar.index.1.rocksdb/OPTIONS-000046",
+            "before_bytes": null,
+            "after_bytes": 29079
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 393
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/OPTIONS-000015",
+            "before_bytes": null,
+            "after_bytes": 24704
+          },
+          {
+            "path": "index/directories/2/scalar.index.1.rocksdb/OPTIONS-000017",
+            "before_bytes": null,
+            "after_bytes": 29078
+          },
+          {
+            "path": "index/directories/idmap.0/000011.log",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/000018.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000012",
+            "before_bytes": 371,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000019",
+            "before_bytes": null,
+            "after_bytes": 249
+          },
+          {
+            "path": "index/directories/idmap.0/OPTIONS-000007",
+            "before_bytes": 7045,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/idmap.0/OPTIONS-000021",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/directories/manifest.7",
+            "before_bytes": 415,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/manifest.8",
+            "before_bytes": null,
+            "after_bytes": 459
+          },
+          {
+            "path": "index/entities/1/scalar.2.ipc",
+            "before_bytes": null,
+            "after_bytes": 6026
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000018.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000022.sst",
+            "before_bytes": 1235,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000027.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000032.sst",
+            "before_bytes": null,
+            "after_bytes": 1231
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000033.sst",
+            "before_bytes": null,
+            "after_bytes": 1265
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000034.sst",
+            "before_bytes": null,
+            "after_bytes": 1451
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000019",
+            "before_bytes": 935,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000028",
+            "before_bytes": null,
+            "after_bytes": 1664
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000017",
+            "before_bytes": 29018,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000030",
+            "before_bytes": null,
+            "after_bytes": 29019
+          },
+          {
+            "path": "index/entities/del.0",
+            "before_bytes": 72,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/del.1",
+            "before_bytes": null,
+            "after_bytes": 92
+          },
+          {
+            "path": "index/entities/idmap.0/000011.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/000018.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/000022.sst",
+            "before_bytes": null,
+            "after_bytes": 1652
+          },
+          {
+            "path": "index/entities/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000012",
+            "before_bytes": 563,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000019",
+            "before_bytes": null,
+            "after_bytes": 701
+          },
+          {
+            "path": "index/entities/idmap.0/OPTIONS-000007",
+            "before_bytes": 7045,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/OPTIONS-000021",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/entities/manifest.7",
+            "before_bytes": 383,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/manifest.8",
+            "before_bytes": null,
+            "after_bytes": 467
+          },
+          {
+            "path": "index/files/1/scalar.0.ipc",
+            "before_bytes": 8250,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000030.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": 1292,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": 1526,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": 1350,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": 1425,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": 1284,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": 1235,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": 1325,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000042.sst",
+            "before_bytes": 1350,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000060.sst",
+            "before_bytes": 1469,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/000061.sst",
+            "before_bytes": 2252,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": 36,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/MANIFEST-000031",
+            "before_bytes": 4360,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000056",
+            "before_bytes": 51073,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/1/scalar.index.1.rocksdb/OPTIONS-000058",
+            "before_bytes": 55467,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 8530
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000030.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 1292
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 1708
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 1432
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": null,
+            "after_bytes": 1452
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 1355
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": null,
+            "after_bytes": 1235
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": null,
+            "after_bytes": 1334
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000042.sst",
+            "before_bytes": null,
+            "after_bytes": 1379
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000060.sst",
+            "before_bytes": null,
+            "after_bytes": 1469
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000061.sst",
+            "before_bytes": null,
+            "after_bytes": 2315
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": 771,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/MANIFEST-000031",
+            "before_bytes": null,
+            "after_bytes": 4458
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": 51092,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": 55466,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000056",
+            "before_bytes": null,
+            "after_bytes": 51073
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000058",
+            "before_bytes": null,
+            "after_bytes": 55467
+          },
+          {
+            "path": "index/files/3/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 5346
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000030.sst",
+            "before_bytes": null,
+            "after_bytes": 1265
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000031.sst",
+            "before_bytes": null,
+            "after_bytes": 1502
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000032.sst",
+            "before_bytes": null,
+            "after_bytes": 1326
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000033.sst",
+            "before_bytes": null,
+            "after_bytes": 1401
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000034.sst",
+            "before_bytes": null,
+            "after_bytes": 1260
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 1223
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 1301
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 1326
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000055.sst",
+            "before_bytes": null,
+            "after_bytes": 2246
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/000057.sst",
+            "before_bytes": null,
+            "after_bytes": 1464
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 4039
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/OPTIONS-000052",
+            "before_bytes": null,
+            "after_bytes": 51072
+          },
+          {
+            "path": "index/files/3/scalar.index.1.rocksdb/OPTIONS-000054",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 771
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": null,
+            "after_bytes": 51092
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/del.1",
+            "before_bytes": 92,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/del.2",
+            "before_bytes": null,
+            "after_bytes": 116
+          },
+          {
+            "path": "index/files/idmap.0/000011.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/000019.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/000023.sst",
+            "before_bytes": null,
+            "after_bytes": 1261
+          },
+          {
+            "path": "index/files/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000012",
+            "before_bytes": 385,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000020",
+            "before_bytes": null,
+            "after_bytes": 288
+          },
+          {
+            "path": "index/files/idmap.0/OPTIONS-000007",
+            "before_bytes": 7045,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/OPTIONS-000022",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/files/manifest.11",
+            "before_bytes": null,
+            "after_bytes": 1012
+          },
+          {
+            "path": "index/files/manifest.8",
+            "before_bytes": 855,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/embedding.index.5.proxima",
+            "before_bytes": null,
+            "after_bytes": 1331200
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000020.sst",
+            "before_bytes": 4620,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000021.sst",
+            "before_bytes": 11301,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000022.sst",
+            "before_bytes": 12253,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000023.sst",
+            "before_bytes": 2560,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000025.sst",
+            "before_bytes": 1224,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000028.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000033.sst",
+            "before_bytes": null,
+            "after_bytes": 5199
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 12643
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 13772
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 2965
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000040.sst",
+            "before_bytes": null,
+            "after_bytes": 1269
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/000042.sst",
+            "before_bytes": null,
+            "after_bytes": 1220
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/MANIFEST-000005",
+            "before_bytes": 1186,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/MANIFEST-000029",
+            "before_bytes": null,
+            "after_bytes": 2699
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000017",
+            "before_bytes": 29408,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/fts.2.rocksdb/OPTIONS-000031",
+            "before_bytes": null,
+            "after_bytes": 33860
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.4.ipc",
+            "before_bytes": null,
+            "after_bytes": 6026
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000034.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": 1384,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": 1456,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000044.sst",
+            "before_bytes": 1507,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000045.sst",
+            "before_bytes": 5608,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000046.sst",
+            "before_bytes": 1349,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000049.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000054.sst",
+            "before_bytes": null,
+            "after_bytes": 1265
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000055.sst",
+            "before_bytes": null,
+            "after_bytes": 1380
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000056.sst",
+            "before_bytes": null,
+            "after_bytes": 1451
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000058.sst",
+            "before_bytes": null,
+            "after_bytes": 1223
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000059.sst",
+            "before_bytes": null,
+            "after_bytes": 1554
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000060.sst",
+            "before_bytes": null,
+            "after_bytes": 1310
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000062.sst",
+            "before_bytes": null,
+            "after_bytes": 1658
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000065.sst",
+            "before_bytes": null,
+            "after_bytes": 6081
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000066.sst",
+            "before_bytes": null,
+            "after_bytes": 1357
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000035",
+            "before_bytes": 2562,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000050",
+            "before_bytes": null,
+            "after_bytes": 4896
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000033",
+            "before_bytes": 64266,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000052",
+            "before_bytes": null,
+            "after_bytes": 64267
+          },
+          {
+            "path": "index/fragments_bf8b/del.0",
+            "before_bytes": 72,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/del.1",
+            "before_bytes": null,
+            "after_bytes": 92
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000011.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000018.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000022.sst",
+            "before_bytes": null,
+            "after_bytes": 1756
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000012",
+            "before_bytes": 611,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000019",
+            "before_bytes": null,
+            "after_bytes": 765
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/OPTIONS-000007",
+            "before_bytes": 7045,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/OPTIONS-000021",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.7",
+            "before_bytes": 1252,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.8",
+            "before_bytes": null,
+            "after_bytes": 1500
+          },
+          {
+            "path": "index/gc.cursor",
+            "before_bytes": null,
+            "after_bytes": 1
+          },
+          {
+            "path": "index/health.json",
+            "before_bytes": 250,
+            "after_bytes": 250
+          },
+          {
+            "path": "manifest.json",
+            "before_bytes": 1360,
+            "after_bytes": 1360
+          }
+        ]
+      },
+      "process_before": {
+        "cpu_user_ticks": 69,
+        "cpu_sys_ticks": 49,
+        "io": {
+          "rchar": 74598480,
+          "wchar": 9073051,
+          "syscr": 8760,
+          "syscw": 3354,
+          "read_bytes": 58937344,
+          "write_bytes": 71700480,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 240272,
+          "Pss": 220195,
+          "Pss_Anon": 186396,
+          "Pss_File": 33799,
+          "Anonymous": 186396,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 65,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_after": {
+        "cpu_user_ticks": 94,
+        "cpu_sys_ticks": 70,
+        "io": {
+          "rchar": 77254129,
+          "wchar": 11508396,
+          "syscr": 12534,
+          "syscw": 4527,
+          "read_bytes": 58990592,
+          "write_bytes": 98615296,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 245676,
+          "Pss": 225599,
+          "Pss_Anon": 189944,
+          "Pss_File": 35655,
+          "Anonymous": 189944,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 70,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_delta": {
+        "cpu_user_ticks": 25,
+        "cpu_sys_ticks": 21,
+        "read_bytes": 53248,
+        "write_bytes": 26914816,
+        "wchar": 2435345
+      },
+      "host_before": {
+        "loadavg": "4.03 3.35 2.40 4/1847 2181120",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7372464,
+          "SwapTotal": 24802296,
+          "SwapFree": 19336964
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.01 total=2361307752\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.48 avg60=1.06 avg300=0.70 total=2641656686\nfull avg10=1.36 avg60=0.90 avg300=0.56 total=2325394712",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.39 total=333827067\nfull avg10=0.00 avg60=0.00 avg300=0.39 total=311952361"
+        },
+        "nproc": 20
+      },
+      "host_after": {
+        "loadavg": "4.03 3.35 2.40 6/1853 2181997",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7260184,
+          "SwapTotal": 24802296,
+          "SwapFree": 19337168
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.01 total=2361312239\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.48 avg60=1.06 avg300=0.70 total=2641686270\nfull avg10=1.36 avg60=0.90 avg300=0.56 total=2325419219",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.39 total=333827103\nfull avg10=0.00 avg60=0.00 avg300=0.39 total=311952397"
+        },
+        "nproc": 20
+      }
+    },
+    "thread_profile_file": "cxx-small-127-modify.thread-cpu.json"
+  },
+  {
+    "operation": "delete",
+    "operation_start_monotonic_ns": 421275843954656,
+    "mcp_reply_monotonic_ns": 421276242574399,
+    "accounting_end_monotonic_ns": 421278266350881,
+    "mutation_to_mcp_reply_wall_ms": 398.619743,
+    "mutation_to_write_quiet_wall_ms": 2422.396225,
+    "write_quiescence": {
+      "stable_seconds": 2.0,
+      "max_seconds": 15.0,
+      "idle_drain_wall_seconds": 2.020781110972166,
+      "sample_count": 5,
+      "write_bytes_during_explicit_mcp_call": 18530304,
+      "write_bytes_after_mcp_reply_until_quiet": 0,
+      "write_bytes_from_mutation_through_quiet": 18530304,
+      "wchar_from_mutation_through_quiet": 1910801,
+      "reached_quiet": true
+    },
+    "process_before_mutation": {
+      "cpu_user_ticks": 95,
+      "cpu_sys_ticks": 70,
+      "io": {
+        "rchar": 77254129,
+        "wchar": 11508546,
+        "syscr": 12534,
+        "syscw": 4529,
+        "read_bytes": 58990592,
+        "write_bytes": 98615296,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 245380,
+        "Pss": 225303,
+        "Pss_Anon": 189956,
+        "Pss_File": 35347,
+        "Anonymous": 189956,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 70,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "process_after_quiet": {
+      "cpu_user_ticks": 111,
+      "cpu_sys_ticks": 82,
+      "io": {
+        "rchar": 79518950,
+        "wchar": 13419347,
+        "syscr": 17182,
+        "syscw": 5346,
+        "read_bytes": 59056128,
+        "write_bytes": 117145600,
+        "cancelled_write_bytes": 0
+      },
+      "smaps_kb": {
+        "Rss": 244416,
+        "Pss": 224339,
+        "Pss_Anon": 188748,
+        "Pss_File": 35591,
+        "Anonymous": 188748,
+        "Swap": 0
+      },
+      "thread_names": {
+        "zg": 1,
+        "tokio-rt-worker": 70,
+        "index-read-cach": 1,
+        "model-cache": 1,
+        "rocksdb:low": 16,
+        "rocksdb:high": 4,
+        "zg-model-comput": 12,
+        "notify-rs inoti": 1
+      },
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "mutation": {
+      "files": [
+        "src/maintenance/retired_000.rs",
+        "src/maintenance/retired_001.rs",
+        "src/maintenance/retired_002.rs",
+        "src/maintenance/retired_003.rs",
+        "src/maintenance/retired_004.rs",
+        "src/maintenance/retired_005.rs"
+      ],
+      "mutation_wall_ns": 347558,
+      "source_manifest": {
+        "file_count": 128,
+        "source_bytes": 317808,
+        "sha256": "b334cf30dd069706f04918f5f53ef032af727a99f4ba708f8969b8cb9e4557df"
+      }
+    },
+    "result_file": "cxx-small-127-delete.json",
+    "result": {
+      "label": "cxx-small-127-delete",
+      "model": "local/potion-code-16m-v2",
+      "pid": 2178367,
+      "mcp_bridge_pid": 2178345,
+      "mcp_wall_seconds": 0.35319209,
+      "result": {
+        "files_scanned": 127,
+        "files_added": 0,
+        "files_modified": 0,
+        "files_pending": 0,
+        "files_deleted": 6,
+        "files_unchanged": 127,
+        "files_failed": 0,
+        "entities_created": 0,
+        "duration_micros": 211098,
+        "timings": [
+          {
+            "name": "index_scan",
+            "duration_micros": 1816,
+            "count": 127
+          },
+          {
+            "name": "index_diff",
+            "duration_micros": 61,
+            "count": 127
+          },
+          {
+            "name": "index_plan",
+            "duration_micros": 1877,
+            "count": 1
+          },
+          {
+            "name": "index_delete_stale",
+            "duration_micros": 68268,
+            "count": 6
+          },
+          {
+            "name": "index_streaming",
+            "duration_micros": 37,
+            "count": 1
+          },
+          {
+            "name": "index_optimize",
+            "duration_micros": 142749,
+            "count": 1
+          },
+          {
+            "name": "index_flush_fragments",
+            "duration_micros": 4264,
+            "count": 1
+          },
+          {
+            "name": "index_flush_scalars",
+            "duration_micros": 20750,
+            "count": 1
+          },
+          {
+            "name": "index_optimize_files",
+            "duration_micros": 115620,
+            "count": 1
+          },
+          {
+            "name": "index_reconcile_row_read",
+            "duration_micros": 0,
+            "count": 0
+          },
+          {
+            "name": "index_reconcile_vector_fetch",
+            "duration_micros": 0,
+            "count": 0
+          }
+        ],
+        "counters": [
+          {
+            "name": "index_reconcile_row_hit",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_row_miss",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_embeddings_computed",
+            "value": 0
+          },
+          {
+            "name": "index_reconcile_content_addressed_reused",
+            "value": 0
+          },
+          {
+            "name": "index_embedding_requests",
+            "value": 0
+          },
+          {
+            "name": "index_embedding_unique_inputs",
+            "value": 0
+          },
+          {
+            "name": "index_embedding_cross_file_duplicates",
+            "value": 0
+          }
+        ],
+        "skipped_counts": {
+          "binary": 0,
+          "empty": 0,
+          "too_large": 0,
+          "unsupported": 0
+        }
+      },
+      "index_inventory_before": {
+        "files": 265,
+        "bytes": 8995769,
+        "sha256": "cb1d29c3ecde4e45b49765377a84983da4d70eedae91b47b39bd6bc7da4a5382",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 48,
+            "bytes": 196516
+          },
+          "index/entities": {
+            "files": 42,
+            "bytes": 1410890
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 78,
+            "bytes": 633478
+          },
+          "index/fragments_bf8b": {
+            "files": 87,
+            "bytes": 6752750
+          },
+          "index/gc.cursor": {
+            "files": 1,
+            "bytes": 1
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_after": {
+        "files": 288,
+        "bytes": 9124651,
+        "sha256": "baaf24767abfb2d39671e2f6f033edd2edd5930e28508a3c8c94b2233ef7eaa7",
+        "groups": {
+          "freshness.json": {
+            "files": 1,
+            "bytes": 281
+          },
+          "index/directories": {
+            "files": 49,
+            "bytes": 196516
+          },
+          "index/entities": {
+            "files": 44,
+            "bytes": 1412837
+          },
+          "index/file-ids.json": {
+            "files": 1,
+            "bytes": 12
+          },
+          "index/files": {
+            "files": 96,
+            "bytes": 759916
+          },
+          "index/fragments_bf8b": {
+            "files": 89,
+            "bytes": 6753247
+          },
+          "index/gc.cursor": {
+            "files": 1,
+            "bytes": 1
+          },
+          "index/health.json": {
+            "files": 1,
+            "bytes": 250
+          },
+          "index/schema.json": {
+            "files": 1,
+            "bytes": 231
+          },
+          "index/storage.lock": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/home": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/read-cache": {
+            "files": 1,
+            "bytes": 0
+          },
+          "locks/write-intent": {
+            "files": 1,
+            "bytes": 0
+          },
+          "manifest.json": {
+            "files": 1,
+            "bytes": 1360
+          }
+        }
+      },
+      "index_inventory_delta": {
+        "changed_files": 138,
+        "net_size_delta_bytes": 128882,
+        "by_component": {
+          "freshness.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "index/directories": {
+            "changed_files": 8,
+            "net_size_delta_bytes": 0
+          },
+          "index/entities": {
+            "changed_files": 22,
+            "net_size_delta_bytes": 1947
+          },
+          "index/files": {
+            "changed_files": 82,
+            "net_size_delta_bytes": 126438
+          },
+          "index/fragments_bf8b": {
+            "changed_files": 22,
+            "net_size_delta_bytes": 497
+          },
+          "index/gc.cursor": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "index/health.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          },
+          "manifest.json": {
+            "changed_files": 1,
+            "net_size_delta_bytes": 0
+          }
+        },
+        "changed_paths": [
+          {
+            "path": "freshness.json",
+            "before_bytes": 281,
+            "after_bytes": 281
+          },
+          {
+            "path": "index/directories/idmap.0/000018.log",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/000022.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/directories/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000019",
+            "before_bytes": 249,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/idmap.0/MANIFEST-000023",
+            "before_bytes": null,
+            "after_bytes": 249
+          },
+          {
+            "path": "index/directories/idmap.0/OPTIONS-000014",
+            "before_bytes": 7046,
+            "after_bytes": null
+          },
+          {
+            "path": "index/directories/idmap.0/OPTIONS-000025",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000027.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000037.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": null,
+            "after_bytes": 1235
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000028",
+            "before_bytes": 1664,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/MANIFEST-000038",
+            "before_bytes": null,
+            "after_bytes": 1213
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000021",
+            "before_bytes": 29019,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/1/scalar.index.1.rocksdb/OPTIONS-000040",
+            "before_bytes": null,
+            "after_bytes": 29019
+          },
+          {
+            "path": "index/entities/del.1",
+            "before_bytes": 92,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/del.2",
+            "before_bytes": null,
+            "after_bytes": 104
+          },
+          {
+            "path": "index/entities/idmap.0/000018.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/000025.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/000029.sst",
+            "before_bytes": null,
+            "after_bytes": 1141
+          },
+          {
+            "path": "index/entities/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/entities/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000019",
+            "before_bytes": 701,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/MANIFEST-000026",
+            "before_bytes": null,
+            "after_bytes": 711
+          },
+          {
+            "path": "index/entities/idmap.0/OPTIONS-000014",
+            "before_bytes": 7046,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/idmap.0/OPTIONS-000028",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/entities/manifest.8",
+            "before_bytes": 467,
+            "after_bytes": null
+          },
+          {
+            "path": "index/entities/manifest.9",
+            "before_bytes": null,
+            "after_bytes": 467
+          },
+          {
+            "path": "index/files/2/scalar.0.ipc",
+            "before_bytes": 8530,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000030.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": 1292,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": 1708,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": 1432,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": 1452,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": 1355,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": 1235,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": 1334,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000042.sst",
+            "before_bytes": 1379,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000060.sst",
+            "before_bytes": 1469,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/000061.sst",
+            "before_bytes": 2315,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": 36,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/MANIFEST-000031",
+            "before_bytes": 4458,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000056",
+            "before_bytes": 51073,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/2/scalar.index.1.rocksdb/OPTIONS-000058",
+            "before_bytes": 55467,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/4/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 5298
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000030.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 1265
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 1534
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 1342
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000038.sst",
+            "before_bytes": null,
+            "after_bytes": 1457
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000039.sst",
+            "before_bytes": null,
+            "after_bytes": 1260
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000040.sst",
+            "before_bytes": null,
+            "after_bytes": 1223
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000041.sst",
+            "before_bytes": null,
+            "after_bytes": 1306
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000042.sst",
+            "before_bytes": null,
+            "after_bytes": 1341
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000060.sst",
+            "before_bytes": null,
+            "after_bytes": 2342
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/000061.sst",
+            "before_bytes": null,
+            "after_bytes": 1464
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": 771,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/MANIFEST-000031",
+            "before_bytes": null,
+            "after_bytes": 4487
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": 51092,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": 55466,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/OPTIONS-000056",
+            "before_bytes": null,
+            "after_bytes": 51073
+          },
+          {
+            "path": "index/files/4/scalar.index.1.rocksdb/OPTIONS-000058",
+            "before_bytes": null,
+            "after_bytes": 55467
+          },
+          {
+            "path": "index/files/5/scalar.0.ipc",
+            "before_bytes": null,
+            "after_bytes": 5498
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000030.sst",
+            "before_bytes": null,
+            "after_bytes": 1265
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000031.sst",
+            "before_bytes": null,
+            "after_bytes": 1684
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000032.sst",
+            "before_bytes": null,
+            "after_bytes": 1408
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000033.sst",
+            "before_bytes": null,
+            "after_bytes": 1428
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000034.sst",
+            "before_bytes": null,
+            "after_bytes": 1311
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000035.sst",
+            "before_bytes": null,
+            "after_bytes": 1223
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000036.sst",
+            "before_bytes": null,
+            "after_bytes": 1310
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000037.sst",
+            "before_bytes": null,
+            "after_bytes": 1355
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000055.sst",
+            "before_bytes": null,
+            "after_bytes": 2309
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/000057.sst",
+            "before_bytes": null,
+            "after_bytes": 1464
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 4137
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/OPTIONS-000052",
+            "before_bytes": null,
+            "after_bytes": 51072
+          },
+          {
+            "path": "index/files/5/scalar.index.1.rocksdb/OPTIONS-000054",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/000004.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": null,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/IDENTITY",
+            "before_bytes": null,
+            "after_bytes": 36
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/LOCK",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/LOG",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/MANIFEST-000005",
+            "before_bytes": null,
+            "after_bytes": 771
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/OPTIONS-000027",
+            "before_bytes": null,
+            "after_bytes": 51092
+          },
+          {
+            "path": "index/files/6/scalar.index.1.rocksdb/OPTIONS-000029",
+            "before_bytes": null,
+            "after_bytes": 55466
+          },
+          {
+            "path": "index/files/del.2",
+            "before_bytes": 116,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/del.3",
+            "before_bytes": null,
+            "after_bytes": 140
+          },
+          {
+            "path": "index/files/idmap.0/000016.sst",
+            "before_bytes": 3978,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/000019.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/000023.sst",
+            "before_bytes": 1261,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/000026.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/000031.sst",
+            "before_bytes": null,
+            "after_bytes": 3978
+          },
+          {
+            "path": "index/files/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/files/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000020",
+            "before_bytes": 288,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/MANIFEST-000027",
+            "before_bytes": null,
+            "after_bytes": 465
+          },
+          {
+            "path": "index/files/idmap.0/OPTIONS-000014",
+            "before_bytes": 7046,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/idmap.0/OPTIONS-000029",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/files/manifest.11",
+            "before_bytes": 1012,
+            "after_bytes": null
+          },
+          {
+            "path": "index/files/manifest.14",
+            "before_bytes": null,
+            "after_bytes": 1168
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000049.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000069.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/000073.sst",
+            "before_bytes": null,
+            "after_bytes": 1384
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000050",
+            "before_bytes": 4896,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/MANIFEST-000070",
+            "before_bytes": null,
+            "after_bytes": 2862
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000037",
+            "before_bytes": 64267,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/1/scalar.index.1.rocksdb/OPTIONS-000072",
+            "before_bytes": null,
+            "after_bytes": 64267
+          },
+          {
+            "path": "index/fragments_bf8b/del.1",
+            "before_bytes": 92,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/del.2",
+            "before_bytes": null,
+            "after_bytes": 104
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000018.log",
+            "before_bytes": 0,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000025.log",
+            "before_bytes": null,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/000029.sst",
+            "before_bytes": null,
+            "after_bytes": 1141
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/CURRENT",
+            "before_bytes": 16,
+            "after_bytes": 16
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/LOG",
+            "before_bytes": 0,
+            "after_bytes": 0
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000019",
+            "before_bytes": 765,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/MANIFEST-000026",
+            "before_bytes": null,
+            "after_bytes": 759
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/OPTIONS-000014",
+            "before_bytes": 7046,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/idmap.0/OPTIONS-000028",
+            "before_bytes": null,
+            "after_bytes": 7046
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.8",
+            "before_bytes": 1500,
+            "after_bytes": null
+          },
+          {
+            "path": "index/fragments_bf8b/manifest.9",
+            "before_bytes": null,
+            "after_bytes": 1500
+          },
+          {
+            "path": "index/gc.cursor",
+            "before_bytes": 1,
+            "after_bytes": 1
+          },
+          {
+            "path": "index/health.json",
+            "before_bytes": 250,
+            "after_bytes": 250
+          },
+          {
+            "path": "manifest.json",
+            "before_bytes": 1360,
+            "after_bytes": 1360
+          }
+        ]
+      },
+      "process_before": {
+        "cpu_user_ticks": 95,
+        "cpu_sys_ticks": 70,
+        "io": {
+          "rchar": 77261313,
+          "wchar": 11508618,
+          "syscr": 12832,
+          "syscw": 4538,
+          "read_bytes": 58990592,
+          "write_bytes": 98615296,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 245380,
+          "Pss": 225303,
+          "Pss_Anon": 189956,
+          "Pss_File": 35347,
+          "Anonymous": 189956,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 70,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_after": {
+        "cpu_user_ticks": 110,
+        "cpu_sys_ticks": 81,
+        "io": {
+          "rchar": 79473766,
+          "wchar": 13418109,
+          "syscr": 16504,
+          "syscw": 5342,
+          "read_bytes": 59056128,
+          "write_bytes": 117145600,
+          "cancelled_write_bytes": 0
+        },
+        "smaps_kb": {
+          "Rss": 244404,
+          "Pss": 224327,
+          "Pss_Anon": 188736,
+          "Pss_File": 35591,
+          "Anonymous": 188736,
+          "Swap": 0
+        },
+        "thread_names": {
+          "zg": 1,
+          "tokio-rt-worker": 70,
+          "index-read-cach": 1,
+          "model-cache": 1,
+          "rocksdb:low": 16,
+          "rocksdb:high": 4,
+          "zg-model-comput": 12,
+          "notify-rs inoti": 1
+        },
+        "allowed_cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "process_delta": {
+        "cpu_user_ticks": 15,
+        "cpu_sys_ticks": 11,
+        "read_bytes": 65536,
+        "write_bytes": 18530304,
+        "wchar": 1909491
+      },
+      "host_before": {
+        "loadavg": "3.87 3.32 2.40 3/1852 2182079",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7432984,
+          "SwapTotal": 24802296,
+          "SwapFree": 19337172
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.01 total=2361321073\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.57 avg60=1.09 avg300=0.71 total=2641718021\nfull avg10=1.48 avg60=0.94 avg300=0.57 total=2325445800",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.39 total=333827281\nfull avg10=0.00 avg60=0.00 avg300=0.39 total=311952574"
+        },
+        "nproc": 20
+      },
+      "host_after": {
+        "loadavg": "3.87 3.32 2.40 3/1853 2182761",
+        "meminfo_kb": {
+          "MemTotal": 16050336,
+          "MemAvailable": 7081456,
+          "SwapTotal": 24802296,
+          "SwapFree": 19337172
+        },
+        "pressure": {
+          "cpu": "some avg10=0.00 avg60=0.02 avg300=0.01 total=2361323070\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+          "io": "some avg10=1.57 avg60=1.09 avg300=0.71 total=2641733622\nfull avg10=1.48 avg60=0.94 avg300=0.57 total=2325459286",
+          "memory": "some avg10=0.00 avg60=0.00 avg300=0.39 total=333827281\nfull avg10=0.00 avg60=0.00 avg300=0.39 total=311952574"
+        },
+        "nproc": 20
+      }
+    },
+    "thread_profile_file": "cxx-small-127-delete.thread-cpu.json"
+  }
+]

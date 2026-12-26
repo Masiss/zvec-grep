@@ -1,0 +1,9 @@
+0134 scratch cleanup — 2026-12-26
+
+The 0134 runs completed; their raw operation records, host snapshots, model/source manifests, loaded-SDK maps, native profiles, query canaries, and runner logs are preserved under this receipt. No process referenced these scratch roots. Removed only these temporary test workspaces (not an installed index, SDK, cargo target, or other worktree):
+
+- .tmp/native-write-0134-large-abba: 1076599428 apparent bytes, 1098817536 allocated bytes, 27654 files.
+- .tmp/native-write-0134-matched-small: 172106547 apparent bytes, 160579584 allocated bytes, 1692 files.
+
+Available disk before cleanup: 25072545792 bytes. The exact post-cleanup available space is recorded below.
+Available disk after cleanup: 25976946688 bytes.

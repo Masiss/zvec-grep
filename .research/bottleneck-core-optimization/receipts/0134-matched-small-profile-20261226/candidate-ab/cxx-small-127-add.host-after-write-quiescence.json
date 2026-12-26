@@ -1,0 +1,50 @@
+{
+  "label": "cxx-small-127-add",
+  "when": "after-write-quiescence",
+  "time": 1798251906.0383515,
+  "loadavg": "4.03 3.32 2.38 4/1852 2175631",
+  "pressure": {
+    "cpu": "some avg10=0.00 avg60=0.03 avg300=0.02 total=2361261064\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=1.05 avg60=0.93 avg300=0.66 total=2641401230\nfull avg10=0.98 avg60=0.77 avg300=0.52 total=2325176637",
+    "memory": "some avg10=0.00 avg60=0.00 avg300=0.41 total=333822325\nfull avg10=0.00 avg60=0.00 avg300=0.41 total=311947621"
+  },
+  "meminfo": {
+    "MemTotal": "16050336 kB",
+    "MemAvailable": "7154392 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "19336808 kB"
+  },
+  "top_processes": [
+    "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+    "3992100 3991981 Sl    217560  106 290884 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+    "2173490 2173468 Sl         5 20.1 237904 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0134-matched-small/candidate-ab/home-small-127",
+    "2173465 2168576 S          5 10.0 21404 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0131-targeted-writer-seal-20261225/run-targeted-writer-lifecycle.py",
+    "3072301   70842 Sl+   204476  2.9 455948 pi             pi",
+    "   2004    1936 Sl+   507134  2.6 65112 Hyprland        Hyprland --watchdog-fd 5",
+    "3042252 3528475 Sl+    44468  2.4 300852 pi             pi",
+    "2039266    2004 Sl+     8175  1.6 936844 zen-bin        /opt/zen-browser-bin/zen-bin",
+    " 422774       1 Sl     58315  1.6 41000 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon",
+    "2044819 2039434 Sl+     8147  1.3 862484 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {9633e35e-16ed-48ee-b81b-377081dec8f5} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 10 tab",
+    "   4801    1916 SLsl  507112  0.9 24020 pipewire-pulse  /usr/bin/pipewire-pulse",
+    "  70817       1 Ssl   506158  0.9 15928 herdr           /home/masis/.local/bin/herdr server",
+    "   2395    1916 Ssl   507131  0.8 18680 pipewire        /usr/bin/pipewire",
+    "1181583 3457842 Sl+    33675  0.8 10488 btop            btop",
+    "2039736 2039434 Sl+     8172  0.7 777984 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37798 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {8e63b35c-5841-4715-99f7-78e948194bfb} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 6 tab",
+    "2041779 2039434 Sl+     8163  0.4 748956 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dc34c5b4-0945-414c-9aab-dfab64bba419} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+    " 737163  737011 Sl+   498551  0.3  7872 herdr           herdr",
+    "    169       2 S     507153  0.3     0 kswapd0         [kswapd0]",
+    "    723       1 Ssl   507148  0.3 249600 warp-svc       /usr/bin/warp-svc",
+    "   1483    1416 Ssl   507142  0.3  9028 Orthanc         Orthanc /tmp/orthanc.json",
+    " 736976    2004 Sl+   498553  0.3 26504 kitty           kitty",
+    "   2396    1916 Ssl   507131  0.2 12916 wireplumber     /usr/bin/wireplumber",
+    "2039884 2039434 Sl+     8171  0.2 367036 WebExtensions  /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c44a82cf-7047-4c93-960d-bb858c31f5e1} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab",
+    "2095454       2 I<       408  0.2     0 kworker/u84:2-r [kworker/u84:2-rb_allocator]",
+    "  56101       1 Ssl   428280  0.2 246856 opencode       /home/masis/.opencode/bin/opencode serve --service",
+    "    574       2 S     507149  0.2     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]",
+    " 422858  422857 Sl     58315  0.2 11688 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34",
+    "   2235    1916 Ssl   507132  0.2 27052 xdg-desktop-por /usr/lib/xdg-desktop-portal",
+    "2039475 2039434 Sl+     8172  0.1 87256 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {bb291917-f915-4528-b14e-10168485048a} -parentPid 2039266 -appDir /opt/zen-browser-bin/browser 3 rdd",
+    "     17       2 I     507154  0.1     0 rcu_preempt     [rcu_preempt]",
+    "2173468 2173465 Sl         5  0.1 42904 zg              /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server --stdio --listen 127.0.0.1:47321 --mcp-toolset full --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0134-matched-small/candidate-ab/home-small-127"
+  ]
+}

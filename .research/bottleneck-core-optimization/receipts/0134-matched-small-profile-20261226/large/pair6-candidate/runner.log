@@ -1,0 +1,8 @@
+{
+  "receipt": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0134-matched-small-profile-20261226/large/pair6-candidate",
+  "scratch": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0134-large-abba/pair6-candidate",
+  "model": "local/potion-code-16m-v2",
+  "device": "cpu",
+  "run_label": "pair6-candidate-unprofiled",
+  "sdk_sha256": "950f21ce721b45fc9ff8a9e3823116777018d6755edf98aa44230c9af58c3cc6"
+}

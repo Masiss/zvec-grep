@@ -1,0 +1,51 @@
+{
+  "added": {
+    "query": "APPPERF_ADD_003",
+    "expected_text": "src/added/added_003.rs",
+    "expected_present": true,
+    "expected_text_present": true,
+    "wall_ms": 293.315612,
+    "result": {
+      "structured": null,
+      "text": "freshness: fresh\n#1 src/added/added_003.rs:4-4\nsymbol: [class] Added003\n  4: pub struct Added003 { pub id: u64 }\n\n#2 src/daemon/component_00003.rs:47-47\nsymbol: [function] refresh_after_change_003\n  47: pub fn refresh_after_change_003() -> &'static str { \"APPPERF_MODIFY_NEW_003\" }\n\n#3 src/added/added_001.rs:4-4\nsymbol: [class] Added001\n  4: pub struct Added001 { pub id: u64 }\n\n#4 src/added/added_005.rs:4-4\nsymbol: [class] Added005\n  4: pub struct Added005 { pub id: u64 }\n\n#5 src/added/added_000.rs:4-4\nsymbol: [class] Added000\n  4: pub struct Added000 { pub id: u64 }\n"
+    }
+  },
+  "modified_new": {
+    "query": "APPPERF_MODIFY_NEW_003",
+    "expected_text": "src/daemon/component_00003.rs",
+    "expected_present": true,
+    "expected_text_present": true,
+    "wall_ms": 29.398443,
+    "result": {
+      "structured": null,
+      "text": "freshness: fresh\n#1 src/daemon/component_00003.rs:47-47\nsymbol: [function] refresh_after_change_003\n  47: pub fn refresh_after_change_003() -> &'static str { \"APPPERF_MODIFY_NEW_003\" }\n\n#2 src/added/added_003.rs:4-4\nsymbol: [class] Added003\n  4: pub struct Added003 { pub id: u64 }\n\n#3 src/auth/component_00005.rs:47-47\nsymbol: [function] refresh_after_change_005\n  47: pub fn refresh_after_change_005() -> &'static str { \"APPPERF_MODIFY_NEW_005\" }\n\n#4 src/cli/component_00004.rs:47-47\nsymbol: [function] refresh_after_change_004\n  47: pub fn refresh_after_change_004() -> &'static str { \"APPPERF_MODIFY_NEW_004\" }\n\n#5 src/auth/component_00000.rs:47-47\nsymbol: [function] refresh_after_change_000\n  47: pub fn refresh_after_change_000() -> &'static str { \"APPPERF_MODIFY_NEW_000\" }\n"
+    }
+  },
+  "modified_old": {
+    "query": "APPPERF_MODIFY_OLD_003",
+    "expected_text": "APPPERF_MODIFY_OLD_003",
+    "expected_present": false,
+    "expected_text_present": false,
+    "wall_ms": 25.960824,
+    "result": {
+      "structured": null,
+      "text": "freshness: fresh\n#1 src/daemon/component_00003.rs:47-47\nsymbol: [function] refresh_after_change_003\n  47: pub fn refresh_after_change_003() -> &'static str { \"APPPERF_MODIFY_NEW_003\" }\n\n#2 src/auth/component_00000.rs:47-47\nsymbol: [function] refresh_after_change_000\n  47: pub fn refresh_after_change_000() -> &'static str { \"APPPERF_MODIFY_NEW_000\" }\n\n#3 src/search/component_00002.rs:47-47\nsymbol: [function] refresh_after_change_002\n  47: pub fn refresh_after_change_002() -> &'static str { \"APPPERF_MODIFY_NEW_002\" }\n\n#4 src/auth/component_00005.rs:47-47\nsymbol: [function] refresh_after_change_005\n  47: pub fn refresh_after_change_005() -> &'static str { \"APPPERF_MODIFY_NEW_005\" }\n\n#5 src/cli/component_00004.rs:47-47\nsymbol: [function] refresh_after_change_004\n  47: pub fn refresh_after_change_004() -> &'static str { \"APPPERF_MODIFY_NEW_004\" }\n"
+    }
+  },
+  "deleted": {
+    "query": "APPPERF_DELETE_CANARY_003",
+    "expected_text": "APPPERF_DELETE_CANARY_003",
+    "expected_present": false,
+    "expected_text_present": false,
+    "wall_ms": 53.980543,
+    "result": {
+      "structured": null,
+      "text": "freshness: fresh\n#1 src/daemon/component_00003.rs:47-47\nsymbol: [function] refresh_after_change_003\n  47: pub fn refresh_after_change_003() -> &'static str { \"APPPERF_MODIFY_NEW_003\" }\n\n#2 src/auth/component_00005.rs:47-47\nsymbol: [function] refresh_after_change_005\n  47: pub fn refresh_after_change_005() -> &'static str { \"APPPERF_MODIFY_NEW_005\" }\n\n#3 src/cli/component_00004.rs:47-47\nsymbol: [function] refresh_after_change_004\n  47: pub fn refresh_after_change_004() -> &'static str { \"APPPERF_MODIFY_NEW_004\" }\n\n#4 src/daemon/component_03333.rs:5-5\nsymbol: [enum] State03333\n  5: pub enum State03333 { Ready, Pending, Failed }\n\n#5 src/search/component_03332.rs:5-5\nsymbol: [enum] State03332\n  5: pub enum State03332 { Ready, Pending, Failed }\n"
+    }
+  },
+  "warm_added_query_ms": [
+    21.22078,
+    20.056442,
+    22.445278
+  ]
+}

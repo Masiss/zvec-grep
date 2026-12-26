@@ -1,0 +1,112 @@
+{
+  "daemon_pid": 2382364,
+  "shutdown_before": {
+    "cpu_user_ticks": 789,
+    "cpu_sys_ticks": 159,
+    "io": {
+      "rchar": 101183644,
+      "wchar": 116447827,
+      "syscr": 59639,
+      "syscw": 5185,
+      "read_bytes": 44937216,
+      "write_bytes": 233115648,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 417188,
+      "Pss": 398371,
+      "Pss_Anon": 334628,
+      "Pss_File": 63743,
+      "Anonymous": 334628,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 70,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 12,
+      "notify-rs inoti": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "last_observed_process_snapshot": {
+    "cpu_user_ticks": 789,
+    "cpu_sys_ticks": 160,
+    "io": {
+      "rchar": 101183644,
+      "wchar": 116448094,
+      "syscr": 59639,
+      "syscw": 5191,
+      "read_bytes": 44937216,
+      "write_bytes": 233115648,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 338452,
+      "Pss": 321317,
+      "Pss_Anon": 285196,
+      "Pss_File": 36121,
+      "Anonymous": 285196,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 70,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 12
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "sample_count": 2,
+  "client_bridge_close_wall_ms": 7.376448,
+  "server_shutdown_wall_ms": 130.868331,
+  "shutdown_total_wall_ms": 153.531588,
+  "observed_write_bytes_through_shutdown": 0,
+  "observed_wchar_through_shutdown": 267
+}

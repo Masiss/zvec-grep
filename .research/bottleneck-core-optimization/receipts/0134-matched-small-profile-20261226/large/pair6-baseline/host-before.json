@@ -1,0 +1,46 @@
+{
+  "time_ns": 1798252313141046307,
+  "monotonic_ns": 421668175158320,
+  "loadavg": "3.02 3.13 2.64 6/1719 2258711",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "pressure_cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2362467954\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+  "pressure_io": "some avg10=0.80 avg60=0.63 avg300=0.71 total=2646429149\nfull avg10=0.66 avg60=0.37 avg300=0.47 total=2329585045",
+  "pressure_memory": "some avg10=0.00 avg60=0.00 avg300=0.07 total=333867347\nfull avg10=0.00 avg60=0.00 avg300=0.07 total=311992487",
+  "memory": {
+    "MemAvailable": "7147668 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "19360844 kB"
+  },
+  "disk": {
+    "free": 25937125376,
+    "used": 466145927168
+  },
+  "top_processes": "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND\n3992100 3991981 Sl    2-12:32:47  106  1.8 292740 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep\n2258580 2258531 S          00:00 50.0  0.0 14656 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0134-matched-small-profile-20261226/large/pair6-baseline/host-before.json /home/masis/src/zvec-grep-perf-open-20261220\n3072301   70842 Rl+   2-08:54:43  2.9  2.9 467356 pi\n   2004    1936 Rl+   5-20:59:01  2.6  0.4 65112 Hyprland --watchdog-fd 5\n3042252 3528475 Sl+     12:27:55  2.5  1.8 298460 pi\n2039266    2004 Sl+     02:23:02  2.5  6.3 1019064 /opt/zen-browser-bin/zen-bin\n2044819 2039434 Sl+     02:22:34  2.0  5.6 910860 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {9633e35e-16ed-48ee-b81b-377081dec8f5} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 10 tab\n 422774       1 Sl      16:18:42  1.6  0.2 40932 /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon\n   4801    1916 SLsl  5-20:58:39  0.9  0.1 24024 /usr/bin/pipewire-pulse\n  70817       1 Ssl   5-20:42:45  0.9  0.0 15980 /home/masis/.local/bin/herdr server\n   2395    1916 Ssl   5-20:58:58  0.8  0.1 18680 /usr/bin/pipewire\n1181583 3457842 Sl+     09:28:02  0.8  0.0 10496 btop\n2039736 2039434 Sl+     02:22:59  0.7  4.8 783644 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37798 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {8e63b35c-5841-4715-99f7-78e948194bfb} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 6 tab\n2041779 2039434 Sl+     02:22:50  0.5  4.6 750136 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dc34c5b4-0945-414c-9aab-dfab64bba419} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab\n 737163  737011 Sl+   5-18:35:58  0.3  0.0  7864 herdr\n    169       2 S     5-20:59:20  0.3  0.0     0 [kswapd0]\n    723       1 Ssl   5-20:59:15  0.3  1.5 255740 /usr/bin/warp-svc\n2039475 2039434 Sl+     02:23:00  0.3  0.5 89232 /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {bb291917-f915-4528-b14e-10168485048a} -parentPid 2039266 -appDir /opt/zen-browser-bin/browser 3 rdd\n   1483    1416 Ssl   5-20:59:10  0.3  0.0  9028 Orthanc /tmp/orthanc.json\n 736976    2004 Sl+   5-18:36:00  0.3  0.1 26504 kitty\n2039884 2039434 Sl+     02:22:58  0.2  2.4 387868 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c44a82cf-7047-4c93-960d-bb858c31f5e1} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab\n   2396    1916 Ssl   5-20:58:58  0.2  0.0 12916 /usr/bin/wireplumber\n2095454       2 I<         13:35  0.2  0.0     0 [kworker/u84:2-rb_allocator]\n2227012       2 I<         02:52  0.2  0.0     0 [kworker/u84:3-i915_flip]\n  56101       1 Ssl   4-23:04:47  0.2  1.0 174240 /home/masis/.opencode/bin/opencode serve --service\n    574       2 S     5-20:59:17  0.2  0.0     0 [irq/183-SYNA32C0:00]\n 422858  422857 Sl      16:18:42  0.2  0.0 11688 /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34\n   2235    1916 Ssl   5-20:58:59  0.2  0.1 27100 /usr/lib/xdg-desktop-portal\n     17       2 I     5-20:59:21  0.1  0.0     0 [rcu_preempt]",
+  "tracked_process": {
+    "pid": 3992100,
+    "wchan": "futex_do_wait",
+    "io": "rchar: 214383592421\nwchar: 1438515465\nsyscr: 8018425106\nsyscw: 5451709\nread_bytes: 13939458048\nwrite_bytes: 2038571008\ncancelled_write_bytes: 0\n",
+    "stat": "3992100 (zg-2c93560) S 3991981 3992100 3984742 0 -1 4194304 291108449 0 1652066 0 17079893 6029257 0 0 20 0 102 0 28959382 3786850304 73035 18446744073709551615 94422136622720 94422165084400 140728129993664 0 0 0 0 4096 17474 0 0 0 17 9 0 0 0 0 0 94422166161992 94422166214496 94422644580352 140728129997541 140728129997662 140728129997662 140728129998806 0\n"
+  }
+}

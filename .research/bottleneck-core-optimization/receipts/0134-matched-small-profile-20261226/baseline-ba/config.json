@@ -1,0 +1,28 @@
+{
+  "run_label": "baseline-ba",
+  "binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg",
+  "binary_sha256": "2508507d7b6ef3c1f2c5e033252cebfcb52b352ea1341dbbb4bcfad1c795cfca",
+  "sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round64-targeted-writer-seal-instrumented-sdk/libzvec_c_api.so",
+  "sdk_sha256": "04a7acd3be27d5c6b53d6f7feb41ede644e914a24960a4dedd95d131cc8baf5b",
+  "model": "local/potion-code-16m-v2",
+  "device": "cpu",
+  "model_source": "/home/masis/.zvec-grep-dogfood/models/model2vec",
+  "instrumented": true,
+  "m4_native_write_profile": true,
+  "m4_native_flush_timeline": true,
+  "preserve_unselected_writer": false,
+  "workloads": [
+    {
+      "label": "small-127",
+      "generator_count": 127
+    }
+  ],
+  "operations": [
+    "initial",
+    "add",
+    "modify",
+    "delete"
+  ],
+  "purpose": "Potion/CPU lifecycle measurement for unselected-writer preservation; process accounting starts before source mutation and includes graceful shutdown",
+  "scratch_root": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0134-matched-small/baseline-ba"
+}

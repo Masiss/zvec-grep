@@ -1,0 +1,46 @@
+{
+  "time_ns": 1798252869584060796,
+  "monotonic_ns": 422224618173242,
+  "loadavg": "4.46 3.84 3.21 3/1771 2375930",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "pressure_cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2363905088\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+  "pressure_io": "some avg10=0.01 avg60=0.16 avg300=0.40 total=2652733539\nfull avg10=0.00 avg60=0.07 avg300=0.24 total=2335078263",
+  "pressure_memory": "some avg10=0.00 avg60=0.00 avg300=0.13 total=335488309\nfull avg10=0.00 avg60=0.00 avg300=0.12 total=313607497",
+  "memory": {
+    "MemAvailable": "7914856 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "17851988 kB"
+  },
+  "disk": {
+    "free": 25388384256,
+    "used": 466718392320
+  },
+  "top_processes": "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND\n3992100 3991981 Sl    2-12:42:04  106  1.7 278704 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep\n2365495 2365483 R          00:54 94.5  0.2 39076 target/debug/examples/grammar_codegen --help\n2375930 2375925 S          00:00 66.6  0.0 14648 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0134-matched-small-profile-20261226/large/pair8-candidate/host-before.json /home/masis/src/zvec-grep-perf-open-20261220\n2039266    2004 Sl+     02:32:18  3.6  4.7 757584 /opt/zen-browser-bin/zen-bin\n3072301   70842 Sl+   2-09:03:59  2.9  2.8 457412 pi\n2044819 2039434 Sl+     02:31:51  2.8  4.6 748840 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {9633e35e-16ed-48ee-b81b-377081dec8f5} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 10 tab\n   2004    1936 Sl+   5-21:08:17  2.6  0.3 62732 Hyprland --watchdog-fd 5\n3042252 3528475 Sl+     12:37:12  2.5  1.4 229344 pi\n 422774       1 Sl      16:27:59  1.6  0.2 33296 /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon\n2077911 2039434 Rl+        24:23  1.3  4.4 708300 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {05e50362-74d2-4ca7-b2b6-e11ab03fef92} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 11 tab\n   4801    1916 SLsl  5-21:07:55  0.9  0.1 27744 /usr/bin/pipewire-pulse\n  70817       1 Ssl   5-20:52:02  0.9  0.1 18204 /home/masis/.local/bin/herdr server\n1181583 3457842 Sl+     09:37:19  0.8  0.0 10432 btop\n   2395    1916 Ssl   5-21:08:15  0.8  0.1 21500 /usr/bin/pipewire\n2039736 2039434 Sl+     02:32:15  0.7  1.2 194304 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37798 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {8e63b35c-5841-4715-99f7-78e948194bfb} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 6 tab\n2039475 2039434 Sl+     02:32:16  0.5  0.4 79248 /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {bb291917-f915-4528-b14e-10168485048a} -parentPid 2039266 -appDir /opt/zen-browser-bin/browser 3 rdd\n2041779 2039434 Sl+     02:32:06  0.5  2.0 327008 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dc34c5b4-0945-414c-9aab-dfab64bba419} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab\n2039884 2039434 Sl+     02:32:15  0.3  1.5 255480 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c44a82cf-7047-4c93-960d-bb858c31f5e1} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab\n 737163  737011 Sl+   5-18:45:14  0.3  0.0  7640 herdr\n    169       2 S     5-21:08:37  0.3  0.0     0 [kswapd0]\n    723       1 Ssl   5-21:08:32  0.3  1.9 313172 /usr/bin/warp-svc\n   1483    1416 Ssl   5-21:08:26  0.3  0.0  9028 Orthanc /tmp/orthanc.json\n 736976    2004 Sl+   5-18:45:17  0.3  0.1 21472 kitty\n2095454       2 I<         22:51  0.2  0.0     0 [kworker/u84:2-rb_allocator]\n   2396    1916 Ssl   5-21:08:15  0.2  0.0 12824 /usr/bin/wireplumber\n2358762       2 I<         01:30  0.2  0.0     0 [kworker/u84:3-rb_allocator]\n  56101       1 Ssl   4-23:14:04  0.2  1.0 170176 /home/masis/.opencode/bin/opencode serve --service\n    574       2 S     5-21:08:33  0.2  0.0     0 [irq/183-SYNA32C0:00]\n 422858  422857 Sl      16:27:59  0.2  0.0  9324 /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34",
+  "tracked_process": {
+    "pid": 3992100,
+    "wchan": "futex_do_wait",
+    "io": "rchar: 214911184316\nwchar: 1439076445\nsyscr: 8038133773\nsyscw: 5464077\nread_bytes: 13946228736\nwrite_bytes: 2039177216\ncancelled_write_bytes: 0\n",
+    "stat": "3992100 (zg-2c93560) S 3991981 3992100 3984742 0 -1 4194304 291889268 0 1652360 0 17127397 6044786 0 0 20 0 102 0 28959382 3786285056 69306 18446744073709551615 94422136622720 94422165084400 140728129993664 0 0 0 0 4096 17474 0 0 0 17 9 0 0 0 0 0 94422166161992 94422166214496 94422644580352 140728129997541 140728129997662 140728129997662 140728129998806 0\n"
+  }
+}
