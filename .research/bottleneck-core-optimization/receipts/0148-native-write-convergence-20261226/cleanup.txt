@@ -1,0 +1,12 @@
+Task-owned temporary lifecycle workspaces removed after all results/checksums were preserved.
+
+Removed exact paths:
+- .tmp/native-write-0146-0122-abba — du -sb 717731489 bytes, 18,436 files (four generated pair workspaces)
+- .tmp/native-write-0147-current-stack-abba — du -sb 717731748 bytes, 18,436 files (four generated pair workspaces)
+- Total logical bytes removed: 1,435,463,237
+
+No runner process was active. Both roots contained only generated disposable home/workspace data. Launch scripts and raw receipts remain under .research/bottleneck-core-optimization/receipts/0146-* and 0147-* and can recreate scratch. Active SDKs, pinned binaries, model sources, build targets, and measurement logs were preserved.
+
+Filesystem df -B1 before: /dev/mapper/cryptroot 493838401536 474790514688 17724354560  97% /
+Filesystem df -B1 after:  /dev/mapper/cryptroot 493838401536 473602052096 18863927296  97% /
+Both exact scratch roots are absent after removal. Receipt SHA256SUMS were verified before cleanup; 0148 manifest is updated to include this record.
