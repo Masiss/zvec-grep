@@ -1,6 +1,6 @@
 # ZVEC-GREP Performance and Qualification
 
-Status: **canonical evidence overview**; native write-path checkpoint reconciled through 2026-12-26. This is an evidence map and interpretation, not a benchmark changelog or authorization to start an optimization campaign.
+Status: **canonical evidence overview**; Stage 3 Linux qualification checkpoint recorded through 2026-12-27. This is an evidence map and interpretation, not a benchmark changelog or authorization to start an optimization campaign.
 Authority: product resource objectives are in [`PRODUCT.md`](PRODUCT.md); measurement and verification rules are in [`ENGINEERING.md`](ENGINEERING.md); source ownership and read/write paths are in [`ARCHITECTURE.md`](ARCHITECTURE.md). Raw logs, scripts, manifests and per-run analysis remain in their receipts and are linked below.
 
 ## 1. Executive status
@@ -65,6 +65,15 @@ The retained query-side probes below are mechanism-specific evidence, not global
 The clean HIS_EMR run after the JS/TS code-outline correctness fix is recorded in [`docs/code-outline-fix-e2e-baseline-20261220.md`](docs/code-outline-fix-e2e-baseline-20261220.md). It indexed 13,911/13,911 eligible files and 287,823 entities on a single shared-host run with the then-pinned HNSW profile: 61.45 s wall, 681.77 s process CPU, 1,830,880 kB max RSS and a 1,861,553,997-byte index footprint. It is valuable correctness/attribution evidence, but it predates the current Flat default and native writer candidate stack; it is not the missing matched global qualification. The run's query refresh comparison and detailed CPU attribution are in the linked historical report; neither is a current SLA.
 
 The 0147 cumulative workload used 4,307 files. Pair16 summed reply wall was 4,703.4 ms baseline versus 4,601.9 ms candidate; pair17 was not usable for causal attribution due to host I/O pressure and an unrelated process. The only supported conclusion is a single-pair point estimate plus the directly measured component savings. The exact candidate-SDK serial `zg-engine` suite passed 914 tests, with 0 failures and 33 ignored; that does not qualify the full workspace, package, all models/platforms, long-running memory, or global performance.
+
+
+### Stage 3 global qualification — 2026-12-27
+
+The final Linux candidate was measured against a release CLI built from the exact Stage 2 source checkpoint and the 0125 native SDK. The final candidate used current HEAD `f20d7b55` and SDK 0126. Both arms used Potion Code 16M v2 / Model2Vec / CPU, default Flat, and fresh deterministic generated 4,307-file workspaces. Full indexing, add/modify/delete/rename, restart/reopen, first and repeated retrieval, PSS, CPU, I/O, and index inventory were recorded. See the [Stage 3 qualification report](docs/audits/stage-3-core-qualification-20261227.md) for exact hashes and the matrix.
+
+Two ABBA pairs did not yield a stable global comparison. Pair 20 candidate-minus-baseline totals were +6.9%; pair 21 was +37.2%, with a large order-sensitive incremental swing. Host I/O PSI rose during the later arms. Single-dimension Rust/SDK stage isolations also changed direction with run order. They do not establish a causal candidate regression or speedup. The large observed slowdown remains a qualification limitation; global performance is **not qualified**.
+
+Final index inventories were 310 files and 136,355,612–614 bytes. Reopen queries returned fresh results and the lifecycle canaries passed. PSS after repeated incremental operations changed direction between matched pairs. The earlier 0122 no-gate evidence still shows its observed +6–24 MiB PSS tradeoff; Stage 3 did not establish a stable additional PSS effect or long-duration retention behavior. No latency target, global cost floor, or 80%-of-avoidable-work result is claimed.
 
 ## 5. Tradeoffs, non-claims and future evidence
 

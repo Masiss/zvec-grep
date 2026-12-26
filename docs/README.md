@@ -66,5 +66,6 @@ These remain in place where package/tool/test paths require them; their provenan
 ## Performance and qualification evidence
 
 - [`../PERFORMANCE.md`](../PERFORMANCE.md) — current canonical interpretation; component-level native write convergence, global E2E pending, no global cost floor, not production-qualified.
+- [`audits/stage-3-core-qualification-20261227.md`](audits/stage-3-core-qualification-20261227.md) — final Stage 3 remediation, qualification matrix and **NOT READY TO MERGE** verdict.
 - [`code-outline-fix-e2e-baseline-20261220.md`](code-outline-fix-e2e-baseline-20261220.md) — historical clean HIS_EMR E2E after the JS/TS correctness fix; the run used an HNSW profile and is not qualification of the later Flat-default/current native-write stack.
 - [`performance-research-handoff-20261220.md`](performance-research-handoff-20261220.md) — historical Flat-vs-HNSW and model/runtime handoff; preserve its workload limits and raw evidence.
