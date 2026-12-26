@@ -1,0 +1,48 @@
+{
+  "scope": "component-level native write-path convergence; not a clean whole-path E2E qualification",
+  "fresh_empty_idmap_preflight": {
+    "baseline_ms": 79.114,
+    "after_patch_0123_ms": 30.891,
+    "after_patch_0124_ms": 28.450,
+    "estimated_necessary_pending_overlay_floor_ms": 28.450,
+    "avoided_ms_vs_baseline": 50.664,
+    "avoided_fraction_of_baseline": 0.6404,
+    "80_percent_target_ms": 38.583,
+    "target_met_for_this_component": true,
+    "caveat": "cross-receipt component estimates; same generated workload but not a single matched cumulative pair"
+  },
+  "targeted_unselected_writer_seal": {
+    "baseline_span_ms": [127.0, 360.0],
+    "candidate_span_us": [1.2, 1.5],
+    "estimated_avoidable_subspan_removed_fraction": [0.999988, 0.999997],
+    "caveat": "only the unselected-writer seal subspan; not total optimize or indexing latency"
+  },
+  "cumulative_lifecycle_pair16": {
+    "baseline_reply_sum_ms": 4703.4,
+    "current_stack_reply_sum_ms": 4601.9,
+    "candidate_minus_baseline_ms": -101.5,
+    "candidate_minus_baseline_fraction": -0.0216,
+    "paired_modify_delete_optimize_files_baseline_ms": 434.12,
+    "paired_modify_delete_optimize_files_candidate_ms": 253.817,
+    "paired_modify_delete_optimize_files_saving_ms": 180.303,
+    "caveat": "one low-I/O pair only; reversed pair is contaminated by I/O pressure and an external process"
+  },
+  "storage_close": {
+    "rust_boundary_ms": [76.989, 227.232],
+    "native_collection_flush_sum_ms": [0.097227, 0.222125],
+    "known_remaining_work": ["files.list", "directories.load", "fragments.verify_storage", "post-drop schema and immutable-data fingerprint", "atomic health trust-record publish"],
+    "decision": "no redundant substep established; preserve integrity/trust contract"
+  },
+  "unqualified_or_non_latency": {
+    "0121": "reduced FlatStreamer logical capacity growth; stable latency benefit not demonstrated",
+    "0125": "duplicate default-CF flush invocation removed; no robust whole-operation or physical-write saving claimed",
+    "0142": "duplicate release queue-accounting traversals removed; E2E latency benefit not demonstrated",
+    "write_bytes_minus_wchar": "approximately 12.6 MB observed discrepancy; attribution unresolved"
+  },
+  "correctness": {
+    "exact_sdk_serial_zg_engine_suite": "914 passed, 0 failed, 33 ignored",
+    "full_stack_lifecycle_canaries": "all live and post-restart query canaries passed in all four arms",
+    "index_file_counts_per_arm": [0, 179, 229, 272, 295]
+  },
+  "decision": "retain narrowly supported component changes; do not claim global 80-percent or stable E2E latency convergence"
+}
