@@ -1,0 +1,883 @@
+{
+  "pid": 1872104,
+  "samples": 89,
+  "poll_interval_ms": 50,
+  "wall_seconds": 4.821100154,
+  "threads": [
+    {
+      "tid": 1872192,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 59,
+      "cpu_seconds": 0.59,
+      "samples": 89
+    },
+    {
+      "tid": 1872424,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 57,
+      "cpu_seconds": 0.57,
+      "samples": 81
+    },
+    {
+      "tid": 1872410,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 56,
+      "cpu_seconds": 0.56,
+      "samples": 83
+    },
+    {
+      "tid": 1872423,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 50,
+      "cpu_seconds": 0.5,
+      "samples": 81
+    },
+    {
+      "tid": 1872160,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 43,
+      "cpu_seconds": 0.43,
+      "samples": 89
+    },
+    {
+      "tid": 1872504,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 34,
+      "cpu_seconds": 0.34,
+      "samples": 16
+    },
+    {
+      "tid": 1872535,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 26,
+      "cpu_seconds": 0.26,
+      "samples": 19
+    },
+    {
+      "tid": 1872168,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 13,
+      "cpu_seconds": 0.13,
+      "samples": 89
+    },
+    {
+      "tid": 1872411,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 10,
+      "cpu_seconds": 0.1,
+      "samples": 81
+    },
+    {
+      "tid": 1872412,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 8,
+      "cpu_seconds": 0.08,
+      "samples": 81
+    },
+    {
+      "tid": 1872413,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 7,
+      "cpu_seconds": 0.07,
+      "samples": 81
+    },
+    {
+      "tid": 1872415,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 7,
+      "cpu_seconds": 0.07,
+      "samples": 81
+    },
+    {
+      "tid": 1872416,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 7,
+      "cpu_seconds": 0.07,
+      "samples": 81
+    },
+    {
+      "tid": 1872420,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 7,
+      "cpu_seconds": 0.07,
+      "samples": 81
+    },
+    {
+      "tid": 1872421,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 7,
+      "cpu_seconds": 0.07,
+      "samples": 81
+    },
+    {
+      "tid": 1872422,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 7,
+      "cpu_seconds": 0.07,
+      "samples": 81
+    },
+    {
+      "tid": 1872414,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 6,
+      "cpu_seconds": 0.06,
+      "samples": 81
+    },
+    {
+      "tid": 1872417,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 6,
+      "cpu_seconds": 0.06,
+      "samples": 81
+    },
+    {
+      "tid": 1872418,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 6,
+      "cpu_seconds": 0.06,
+      "samples": 81
+    },
+    {
+      "tid": 1872419,
+      "comm": "zg-model-comput",
+      "cpu_ticks": 6,
+      "cpu_seconds": 0.06,
+      "samples": 81
+    },
+    {
+      "tid": 1872256,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 2,
+      "cpu_seconds": 0.02,
+      "samples": 88
+    },
+    {
+      "tid": 1872310,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 2,
+      "cpu_seconds": 0.02,
+      "samples": 28
+    },
+    {
+      "tid": 1872159,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 1,
+      "cpu_seconds": 0.01,
+      "samples": 89
+    },
+    {
+      "tid": 1872239,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 1,
+      "cpu_seconds": 0.01,
+      "samples": 88
+    },
+    {
+      "tid": 1872309,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 1,
+      "cpu_seconds": 0.01,
+      "samples": 28
+    },
+    {
+      "tid": 1872502,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 1,
+      "cpu_seconds": 0.01,
+      "samples": 16
+    },
+    {
+      "tid": 1872104,
+      "comm": "zg",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872150,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872151,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872152,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872153,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872155,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872156,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872157,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872158,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872161,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872162,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872163,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872164,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872165,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872166,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872167,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872169,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872172,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872191,
+      "comm": "index-read-cach",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 89
+    },
+    {
+      "tid": 1872198,
+      "comm": "model-cache",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872199,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872200,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872201,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872202,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872203,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872204,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872205,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872206,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872207,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872208,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872209,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872210,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872211,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872212,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872213,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872214,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872215,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872216,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872217,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872218,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872219,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872220,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872221,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872222,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872223,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872224,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872225,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872226,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872227,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872228,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872229,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872230,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872231,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872232,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872233,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872234,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872235,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872236,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872237,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872238,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872240,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872241,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872242,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872243,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872244,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872245,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872246,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872247,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872248,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872249,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872250,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872251,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872252,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872253,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872254,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872255,
+      "comm": "rocksdb:low",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 88
+    },
+    {
+      "tid": 1872275,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 51
+    },
+    {
+      "tid": 1872276,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 1
+    },
+    {
+      "tid": 1872277,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 1
+    },
+    {
+      "tid": 1872278,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 1
+    },
+    {
+      "tid": 1872311,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 28
+    },
+    {
+      "tid": 1872503,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 16
+    },
+    {
+      "tid": 1872545,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 3
+    },
+    {
+      "tid": 1872546,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 3
+    },
+    {
+      "tid": 1872547,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 1
+    },
+    {
+      "tid": 1872563,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 4
+    },
+    {
+      "tid": 1872564,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 2
+    },
+    {
+      "tid": 1872580,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 3
+    },
+    {
+      "tid": 1872582,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 40
+    },
+    {
+      "tid": 1872583,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 40
+    },
+    {
+      "tid": 1872584,
+      "comm": "rocksdb:high",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 40
+    },
+    {
+      "tid": 1872600,
+      "comm": "tokio-rt-worker",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 1
+    },
+    {
+      "tid": 1872602,
+      "comm": "notify-rs inoti",
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0,
+      "samples": 37
+    }
+  ],
+  "by_comm": {
+    "tokio-rt-worker": {
+      "threads": 70,
+      "cpu_ticks": 306,
+      "cpu_seconds": 3.0600000000000005
+    },
+    "zg-model-comput": {
+      "threads": 12,
+      "cpu_ticks": 84,
+      "cpu_seconds": 0.8400000000000003
+    },
+    "rocksdb:high": {
+      "threads": 17,
+      "cpu_ticks": 40,
+      "cpu_seconds": 0.4
+    },
+    "zg": {
+      "threads": 1,
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0
+    },
+    "index-read-cach": {
+      "threads": 1,
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0
+    },
+    "model-cache": {
+      "threads": 1,
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0
+    },
+    "rocksdb:low": {
+      "threads": 16,
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0
+    },
+    "notify-rs inoti": {
+      "threads": 1,
+      "cpu_ticks": 0,
+      "cpu_seconds": 0.0
+    }
+  }
+}

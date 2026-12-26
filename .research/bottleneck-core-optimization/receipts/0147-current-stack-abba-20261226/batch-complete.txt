@@ -1,0 +1,1 @@
+All four arm commands returned to the runner; inspect each runner.status and runtime-map-verification.txt.

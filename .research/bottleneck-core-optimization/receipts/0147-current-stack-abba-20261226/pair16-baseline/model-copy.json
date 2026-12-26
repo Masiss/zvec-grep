@@ -1,0 +1,26 @@
+{
+  "root": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0147-current-stack-abba/pair16-baseline/home-large-4300/models/model2vec",
+  "files": [
+    {
+      "path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/.zvec-grep-artifacts-7db565dd4d3a5969b4c61568.complete",
+      "bytes": 249,
+      "sha256": "93a6bbb9408c2bdc411ec61cd51bfdd313d1ea371f8808f42d0e92b9a325aa69"
+    },
+    {
+      "path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/model.safetensors",
+      "bytes": 32490072,
+      "sha256": "75cf7a6c2171b230ad19b1e7d8e0b1aee86da5a02af8e7cacedd9921d227623c"
+    },
+    {
+      "path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/tokenizer/tokenizer.json",
+      "bytes": 1024340,
+      "sha256": "107bbdcbad4bff1d299b7a4c3a2fb17c52890688b7dd0e4c9deab79d3c4f3d45"
+    },
+    {
+      "path": "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/tokenizer/tokenizer_config.json",
+      "bytes": 42,
+      "sha256": "81336c4a13050c6487eee83879338202a16638fbf49b5b0231a9deee1231b0c1"
+    }
+  ],
+  "total_bytes": 33514703
+}
