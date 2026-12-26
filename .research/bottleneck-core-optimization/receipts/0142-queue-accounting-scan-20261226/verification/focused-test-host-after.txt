@@ -1,0 +1,29 @@
+2026-12-26T16:59:30+07:00
+ 16:59:30 up 6 days,  4:26,  1 user,  load average: 1.71, 1.43, 2.35
+1.71 1.43 2.35 3/1747 3741851
+some avg10=0.00 avg60=0.00 avg300=0.00 total=2598373034
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.22 avg60=0.10 avg300=0.02 total=2799140943
+full avg10=0.22 avg60=0.10 avg300=0.02 total=2454526264
+some avg10=0.12 avg60=0.02 avg300=0.00 total=387974254
+full avg10=0.12 avg60=0.02 avg300=0.00 total=356004175
+    PID STAT %CPU   RSS COMMAND         COMMAND
+3992100 Sl    106 297776 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+3010738 Sl+  13.6 837160 zen-bin        /opt/zen-browser-bin/zen-bin
+3012424 Sl+  10.3 1006092 Web Content   /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab
+3042252 Sl+   3.2 195752 pi             pi
+3072301 Sl+   3.0 465176 pi             pi
+   2004 Sl+   2.6 57696 Hyprland        Hyprland --watchdog-fd 5
+3009856 Sl+   2.6 231952 pi             pi
+3011255 Sl+   2.4 231572 WebExtensions  /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {0b2cfd5c-9cda-4d72-8810-55024f09c511} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+ 422774 Sl    1.7 28172 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+3739515 I     1.2     0 kworker/u81:10- [kworker/u81:10-kcryptd-253:0-1]
+   4801 SLsl  0.9 14564 pipewire-pulse  /usr/bin/pipewire-pulse
+3010986 Sl+   0.9 39804 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {67d5bc31-9d10-4f93-aff6-8432bd1a7bba} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 3 rdd
+  70817 Ssl   0.9 13340 herdr           /home/masis/.local/bin/herdr server
+   2395 Ssl   0.8 11856 pipewire        /usr/bin/pipewire
+3738326 I     0.7     0 kworker/u81:8-k [kworker/u81:8-kcryptd-253:0-1]
+1777715 Ssl   0.6 50668 nvim            nvim --embed
+    169 S     0.3     0 kswapd0         [kswapd0]
+3738206 I     0.3     0 kworker/u81:7-k [kworker/u81:7-kcryptd-253:0-1]
+ 737163 Sl+   0.3  6084 herdr           herdr

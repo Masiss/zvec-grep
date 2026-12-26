@@ -1,0 +1,35 @@
+{
+  "order": [
+    "candidate-cached-accounting",
+    "baseline-recompute"
+  ],
+  "pair_id": "pair1",
+  "candidate_initial_mcp_wall_seconds": 4.736575831,
+  "baseline_initial_mcp_wall_seconds": 4.391168725,
+  "mcp_wall_delta_seconds_candidate_minus_baseline": 0.3454071059999997,
+  "candidate_initial_process_cpu_ticks": 844,
+  "baseline_initial_process_cpu_ticks": 780,
+  "process_cpu_ticks_delta_candidate_minus_baseline": 64,
+  "candidate_initial_write_bytes": 168853504,
+  "baseline_initial_write_bytes": 169275392,
+  "candidate_initial_read_bytes": 0,
+  "baseline_initial_read_bytes": 0,
+  "candidate_preflight": {
+    "calls": 412,
+    "wall_ns": 25332307,
+    "thread_cpu_ns": 25181779
+  },
+  "baseline_preflight": {
+    "calls": 412,
+    "wall_ns": 22189625,
+    "thread_cpu_ns": 22043019
+  },
+  "preflight_wall_delta_ns_candidate_minus_baseline": 3142682,
+  "preflight_thread_cpu_delta_ns_candidate_minus_baseline": 3138760,
+  "preflight_calls_equal": true,
+  "candidate_initial_storage_open_elapsed_us": 283779,
+  "baseline_initial_storage_open_elapsed_us": 274858,
+  "candidate_incremental_mcp_wall_seconds": 0.891695346,
+  "baseline_incremental_mcp_wall_seconds": 0.817163695,
+  "claim": "one paired component and restart/write diagnostic; process counters and wall time are host-sensitive, not clean E2E acceptance"
+}

@@ -1,0 +1,5 @@
+baseline_path=.tmp/build/round71-zg-baseline-20261226/zg
+baseline_sha256=2508507d7b6ef3c1f2c5e033252cebfcb52b352ea1341dbbb4bcfad1c795cfca
+baseline_build_info_commit=7a4705981324aaea0424738249b60a817c512c46
+current_head_at_capture=bbd7375a
+rust_production_source_diff_since_baseline=none (only storage/store test-module wiring differs)

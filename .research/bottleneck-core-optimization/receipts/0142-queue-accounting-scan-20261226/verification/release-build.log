@@ -1,0 +1,10 @@
+   Compiling zvec-rust-sys v0.8.1
+   Compiling zvec-rust v0.8.1 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zvec-rust)
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+   Compiling zg v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg)
+   Compiling zg-zvec-fp16 v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-zvec-fp16)
+   Compiling zg-daemon-protocol v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-daemon-protocol)
+   Compiling zg-transport-mcp v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-transport-mcp)
+   Compiling zg-cli v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-cli)
+   Compiling zg-daemon v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-daemon)
+    Finished `release` profile [optimized] target(s) in 1m 24s

@@ -1,0 +1,39 @@
+finished=2026-12-26T17:07:39+07:00
+ 17:07:39 up 6 days,  4:35,  1 user,  load average: 2.15, 1.93, 2.21
+2.15 1.93 2.21 2/1753 3948785
+some avg10=0.00 avg60=0.00 avg300=0.00 total=2599359419
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.04 avg300=0.41 total=2804029681
+full avg10=0.00 avg60=0.04 avg300=0.38 total=2459295381
+some avg10=0.00 avg60=0.01 avg300=0.06 total=388570197
+full avg10=0.00 avg60=0.01 avg300=0.06 total=356598547
+MemTotal:       16050336 kB
+MemAvailable:    8616868 kB
+SwapTotal:      24802296 kB
+SwapFree:       17159888 kB
+    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND
+3992100 3991981 Sl    245314  106  1.8 298688 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+3948064 3948063 S          0 37.5  0.3 53888 kaggle          /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-11/1
+3010738    2004 Sl+     4055 12.1  5.2 845344 zen-bin        /opt/zen-browser-bin/zen-bin
+3012424 3010890 Sl+     4046  9.2  6.4 1028832 Web Content   /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab
+3042252 3528475 Sl+    72222  3.2  1.0 173416 pi             pi
+3072301   70842 Sl+   232229  3.0  2.9 469396 pi             pi
+   2004    1936 Sl+   534887  2.6  0.3 57696 Hyprland        Hyprland --watchdog-fd 5
+3009856 2905103 Sl+    23612  2.5  1.4 231184 pi             pi
+3011255 3010890 Sl+     4052  2.2  1.4 240292 WebExtensions  /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {0b2cfd5c-9cda-4d72-8810-55024f09c511} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+ 422774       1 Sl     86069  1.7  0.1 27408 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+   4801    1916 SLsl  534865  0.9  0.0 14548 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   533912  0.9  0.0 12044 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   534885  0.8  0.0 11840 pipewire        /usr/bin/pipewire
+3010986 3010890 Sl+     4053  0.8  0.2 39776 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {67d5bc31-9d10-4f93-aff6-8432bd1a7bba} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 3 rdd
+1777715 1777705 Ssl     9653  0.6  0.3 49860 nvim            nvim --embed
+    169       2 S     534907  0.3  0.0     0 kswapd0         [kswapd0]
+ 737163  737011 Sl+   526304  0.3  0.0  6084 herdr           herdr
+    723       1 Ssl   534902  0.3  1.4 235272 warp-svc       /usr/bin/warp-svc
+ 736976    2004 Sl+   526307  0.3  0.1 21812 kitty           kitty
+   1483    1416 Ssl   534896  0.3  0.0  9012 Orthanc         Orthanc /tmp/orthanc.json
+3739515       2 I        502  0.3  0.0     0 kworker/u81:10- [kworker/u81:10-kcryptd-253:0-1]
+3011303 3010890 Sl+     4051  0.3  0.1 29992 Utility Process /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -sandboxingKind 0 -prefsHandle 0:65086 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {075a538f-0c55-4d18-898c-e8d1f12f0213} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 8 utility
+   2396    1916 Ssl   534885  0.2  0.0 12232 wireplumber     /usr/bin/wireplumber
+3738326       2 I        506  0.2  0.0     0 kworker/u81:8-k [kworker/u81:8-kcryptd-253:0-1]
+ 422858  422857 Sl     86069  0.2  0.0  8208 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34

@@ -1,0 +1,39 @@
+finished=2026-12-26T17:11:08+07:00
+ 17:11:08 up 6 days,  4:38,  1 user,  load average: 7.86, 3.88, 2.83
+7.86 3.88 2.83 3/1751 3986820
+some avg10=0.24 avg60=1.46 avg300=0.59 total=2601959572
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.18 total=2804274033
+full avg10=0.00 avg60=0.00 avg300=0.17 total=2459505957
+some avg10=0.00 avg60=0.00 avg300=0.00 total=388573332
+full avg10=0.00 avg60=0.00 avg300=0.00 total=356600886
+MemTotal:       16050336 kB
+MemAvailable:    8847336 kB
+SwapTotal:      24802296 kB
+SwapFree:       17164280 kB
+    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND
+3992100 3991981 Sl    245522  106  1.8 299372 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+3010738    2004 Sl+     4263 11.5  5.4 869188 zen-bin        /opt/zen-browser-bin/zen-bin
+3012424 3010890 Sl+     4255  8.9  6.2 1008116 Web Content   /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab
+3042252 3528475 Sl+    72431  3.2  1.0 173644 pi             pi
+3072301   70842 Sl+   232438  3.0  2.4 395340 pi             pi
+   2004    1936 Sl+   535096  2.6  0.3 57696 Hyprland        Hyprland --watchdog-fd 5
+3009856 2905103 Sl+    23820  2.5  1.4 231184 pi             pi
+3011255 3010890 Sl+     4260  2.1  1.5 243756 WebExtensions  /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {0b2cfd5c-9cda-4d72-8810-55024f09c511} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+ 422774       1 Sl     86278  1.7  0.1 27504 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+3986779 3986778 Sl         0  1.1  0.0 11060 nmcli           nmcli -t -f IN-USE,SIGNAL device wifi list
+   4801    1916 SLsl  535074  0.9  0.0 14548 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   534120  0.9  0.0 14368 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   535094  0.8  0.0 11840 pipewire        /usr/bin/pipewire
+3010986 3010890 Sl+     4261  0.7  0.2 39776 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {67d5bc31-9d10-4f93-aff6-8432bd1a7bba} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 3 rdd
+1777715 1777705 Ssl     9861  0.5  0.3 49980 nvim            nvim --embed
+    169       2 S     535116  0.3  0.0     0 kswapd0         [kswapd0]
+ 737163  737011 Sl+   526513  0.3  0.0  6084 herdr           herdr
+    723       1 Ssl   535111  0.3  1.4 237712 warp-svc       /usr/bin/warp-svc
+ 736976    2004 Sl+   526515  0.3  0.1 21812 kitty           kitty
+   1483    1416 Ssl   535105  0.3  0.0  9012 Orthanc         Orthanc /tmp/orthanc.json
+3011303 3010890 Sl+     4260  0.2  0.1 29992 Utility Process /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -sandboxingKind 0 -prefsHandle 0:65086 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {075a538f-0c55-4d18-898c-e8d1f12f0213} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 8 utility
+   2396    1916 Ssl   535094  0.2  0.0 12232 wireplumber     /usr/bin/wireplumber
+ 422858  422857 Sl     86277  0.2  0.0  8336 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34
+  56101       1 Ssl   456243  0.2  0.4 79680 opencode        /home/masis/.opencode/bin/opencode serve --service
+    574       2 S     535112  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]

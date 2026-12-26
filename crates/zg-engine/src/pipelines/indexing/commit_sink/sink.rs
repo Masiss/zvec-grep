@@ -113,13 +113,26 @@ impl CommitSink {
                 .await?;
         }
         let oldest_queue_age = self.oldest_queued_at.take().map(|time| time.elapsed());
+        // These immutable totals were computed once at admission and are the
+        // exact accounting values carried into the in-flight batch. Do not
+        // walk every entity and fragment payload again just to reconstruct
+        // rows/bytes at flush time.
+        let files = std::mem::take(&mut self.queue_files);
+        let rows = std::mem::take(&mut self.queue_rows);
+        let bytes = std::mem::take(&mut self.queue_bytes);
         let commits = std::mem::take(&mut self.queue);
-        self.queue_files = 0;
-        self.queue_rows = 0;
-        self.queue_bytes = 0;
-        let files = commits.len();
-        let rows: usize = commits.iter().map(pending_commit_row_count).sum();
-        let bytes: usize = commits.iter().map(pending_commit_payload_bytes).sum();
+        debug_assert_eq!(files, commits.len());
+        debug_assert_eq!(
+            rows,
+            commits.iter().map(pending_commit_row_count).sum::<usize>()
+        );
+        debug_assert_eq!(
+            bytes,
+            commits
+                .iter()
+                .map(pending_commit_payload_bytes)
+                .sum::<usize>()
+        );
         let profile = resource_profile::enabled().then(|| {
             let operation_id = resource_profile::next_operation_id();
             resource_profile::checkpoint(

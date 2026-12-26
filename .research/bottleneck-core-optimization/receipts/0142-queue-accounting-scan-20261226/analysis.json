@@ -1,0 +1,79 @@
+{
+  "workload": {
+    "files": 4307,
+    "native_committed_file_records": 4307,
+    "native_rows_per_pair": 98945,
+    "bulk_flushes_per_run": 135
+  },
+  "flush_shapes": {
+    "pair1": {
+      "candidate-cached-accounting": {
+        "flushes": 135,
+        "files": 4307,
+        "native_rows": 98945,
+        "reasons": {
+          "pass_end": 1,
+          "queue_full": 134
+        }
+      },
+      "baseline-recompute": {
+        "flushes": 135,
+        "files": 4307,
+        "native_rows": 98945,
+        "reasons": {
+          "pass_end": 1,
+          "queue_full": 134
+        }
+      }
+    },
+    "pair2": {
+      "candidate-cached-accounting": {
+        "flushes": 135,
+        "files": 4307,
+        "native_rows": 98945,
+        "reasons": {
+          "pass_end": 1,
+          "queue_full": 134
+        }
+      },
+      "baseline-recompute": {
+        "flushes": 135,
+        "files": 4307,
+        "native_rows": 98945,
+        "reasons": {
+          "pass_end": 1,
+          "queue_full": 134
+        }
+      }
+    }
+  },
+  "pair_deltas_candidate_minus_baseline": {
+    "pair1": {
+      "order": [
+        "candidate-cached-accounting",
+        "baseline-recompute"
+      ],
+      "mcp_wall_seconds": 0.3454071059999997,
+      "process_cpu_ticks": 64,
+      "write_bytes": -421888,
+      "native_preflight_wall_ns": 3142682,
+      "native_preflight_thread_cpu_ns": 3138760
+    },
+    "pair2": {
+      "order": [
+        "baseline-recompute",
+        "candidate-cached-accounting"
+      ],
+      "mcp_wall_seconds": -0.1950866229999999,
+      "process_cpu_ticks": -33,
+      "write_bytes": 376832,
+      "native_preflight_wall_ns": -674305,
+      "native_preflight_thread_cpu_ns": -681998
+    }
+  },
+  "mean_mcp_wall_delta_seconds": 0.07516024149999989,
+  "mean_process_cpu_ticks_delta": 15.5,
+  "latency_verdict": "No causal end-to-end latency improvement demonstrated: AB and BA wall/process-CPU deltas change sign; the native preflight control also varies by order. This is expected to be a small Rust-side scan elimination under inference/native I/O workload.",
+  "source_work_verdict": "Release candidate removes one full row-count and payload-accounting traversal of every queued PendingFileCommit at flush; admission still performs one required traversal. Debug assertions intentionally recompute to verify the invariant in debug/test builds.",
+  "durability_verdict": "Both binaries indexed all 4307 generated files, then after daemon restart each added one file with 4307 unchanged and zero failed; exact full zg-engine suite separately passed with round71 SDK."
+}

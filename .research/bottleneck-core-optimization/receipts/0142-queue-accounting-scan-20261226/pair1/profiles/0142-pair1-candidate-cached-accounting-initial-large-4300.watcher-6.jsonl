@@ -1,0 +1,4 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"bbd7375adef0","dirty":"true"},"workload":{"operation":"watch_workspace"},"environment":{"os":"linux","arch":"x86_64","process_id":4030011,"run_id":"0142-pair1-candidate-cached-accounting-initial-large-4300"}}}
+{"record":"counter","operation_id":"watcher-6","name":"watcher.flush","value":1}
+{"record":"counter","operation_id":"watcher-6","name":"watcher.flush","value":1}
+{"record":"counter","operation_id":"watcher-6","name":"profiler.dropped_events","value":0}

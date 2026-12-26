@@ -1,0 +1,1 @@
+.tmp/build/cargo-target/release/zg: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 4.4.0, BuildID[sha1]=a7c877bf4e3aa691848409411000c5ce73e937f8, not stripped

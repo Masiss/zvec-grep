@@ -1,0 +1,12 @@
+Diff in /home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs:128:
+         );
+         debug_assert_eq!(
+             bytes,
+[31m-            commits.iter().map(pending_commit_payload_bytes).sum::<usize>()
+(B[m[32m+            commits
+(B[m[32m+                .iter()
+(B[m[32m+                .map(pending_commit_payload_bytes)
+(B[m[32m+                .sum::<usize>()
+(B[m         );
+         let profile = resource_profile::enabled().then(|| {
+             let operation_id = resource_profile::next_operation_id();

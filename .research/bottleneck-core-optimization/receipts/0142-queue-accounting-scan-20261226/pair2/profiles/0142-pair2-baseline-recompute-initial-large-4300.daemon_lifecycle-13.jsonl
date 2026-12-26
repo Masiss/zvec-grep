@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"7a4705981324","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":4035253,"run_id":"0142-pair2-baseline-recompute-initial-large-4300"}}}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-13","phase":"start","rss_bytes":304320512,"user_cpu_ticks":533,"system_cpu_ticks":97,"minor_faults":141413,"major_faults":95,"syscr":17432,"syscw":63991,"read_bytes":0,"write_bytes":169177088,"cancelled_write_bytes":0}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-13","phase":"end","rss_bytes":304324608,"user_cpu_ticks":533,"system_cpu_ticks":97,"minor_faults":141414,"major_faults":95,"syscr":17450,"syscw":63993,"read_bytes":0,"write_bytes":169181184,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"daemon_lifecycle-13","span_id":1,"parent_span_id":null,"name":"watcher.stop","start_ns":90950,"end_ns":357139,"duration_ns":266189,"inclusive_wall_ns":266189,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"daemon_lifecycle-13","name":"profiler.dropped_events","value":0}

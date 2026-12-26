@@ -1,0 +1,44 @@
+{
+  "purpose": "matched Rust queue-accounting comparison plus process-restart/subsequent-write and storage-open diagnosis; not clean E2E acceptance",
+  "order": [
+    "baseline-recompute",
+    "candidate-cached-accounting"
+  ],
+  "pair_id": "pair2",
+  "operations_per_sdk": [
+    "initial index",
+    "graceful daemon stop",
+    "one synthetic file add after restart"
+  ],
+  "source_file_count": 4307,
+  "source_bytes": 10892764,
+  "source_manifest_sha256": "e4a9b1beea50348ca25b903c839864a4ee07b16f0741f02a1dae2ee91c0accf3",
+  "binaries": {
+    "baseline-recompute": {
+      "path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round71-zg-baseline-20261226/zg",
+      "sha256": "2508507d7b6ef3c1f2c5e033252cebfcb52b352ea1341dbbb4bcfad1c795cfca"
+    },
+    "candidate-cached-accounting": {
+      "path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round72-zg-queue-accounting-candidate/zg",
+      "sha256": "fc438c0c3ddc21e846bfa83dc56cd46fbd1038b534fb99e2f0c93ddc30cb765f"
+    }
+  },
+  "model": "local/potion-code-16m-v2",
+  "device": "cpu",
+  "model_source": "/home/masis/.zvec-grep-dogfood/models/model2vec",
+  "model_tree_file_count": 4,
+  "model_tree_bytes": 33514702,
+  "model_tree_sha256": "ae0ef035fa13063996e9860abc0b2a9e5072e77c4987f0c5d6f3e16e7ab71401",
+  "shared_native_sdk": {
+    "path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round71-native-0124-sdk",
+    "sha256": "49c382f09a81b04300569d7f1d33c9b4e98bccdc47a9ac19325cebdd4e24d7fd",
+    "stamp": "linux-x86_64-280a57f0faad63f184fef808a5f2030913392090f665b1b7ae77005384a2d780"
+  },
+  "runtime_compat": {
+    "path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libcrypto.so.1.1",
+    "sha256": "bf99926de2ce739d3fdccc4a551d97d64aac6e968589aaad9dc4ac8d143b519a",
+    "source_image": "image_id=sha256:ab3eaf057626627b0da43b4b663a24ccb9fbce2024bf048d99b15bf69d75ac4e\nbf99926de2ce739d3fdccc4a551d97d64aac6e968589aaad9dc4ac8d143b519a  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libcrypto.so.1.1\n"
+  },
+  "quiet_window_gate": false,
+  "canonical_data_or_index_copied": false
+}

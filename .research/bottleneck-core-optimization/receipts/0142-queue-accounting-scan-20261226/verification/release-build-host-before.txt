@@ -1,0 +1,43 @@
+started=2026-12-26T17:09:44+07:00
+bbd7375adef00c611a91ce33eccd63ae62c075f8
+ M crates/zg-engine/src/pipelines/indexing/commit_sink/sink.rs
+49c382f09a81b04300569d7f1d33c9b4e98bccdc47a9ac19325cebdd4e24d7fd  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round71-native-0124-sdk/libzvec_c_api.so
+f4e73a9a5a1b20cfd04c3a187562f6fbea9797b24119faaf702779b2c8c89243  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round71-native-0124-sdk/.stamp
+ 17:09:44 up 6 days,  4:37,  1 user,  load average: 1.57, 1.75, 2.10
+1.57 1.75 2.10 3/1745 3971945
+some avg10=0.00 avg60=0.00 avg300=0.00 total=2599583742
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.25 total=2804153467
+full avg10=0.00 avg60=0.00 avg300=0.24 total=2459414104
+some avg10=0.00 avg60=0.00 avg300=0.02 total=388571593
+full avg10=0.00 avg60=0.00 avg300=0.02 total=356599763
+MemTotal:       16050336 kB
+MemAvailable:    8790984 kB
+SwapTotal:      24802296 kB
+SwapFree:       17160588 kB
+    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND
+3992100 3991981 Sl    245438  106  1.8 301600 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+3010738    2004 Sl+     4179 11.7  5.3 859548 zen-bin        /opt/zen-browser-bin/zen-bin
+3012424 3010890 Sl+     4170  9.0  6.5 1052120 Web Content   /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab
+3042252 3528475 Sl+    72346  3.2  1.0 173308 pi             pi
+3072301   70842 Sl+   232354  3.0  2.9 472572 pi             pi
+   2004    1936 Sl+   535012  2.6  0.3 57696 Hyprland        Hyprland --watchdog-fd 5
+3009856 2905103 Sl+    23736  2.5  1.4 231184 pi             pi
+3011255 3010890 Sl+     4176  2.2  1.5 242416 WebExtensions  /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {0b2cfd5c-9cda-4d72-8810-55024f09c511} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+ 422774       1 Sl     86193  1.7  0.1 27452 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+   4801    1916 SLsl  534990  0.9  0.0 14548 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   534036  0.9  0.0 12044 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   535009  0.8  0.0 11840 pipewire        /usr/bin/pipewire
+3010986 3010890 Sl+     4177  0.8  0.2 39776 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {67d5bc31-9d10-4f93-aff6-8432bd1a7bba} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 3 rdd
+1777715 1777705 Ssl     9777  0.5  0.3 49892 nvim            nvim --embed
+    169       2 S     535031  0.3  0.0     0 kswapd0         [kswapd0]
+ 737163  737011 Sl+   526429  0.3  0.0  6084 herdr           herdr
+    723       1 Ssl   535026  0.3  1.4 235280 warp-svc       /usr/bin/warp-svc
+ 736976    2004 Sl+   526431  0.3  0.1 21812 kitty           kitty
+   1483    1416 Ssl   535021  0.3  0.0  9012 Orthanc         Orthanc /tmp/orthanc.json
+3011303 3010890 Sl+     4176  0.2  0.1 29992 Utility Process /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -sandboxingKind 0 -prefsHandle 0:65086 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {075a538f-0c55-4d18-898c-e8d1f12f0213} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 8 utility
+   2396    1916 Ssl   535009  0.2  0.0 12232 wireplumber     /usr/bin/wireplumber
+ 422858  422857 Sl     86193  0.2  0.0  8208 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34
+  56101       1 Ssl   456158  0.2  0.4 78908 opencode        /home/masis/.opencode/bin/opencode serve --service
+    574       2 S     535028  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]
+   2235    1916 Ssl   535010  0.2  0.1 28776 xdg-desktop-por /usr/lib/xdg-desktop-portal

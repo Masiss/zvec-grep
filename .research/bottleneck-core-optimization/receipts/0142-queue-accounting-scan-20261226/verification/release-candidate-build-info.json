@@ -1,0 +1,28 @@
+{
+  "buildTimestamp": "2026-12-26T10:09:45Z",
+  "features": "default",
+  "git": {
+    "commit": "bbd7375adef00c611a91ce33eccd63ae62c075f8",
+    "dirty": true
+  },
+  "indexFormatVersion": 3,
+  "jieba": "embedded-in-zvec-0.8",
+  "lockfileSha256": "b4a84a0e38d8d1f5732b62e394141dec8239687e7c202e6242c36d9cc6fd2a13",
+  "native": {
+    "llamaRuntimeManifestSha256": null,
+    "onnxruntime": {
+      "library": null,
+      "sha256": null
+    },
+    "zvec": {
+      "library": "libzvec_c_api.so",
+      "sha256": "49c382f09a81b04300569d7f1d33c9b4e98bccdc47a9ac19325cebdd4e24d7fd"
+    }
+  },
+  "profile": "release",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "schemaVersion": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "version": "0.4.0-rc.4",
+  "zvecVersion": "0.8.1"
+}

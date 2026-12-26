@@ -1,0 +1,1 @@
+483:   3756795:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so

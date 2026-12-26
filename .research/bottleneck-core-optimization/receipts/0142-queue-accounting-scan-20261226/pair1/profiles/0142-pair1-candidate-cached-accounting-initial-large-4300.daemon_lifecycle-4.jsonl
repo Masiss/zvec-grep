@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"bbd7375adef0","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":4030011,"run_id":"0142-pair1-candidate-cached-accounting-initial-large-4300"}}}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-4","phase":"start","rss_bytes":304582656,"user_cpu_ticks":713,"system_cpu_ticks":123,"minor_faults":135213,"major_faults":95,"syscr":14822,"syscw":68904,"read_bytes":0,"write_bytes":168898560,"cancelled_write_bytes":0}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-4","phase":"end","rss_bytes":305680384,"user_cpu_ticks":714,"system_cpu_ticks":124,"minor_faults":135457,"major_faults":95,"syscr":15546,"syscw":68922,"read_bytes":0,"write_bytes":168906752,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"daemon_lifecycle-4","span_id":1,"parent_span_id":null,"name":"watcher.start","start_ns":134719,"end_ns":6853867,"duration_ns":6719148,"inclusive_wall_ns":6719148,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"daemon_lifecycle-4","name":"profiler.dropped_events","value":0}
