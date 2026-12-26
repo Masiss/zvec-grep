@@ -1,0 +1,13 @@
+{
+  "idmap_batch_calls": 412,
+  "idmap_batch_rows": 90340,
+  "key_encoding": {
+    "EntityId": "32 ASCII bytes: 8 hex file ID + 24 hash hex",
+    "FragmentId": "40 ASCII bytes: EntityId + 8 hex ordinal",
+    "toolchain_sso_capacity_bytes": 15
+  },
+  "baseline_lookup_temporary_string_constructions": 90340,
+  "candidate_reused_lookup_buffers_expected": 412,
+  "estimated_lookup_buffer_allocation_reduction_percent": 99.54394509630285,
+  "evidence_kind": "source-based estimate from exact profile rows; allocator calls were not interposed or counted directly"
+}

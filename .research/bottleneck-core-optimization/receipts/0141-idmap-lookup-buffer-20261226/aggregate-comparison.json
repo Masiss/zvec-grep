@@ -1,0 +1,175 @@
+{
+  "pairs": [
+    {
+      "receipt_subdir": ".",
+      "order": [
+        "candidate-0124",
+        "baseline-0123"
+      ],
+      "source_manifest_sha256": "e4a9b1beea50348ca25b903c839864a4ee07b16f0741f02a1dae2ee91c0accf3",
+      "source_file_count": 4307,
+      "sides": {
+        "baseline-0123": {
+          "initial_mcp_wall_seconds": 6.488044887,
+          "staging_id_preflight": {
+            "calls": 412,
+            "wall_ns": 36798459,
+            "thread_cpu_ns": 36593698
+          },
+          "initial_index_stages_us": {
+            "index_commit": 3918460,
+            "index_streaming": 2860980,
+            "index_optimize": 2812203,
+            "index_flush_fragments": 251149,
+            "index_flush_scalars": 195940,
+            "index_forced_seal_fragments": 1839146,
+            "index_forced_seal_scalars": 388195
+          },
+          "initial_storage_open_event_us": 380662,
+          "initial_storage_open_detail_us": 361646,
+          "incremental_mcp_wall_seconds": 0.940957568,
+          "incremental_files_added": 1,
+          "incremental_files_unchanged": 4307,
+          "incremental_files_failed": 0,
+          "incremental_staging_id_preflight": {
+            "calls": 0,
+            "wall_ns": 0,
+            "thread_cpu_ns": 0
+          },
+          "incremental_storage_open_event_us": 158080,
+          "incremental_storage_open_detail_us": 61520,
+          "sdk_sha256": "4404788131a018ed302c8c431366ac77b81e8020a95661006bd1dd28f80c5fc9"
+        },
+        "candidate-0124": {
+          "initial_mcp_wall_seconds": 5.499999255,
+          "staging_id_preflight": {
+            "calls": 412,
+            "wall_ns": 28281449,
+            "thread_cpu_ns": 28160785
+          },
+          "initial_index_stages_us": {
+            "index_commit": 3661013,
+            "index_streaming": 2438787,
+            "index_optimize": 2369709,
+            "index_flush_fragments": 218094,
+            "index_flush_scalars": 141604,
+            "index_forced_seal_fragments": 1560428,
+            "index_forced_seal_scalars": 304504
+          },
+          "initial_storage_open_event_us": 283710,
+          "initial_storage_open_detail_us": 266086,
+          "incremental_mcp_wall_seconds": 1.061920439,
+          "incremental_files_added": 1,
+          "incremental_files_unchanged": 4307,
+          "incremental_files_failed": 0,
+          "incremental_staging_id_preflight": {
+            "calls": 0,
+            "wall_ns": 0,
+            "thread_cpu_ns": 0
+          },
+          "incremental_storage_open_event_us": 183223,
+          "incremental_storage_open_detail_us": 79450,
+          "sdk_sha256": "49c382f09a81b04300569d7f1d33c9b4e98bccdc47a9ac19325cebdd4e24d7fd"
+        }
+      },
+      "candidate_minus_baseline_preflight_wall_ns": -8517010,
+      "candidate_minus_baseline_preflight_cpu_ns": -8432913,
+      "preflight_wall_reduction_percent": 23.14501811067686,
+      "preflight_cpu_reduction_percent": 23.0447138739572,
+      "calls_equal": true
+    },
+    {
+      "receipt_subdir": "pair2",
+      "order": [
+        "baseline-0123",
+        "candidate-0124"
+      ],
+      "source_manifest_sha256": "e4a9b1beea50348ca25b903c839864a4ee07b16f0741f02a1dae2ee91c0accf3",
+      "source_file_count": 4307,
+      "sides": {
+        "baseline-0123": {
+          "initial_mcp_wall_seconds": 5.672866606,
+          "staging_id_preflight": {
+            "calls": 412,
+            "wall_ns": 31650315,
+            "thread_cpu_ns": 31326255
+          },
+          "initial_index_stages_us": {
+            "index_commit": 3875526,
+            "index_streaming": 2552226,
+            "index_optimize": 2416505,
+            "index_flush_fragments": 194405,
+            "index_flush_scalars": 192189,
+            "index_forced_seal_fragments": 1634375,
+            "index_forced_seal_scalars": 270901
+          },
+          "initial_storage_open_event_us": 318222,
+          "initial_storage_open_detail_us": 301268,
+          "incremental_mcp_wall_seconds": 0.955096511,
+          "incremental_files_added": 1,
+          "incremental_files_unchanged": 4307,
+          "incremental_files_failed": 0,
+          "incremental_staging_id_preflight": {
+            "calls": 0,
+            "wall_ns": 0,
+            "thread_cpu_ns": 0
+          },
+          "incremental_storage_open_event_us": 196974,
+          "incremental_storage_open_detail_us": 111613,
+          "sdk_sha256": "4404788131a018ed302c8c431366ac77b81e8020a95661006bd1dd28f80c5fc9"
+        },
+        "candidate-0124": {
+          "initial_mcp_wall_seconds": 5.008191956,
+          "staging_id_preflight": {
+            "calls": 412,
+            "wall_ns": 28618971,
+            "thread_cpu_ns": 28487280
+          },
+          "initial_index_stages_us": {
+            "index_commit": 3020331,
+            "index_streaming": 2170171,
+            "index_optimize": 2180322,
+            "index_flush_fragments": 160137,
+            "index_flush_scalars": 144108,
+            "index_forced_seal_fragments": 1443769,
+            "index_forced_seal_scalars": 312572
+          },
+          "initial_storage_open_event_us": 284842,
+          "initial_storage_open_detail_us": 268211,
+          "incremental_mcp_wall_seconds": 0.908922863,
+          "incremental_files_added": 1,
+          "incremental_files_unchanged": 4307,
+          "incremental_files_failed": 0,
+          "incremental_staging_id_preflight": {
+            "calls": 0,
+            "wall_ns": 0,
+            "thread_cpu_ns": 0
+          },
+          "incremental_storage_open_event_us": 195897,
+          "incremental_storage_open_detail_us": 116194,
+          "sdk_sha256": "49c382f09a81b04300569d7f1d33c9b4e98bccdc47a9ac19325cebdd4e24d7fd"
+        }
+      },
+      "candidate_minus_baseline_preflight_wall_ns": -3031344,
+      "candidate_minus_baseline_preflight_cpu_ns": -2838975,
+      "preflight_wall_reduction_percent": 9.577610838944262,
+      "preflight_cpu_reduction_percent": 9.062605791850952,
+      "calls_equal": true
+    }
+  ],
+  "aggregate": {
+    "candidate_mean_preflight_wall_ms": 28.45021,
+    "baseline_mean_preflight_wall_ms": 34.224387,
+    "mean_preflight_wall_saved_ms": 5.774177,
+    "mean_preflight_wall_reduction_percent": 16.87152789617532,
+    "candidate_mean_preflight_thread_cpu_ms": 28.3240325,
+    "baseline_mean_preflight_thread_cpu_ms": 33.9599765,
+    "mean_preflight_thread_cpu_saved_ms": 5.635944,
+    "mean_preflight_thread_cpu_reduction_percent": 16.595841872858774,
+    "preflight_call_counts": [
+      412,
+      412
+    ]
+  },
+  "interpretation": "Component-only diagnostic. Candidate omits RocksDB read probes on a known-empty fresh IDMap while retaining pending-overlay checks. Whole-operation timings are observed but are not clean E2E acceptance evidence."
+}

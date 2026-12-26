@@ -1,0 +1,4 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"7a4705981324","dirty":"true"},"workload":{"operation":"watch_workspace"},"environment":{"os":"linux","arch":"x86_64","process_id":3487935,"run_id":"0141-baseline-0123-initial-large-4300"}}}
+{"record":"counter","operation_id":"watcher-8","name":"watcher.flush","value":1}
+{"record":"counter","operation_id":"watcher-8","name":"watcher.flush","value":1}
+{"record":"counter","operation_id":"watcher-8","name":"profiler.dropped_events","value":0}

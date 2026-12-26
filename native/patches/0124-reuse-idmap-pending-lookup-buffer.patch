@@ -1,0 +1,20 @@
+diff --git a/src/db/index/common/id_map.cc b/src/db/index/common/id_map.cc
+--- a/src/db/index/common/id_map.cc
++++ b/src/db/index/common/id_map.cc
+@@ -314,10 +314,13 @@
+   std::vector<std::pair<size_t, uint64_t>> pending_hits;
+   if (bulk_mode_) {
+     std::lock_guard lock(pending_mtx_);
++    // C++17 unordered_map has no heterogeneous find. Reuse one lookup
++    // buffer per batch instead of allocating a temporary string per key.
++    std::string lookup_key;
++    lookup_key.reserve(keys.front().size());
+     for (size_t i = 0; i < keys.size(); ++i) {
+-      // C++17 unordered_map has no heterogeneous find; the temporary
+-      // string is SSO-cheap for typical pks and this path is bulk-only.
+-      auto it = pending_.find(std::string(keys[i]));
++      lookup_key.assign(keys[i].data(), keys[i].size());
++      auto it = pending_.find(lookup_key);
+       if (it != pending_.end()) {
+         pending_hits.emplace_back(i, it->second);
+       }

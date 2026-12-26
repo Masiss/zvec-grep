@@ -1,0 +1,12 @@
+{
+  "scope": "post-initial fresh build plus one synthetic post-restart add; generated workspaces only",
+  "pair1": {
+    "baseline-0123": {"zvec_grep_files": 221, "zvec_grep_bytes": 133166172, "index_files": 216, "index_bytes": 133164537, "fragment_files": 79, "fragment_bytes": 85780094},
+    "candidate-0124": {"zvec_grep_files": 221, "zvec_grep_bytes": 133166174, "index_files": 216, "index_bytes": 133164538, "fragment_files": 79, "fragment_bytes": 85780095}
+  },
+  "pair2": {
+    "baseline-0123": {"zvec_grep_files": 221, "zvec_grep_bytes": 133166172, "index_files": 216, "index_bytes": 133164537, "fragment_files": 79, "fragment_bytes": 85780094},
+    "candidate-0124": {"zvec_grep_files": 221, "zvec_grep_bytes": 133166173, "index_files": 216, "index_bytes": 133164537, "fragment_files": 79, "fragment_bytes": 85780094}
+  },
+  "interpretation": "No extra file count or meaningful fragment-store growth was observed. This is a short diagnostic, not a long-run maintenance-debt qualification."
+}

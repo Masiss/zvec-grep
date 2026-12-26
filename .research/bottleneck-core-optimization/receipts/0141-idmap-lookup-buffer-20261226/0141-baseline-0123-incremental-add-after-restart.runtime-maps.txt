@@ -1,0 +1,5 @@
+7f7e16800000-7f7e16993000 r--p 00000000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+7f7e16993000-7f7e186ab000 r-xp 00193000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+7f7e186ab000-7f7e18c52000 r--p 01eab000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+7f7e18c52000-7f7e18d1d000 r--p 02451000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+7f7e18d1d000-7f7e18d23000 rw-p 0251c000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so

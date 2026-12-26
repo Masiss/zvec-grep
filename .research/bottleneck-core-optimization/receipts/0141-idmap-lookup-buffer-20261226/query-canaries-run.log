@@ -1,0 +1,10 @@
+{
+  "candidate-0124": {
+    "ok": true,
+    "workspace": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0124-component-pair2/workspace-candidate-0124"
+  },
+  "baseline-0123": {
+    "ok": true,
+    "workspace": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0124-component-pair2/workspace-baseline-0123"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "pair1": {
+    "baseline-0123": {
+      "resource_profile": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0141-idmap-lookup-buffer-20261226/profiles/0141-baseline-0123-initial-large-4300-index-resources.jsonl",
+      "snapshots": [
+        {
+          "event": "storage_opened",
+          "vmhwm_kib": 119136,
+          "pss_kib": 99306,
+          "rss_kib": 119136
+        },
+        {
+          "event": "storage_close_start",
+          "vmhwm_kib": 540280,
+          "pss_kib": 519662,
+          "rss_kib": 539112
+        },
+        {
+          "event": "heap_trim_end",
+          "vmhwm_kib": 540280,
+          "pss_kib": 263942,
+          "rss_kib": 283392
+        }
+      ]
+    },
+    "candidate-0124": {
+      "resource_profile": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0141-idmap-lookup-buffer-20261226/profiles/0141-candidate-0124-initial-large-4300-index-resources.jsonl",
+      "snapshots": [
+        {
+          "event": "storage_opened",
+          "vmhwm_kib": 119576,
+          "pss_kib": 99263,
+          "rss_kib": 119576
+        },
+        {
+          "event": "storage_close_start",
+          "vmhwm_kib": 551104,
+          "pss_kib": 526892,
+          "rss_kib": 548388
+        },
+        {
+          "event": "heap_trim_end",
+          "vmhwm_kib": 551104,
+          "pss_kib": 269445,
+          "rss_kib": 290940
+        }
+      ]
+    }
+  },
+  "pair2": {
+    "baseline-0123": {
+      "resource_profile": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0141-idmap-lookup-buffer-20261226/pair2/profiles/0141-baseline-0123-initial-large-4300-index-resources.jsonl",
+      "snapshots": [
+        {
+          "event": "storage_opened",
+          "vmhwm_kib": 119412,
+          "pss_kib": 99704,
+          "rss_kib": 119412
+        },
+        {
+          "event": "storage_close_start",
+          "vmhwm_kib": 530488,
+          "pss_kib": 510593,
+          "rss_kib": 530408
+        },
+        {
+          "event": "heap_trim_end",
+          "vmhwm_kib": 530488,
+          "pss_kib": 275913,
+          "rss_kib": 295728
+        }
+      ]
+    },
+    "candidate-0124": {
+      "resource_profile": "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0141-idmap-lookup-buffer-20261226/pair2/profiles/0141-candidate-0124-initial-large-4300-index-resources.jsonl",
+      "snapshots": [
+        {
+          "event": "storage_opened",
+          "vmhwm_kib": 119056,
+          "pss_kib": 98939,
+          "rss_kib": 119056
+        },
+        {
+          "event": "storage_close_start",
+          "vmhwm_kib": 546096,
+          "pss_kib": 521247,
+          "rss_kib": 542344
+        },
+        {
+          "event": "heap_trim_end",
+          "vmhwm_kib": 546096,
+          "pss_kib": 276163,
+          "rss_kib": 297260
+        }
+      ]
+    }
+  }
+}
