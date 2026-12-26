@@ -1,0 +1,72 @@
+{
+  "candidate-0125": {
+    "ok": true,
+    "workspace": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0143-qualified-pair2/workspace-candidate-0125",
+    "native_sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk",
+    "native_sdk_sha256": "db7eb58fb704ac221d0745b11c749fe7687b436f9cf734b01274b7dda2969e11",
+    "native_sdk_mapping": [
+      "7fda29400000-7fda29593000 r--p 00000000 00:26 132333551                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so",
+      "7fda29593000-7fda2b2af000 r-xp 00193000 00:26 132333551                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so",
+      "7fda2b2af000-7fda2b857000 r--p 01eaf000 00:26 132333551                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so",
+      "7fda2b857000-7fda2b922000 r--p 02456000 00:26 132333551                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so",
+      "7fda2b922000-7fda2b928000 rw-p 02521000 00:26 132333551                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so"
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "freshness: fresh\n#1 incremental-diagnostic-0143.md:1-3\nheading: Incremental diagnostic 0143\nheading_level: 1\n  1: # Incremental diagnostic 0143\n  2: \n  3: Synthetic restart-follow-up record for native flush validation.\n"
+          }
+        ],
+        "isError": false,
+        "_meta": {
+          "zvecGrepObservability": {
+            "capability": 1,
+            "enabled": true,
+            "mode": "runtime",
+            "capture": "metadata",
+            "home": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0143-qualified-pair2/app-home-candidate-0125-incremental-add-after-restart/observability"
+          }
+        }
+      }
+    }
+  },
+  "baseline-0124": {
+    "ok": true,
+    "workspace": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0143-qualified-pair2/workspace-baseline-0124",
+    "native_sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round73-native-0124-ubuntu20-sdk",
+    "native_sdk_sha256": "43af095885fe0c8a85e47211651d68d0ab7b651960f0718483687fe4ccaefe31",
+    "native_sdk_mapping": [
+      "7f40aec00000-7f40aed93000 r--p 00000000 00:26 132333515                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round73-native-0124-ubuntu20-sdk/libzvec_c_api.so",
+      "7f40aed93000-7f40b0aaf000 r-xp 00193000 00:26 132333515                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round73-native-0124-ubuntu20-sdk/libzvec_c_api.so",
+      "7f40b0aaf000-7f40b1057000 r--p 01eaf000 00:26 132333515                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round73-native-0124-ubuntu20-sdk/libzvec_c_api.so",
+      "7f40b1057000-7f40b1122000 r--p 02456000 00:26 132333515                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round73-native-0124-ubuntu20-sdk/libzvec_c_api.so",
+      "7f40b1122000-7f40b1128000 rw-p 02521000 00:26 132333515                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round73-native-0124-ubuntu20-sdk/libzvec_c_api.so"
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "freshness: fresh\n#1 incremental-diagnostic-0143.md:1-3\nheading: Incremental diagnostic 0143\nheading_level: 1\n  1: # Incremental diagnostic 0143\n  2: \n  3: Synthetic restart-follow-up record for native flush validation.\n"
+          }
+        ],
+        "isError": false,
+        "_meta": {
+          "zvecGrepObservability": {
+            "capability": 1,
+            "enabled": true,
+            "mode": "runtime",
+            "capture": "metadata",
+            "home": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0143-qualified-pair2/app-home-baseline-0124-incremental-add-after-restart/observability"
+          }
+        }
+      }
+    }
+  }
+}

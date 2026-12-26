@@ -1,0 +1,15 @@
+0125 stored-patch normalization check
+
+Change: remove standard context-only blank lines from the unified patch; the replacement code and removed default-CF call are byte-for-byte the same as the tested patch effect.
+
+Command:
+  patch --directory=.tmp/build/round69-idmap-empty-source --strip=1 --dry-run < native/patches/0125-skip-redundant-default-cf-flush.patch
+Result: PASS (checking file src/db/common/rocksdb_context.cc)
+
+Candidate library remained unchanged:
+  db7eb58fb704ac221d0745b11c749fe7687b436f9cf734b01274b7dda2969e11  .tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so
+
+Restamped for the current patch-stack serialization:
+  linux-x86_64-c61f623c73233a2c09826570a0d5f59e073969e651151a0d6dd5c6efc0cfbcc8
+
+`native/build.sh --check` and `native/verify.sh` both pass after restamping. No relink or source-semantic change occurred.

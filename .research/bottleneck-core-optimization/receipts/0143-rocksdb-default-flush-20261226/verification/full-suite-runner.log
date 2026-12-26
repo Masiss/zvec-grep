@@ -1,0 +1,9 @@
+suite_exit=0
+102:test error::tests::exposes_readable_and_locatable_diagnostics ... ok
+103:test error::tests::incompatible_index_report_preserves_the_workspace_across_transport ... ok
+104:test error::tests::maps_actionable_io_errors_to_specific_codes ... ok
+105:test error::tests::serializes_the_transport_report ... ok
+340:test models::error::tests::preserves_the_original_site_across_wrapping_and_conversion ... ok
+341:test models::error::tests::wrapping_preserves_structured_failure_metadata ... ok
+951:test result: ok. 914 passed; 0 failed; 33 ignored; 0 measured; 0 filtered out; finished in 72.20s
+125:    326273:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round74-native-0125-ubuntu20-sdk/libzvec_c_api.so

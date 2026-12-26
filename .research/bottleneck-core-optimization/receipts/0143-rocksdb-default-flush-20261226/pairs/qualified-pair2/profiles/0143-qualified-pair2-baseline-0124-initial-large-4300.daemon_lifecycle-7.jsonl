@@ -1,0 +1,3 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"bbd7375adef0","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":445522,"run_id":"0143-qualified-pair2-baseline-0124-initial-large-4300"}}}
+{"record":"counter","operation_id":"daemon_lifecycle-7","name":"watcher.batch","value":1}
+{"record":"counter","operation_id":"daemon_lifecycle-7","name":"profiler.dropped_events","value":0}

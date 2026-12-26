@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0143-rocksdb-default-flush-20261226/verification/run-0143-native-pair.py", line 273, in <module>
+    main()
+    ~~~~^^
+  File "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0143-rocksdb-default-flush-20261226/verification/run-0143-native-pair.py", line 226, in main
+    initial = run_once(side, roots[side], 'initial-large-4300', model_manifest)
+  File "/home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0143-rocksdb-default-flush-20261226/verification/run-0143-native-pair.py", line 160, in run_once
+    raise RuntimeError(f'{label}: missing index resource events at {resource_path}')
+RuntimeError: 0143-pair1-candidate-0125-initial-large-4300: missing index resource events at .research/bottleneck-core-optimization/receipts/0143-rocksdb-default-flush-20261226/pairs/pair1/profiles/0143-pair1-candidate-0125-initial-large-4300-index-resources.jsonl

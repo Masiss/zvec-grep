@@ -1,0 +1,16 @@
+diff --git a/src/db/common/rocksdb_context.cc b/src/db/common/rocksdb_context.cc
+--- a/src/db/common/rocksdb_context.cc
++++ b/src/db/common/rocksdb_context.cc
+@@ -376,8 +376,4 @@
+-  if (auto s = db_->Flush(flush_opts_); s.ok()) {
+-    LOG_DEBUG("Flushed RocksDB[%s]", db_path_.c_str());
+-    return Status::OK();
+-  } else {
+-    LOG_ERROR("Failed to flush Rocksdb[%s], code[%d], reason[%s]",
+-              db_path_.c_str(), s.code(), s.ToString().c_str());
+-    return Status::InternalError();
+-  }
++  // The no-argument overload flushes only the default CF, already included in
++  // cf_handles_; calling it here would flush that CF twice.
++  LOG_DEBUG("Flushed RocksDB[%s]", db_path_.c_str());
++  return Status::OK();

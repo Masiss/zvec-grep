@@ -1,0 +1,60 @@
+{
+  "pair_id": "qualified-pair3",
+  "order": [
+    "candidate-0125",
+    "baseline-0124"
+  ],
+  "same_rust_binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+  "candidate_sdk_sha256": "db7eb58fb704ac221d0745b11c749fe7687b436f9cf734b01274b7dda2969e11",
+  "baseline_sdk_sha256": "43af095885fe0c8a85e47211651d68d0ab7b651960f0718483687fe4ccaefe31",
+  "candidate_initial_mcp_wall_seconds": 5.824597936,
+  "baseline_initial_mcp_wall_seconds": 4.69352459,
+  "mcp_wall_delta_seconds_candidate_minus_baseline": 1.131073346,
+  "native_flush_stages": {
+    "id_map": {
+      "candidate": {
+        "calls": 4,
+        "wall_ns": 142088275,
+        "thread_cpu_ns": 99580705
+      },
+      "baseline": {
+        "calls": 4,
+        "wall_ns": 123657136,
+        "thread_cpu_ns": 86604092
+      },
+      "delta_wall_ns_candidate_minus_baseline": 18431139,
+      "delta_thread_cpu_ns_candidate_minus_baseline": 12976613,
+      "calls_equal": true
+    },
+    "inverted_indexers": {
+      "candidate": {
+        "calls": 4,
+        "wall_ns": 164718694,
+        "thread_cpu_ns": 3767066
+      },
+      "baseline": {
+        "calls": 4,
+        "wall_ns": 146309598,
+        "thread_cpu_ns": 2475593
+      },
+      "delta_wall_ns_candidate_minus_baseline": 18409096,
+      "delta_thread_cpu_ns_candidate_minus_baseline": 1291473,
+      "calls_equal": true
+    }
+  },
+  "candidate_preflight": {
+    "calls": 412,
+    "wall_ns": 34559087,
+    "thread_cpu_ns": 34262575
+  },
+  "baseline_preflight": {
+    "calls": 412,
+    "wall_ns": 30042187,
+    "thread_cpu_ns": 29928227
+  },
+  "incremental_after_restart_mcp_seconds": {
+    "candidate": 0.954783892,
+    "baseline": 0.900030655
+  },
+  "claim": "one counterbalanced native-only pair; internal flush stages are causal indicators, while host-sensitive wall times are diagnostic, not standalone clean E2E qualification"
+}

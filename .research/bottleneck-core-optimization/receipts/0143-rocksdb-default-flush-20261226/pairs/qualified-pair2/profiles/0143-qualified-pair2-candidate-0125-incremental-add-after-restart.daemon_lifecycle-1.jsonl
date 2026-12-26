@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"bbd7375adef0","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":450081,"run_id":"0143-qualified-pair2-candidate-0125-incremental-add-after-restart"}}}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-1","phase":"start","rss_bytes":43106304,"user_cpu_ticks":0,"system_cpu_ticks":0,"minor_faults":2085,"major_faults":0,"syscr":249,"syscw":250,"read_bytes":0,"write_bytes":114688,"cancelled_write_bytes":0}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-1","phase":"end","rss_bytes":169115648,"user_cpu_ticks":33,"system_cpu_ticks":26,"minor_faults":70064,"major_faults":6,"syscr":4912,"syscw":7484,"read_bytes":491520,"write_bytes":18935808,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"daemon_lifecycle-1","span_id":1,"parent_span_id":null,"name":"runtime.startup","start_ns":206029,"end_ns":962430566,"duration_ns":962224537,"inclusive_wall_ns":962224537,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"daemon_lifecycle-1","name":"profiler.dropped_events","value":0}

@@ -1,0 +1,8 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"bbd7375adef0","dirty":"true"},"workload":{"operation":"index","rebuild":false,"root":"/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0143-qualified-pair4/workspace-candidate-0125"},"environment":{"os":"linux","arch":"x86_64","process_id":711854,"run_id":"0143-qualified-pair4-candidate-0125-incremental-add-after-restart"}}}
+{"record":"resource_sample","operation_id":"index-8","phase":"start","rss_bytes":168894464,"user_cpu_ticks":31,"system_cpu_ticks":24,"minor_faults":67294,"major_faults":6,"syscr":3916,"syscw":6591,"read_bytes":524288,"write_bytes":21250048,"cancelled_write_bytes":0}
+{"record":"counter","operation_id":"index-8","name":"index.files_scanned","value":4308}
+{"record":"counter","operation_id":"index-8","name":"index.entities_created","value":0}
+{"record":"counter","operation_id":"index-8","name":"index.files_failed","value":0}
+{"record":"resource_sample","operation_id":"index-8","phase":"end","rss_bytes":173035520,"user_cpu_ticks":36,"system_cpu_ticks":26,"minor_faults":68320,"major_faults":6,"syscr":4842,"syscw":7483,"read_bytes":524288,"write_bytes":21254144,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"index-8","span_id":1,"parent_span_id":null,"name":"index","start_ns":51478,"end_ns":61088783,"duration_ns":61037305,"inclusive_wall_ns":61037305,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"index-8","name":"profiler.dropped_events","value":0}
