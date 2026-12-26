@@ -1,0 +1,661 @@
+container_compiler=g++-10 (Ubuntu 10.5.0-1ubuntu1~20.04) 10.5.0
+container_openssl=OpenSSL 1.1.1f  31 Mar 2020
+cached_boost=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.88.0-cmake.tar.gz
+cached_thrift=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-subbuild/thrift-populate-prefix/src/thrift-0.22.0.tar.gz
+-- PROJECT_ROOT_DIR = /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source
+-- zvec version: v0.0.0 (0.0.0)
+CMake Warning at cmake/version.cmake:95 (message):
+  Could not determine the zvec version from git (got ''), likely a shallow
+  clone, a source tarball without .git, or git is not installed.  Continuing
+  with dummy version v0.0.0.  Fetch tags (git fetch --tags) or pass
+  -DOVERRIDE_GIT_DESCRIBE=vX.Y.Z to build with a correct version.
+Call Stack (most recent call first):
+  CMakeLists.txt:101 (include)
+
+
+-- best compiler march, sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- BUILD_ZVEC_SHARED:ON
+-- BUILD_ZVEC_AILEGO_SHARED:ON
+-- BUILD_ZVEC_CORE_SHARED:ON
+-- BUILD_PYTHON_BINDINGS:OFF
+-- BUILD_C_BINDINGS:ON
+-- BUILD_TOOLS:ON
+-- BUILD_CPP_EXAMPLES:OFF
+-- RABITQ_SUPPORTED: ON
+-- DISKANN_SUPPORTED: ON
+-- USE_OSS_MIRROR:OFF
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googlemock/CMakeLists.txt:45 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:56 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Warning (dev) at thirdparty/googletest/googletest-1.10.0/googletest/cmake/internal_utils.cmake:243 (find_package):
+  Policy CMP0148 is not set: The FindPythonInterp and FindPythonLibs modules
+  are removed.  Run "cmake --help-policy CMP0148" for policy details.  Use
+  the cmake_policy command to set the policy and suppress this warning.
+
+Call Stack (most recent call first):
+  thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:91 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Deprecation Warning at thirdparty/gflags/gflags-2.2.2/CMakeLists.txt:73 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/cmake/GetCacheVariables.cmake:2 (cmake_policy):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  thirdparty/glog/glog-0.5.0/CMakeLists.txt:65 (include)
+
+
+-- Could NOT find GTest (missing: GTEST_LIBRARY GTEST_MAIN_LIBRARY)
+CMake Deprecation Warning at thirdparty/yaml-cpp/yaml-cpp-0.6.3/CMakeLists.txt:5 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/antlr/antlr4/runtime/Cpp/CMakeLists.txt:2 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Building without demo. To enable demo build use: -DWITH_DEMO=True
+-- Output libraries to /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+-- Could NOT find uring (missing: uring_LIBRARIES uring_INCLUDE_DIR)
+-- Enabling RTTI in all builds
+-- ROCKSDB_PLUGINS:
+-- ROCKSDB PLUGINS TO BUILD
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+-- JNI library is disabled
+-- best compiler march - sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- build diskann
+-- BUILD RABITQ
+-- Found static libraries: /usr/lib/gcc/x86_64-linux-gnu/10/libstdc++.a
+-- Using static libstdc++ and libgcc
+-- zvec_ailego_shared: Using static libstdc++ and libgcc
+-- zvec_core_shared: Using static libstdc++ and libgcc
+-- zvec_shared: Using static libstdc++ and libgcc
+-- Configuring done (2.4s)
+-- Generating done (0.4s)
+-- Build files have been written to: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native
+[0/2] Re-checking globbed directories...
+[1/795] cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/antlr/antlr4/runtime/Cpp/runtime && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E make_directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+[2/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/env_chroot.cc.o
+[3/795] Performing configure step for 'ARROW.BUILD'
+[4/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/env_encryption.cc.o
+[5/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/file_system.cc.o
+[6/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/file_system_tracer.cc.o
+[7/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/unique_id_gen.cc.o
+[8/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/fs_remap.cc.o
+[9/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/file_prefetch_buffer.cc.o
+[10/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/mock_env.cc.o
+[11/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/delete_scheduler.cc.o
+[12/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/filename.cc.o
+[13/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/line_file_reader.cc.o
+[14/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/file_util.cc.o
+[15/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/read_write_util.cc.o
+[16/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/random_access_file_reader.cc.o
+[17/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/readahead_raf.cc.o
+[18/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/sequence_file_reader.cc.o
+[19/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/writable_file_writer.cc.o
+[20/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/logging/auto_roll_logger.cc.o
+[21/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/logging/log_buffer.cc.o
+[22/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/logging/event_logger.cc.o
+[23/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/file/sst_file_manager_impl.cc.o
+[24/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memory/arena.cc.o
+[25/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memory/concurrent_arena.cc.o
+[26/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memory/memkind_kmem_allocator.cc.o
+[27/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memtable/alloc_tracker.cc.o
+[28/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memory/jemalloc_nodump_allocator.cc.o
+[29/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memory/memory_allocator.cc.o
+[30/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memtable/hash_skiplist_rep.cc.o
+[31/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memtable/hash_linklist_rep.cc.o
+[32/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memtable/skiplistrep.cc.o
+[33/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/histogram.cc.o
+[34/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memtable/vectorrep.cc.o
+[35/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/histogram_windowing.cc.o
+[36/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/instrumented_mutex.cc.o
+[37/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/memtable/write_buffer_manager.cc.o
+[38/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/iostats_context.cc.o
+[39/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/perf_level.cc.o
+[40/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/perf_context.cc.o
+[41/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/in_memory_stats_history.cc.o
+[42/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/thread_status_impl.cc.o
+[43/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/statistics.cc.o
+[44/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/thread_status_updater.cc.o
+[45/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/persistent_stats_history.cc.o
+[46/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/thread_status_util.cc.o
+[47/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/monitoring/thread_status_util_debug.cc.o
+[48/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/customizable.cc.o
+[49/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/configurable.cc.o
+[50/795] Performing build step for 'ARROW.BUILD'
+FAILED: thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build
+cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -P /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-Release.cmake && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E touch /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-Release.cmake:37 (message):
+  Command failed: 2
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '--build' '.' '--target' 'all' '--' '-j' '20'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-*.log
+
+
+-- stdout output is:
+...skipping to end...
+EGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/google/re2/archive/2022-06-01.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/re2-2022-06-01.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/google/re2/archive/2022-06-01.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/re2-2022-06-01.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+
+
+
+
+CMake Error at re2_ep-stamp/re2_ep-download-Release-impl.cmake:9 (message):
+  Command failed (1):
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/re2_ep-prefix/src/re2_ep-stamp/download-re2_ep.cmake'
+
+
+
+-- stdout output is:
+-- Downloading...
+   dst='/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/src/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+   timeout='none'
+   inactivity timeout='none'
+-- Using src='https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Using src='https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Retrying...
+-- Using src='https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Using src='https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Retry after 5 seconds (attempt #2) ...
+-- Using src='https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Using src='https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Retry after 5 seconds (attempt #3) ...
+-- Using src='https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Using src='https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Retry after 15 seconds (attempt #4) ...
+-- Using src='https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Using src='https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Retry after 60 seconds (attempt #5) ...
+-- Using src='https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+-- Using src='https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz'
+
+-- stderr output is:
+CMake Error at rapidjson_ep-stamp/download-rapidjson_ep.cmake:163 (message):
+  Each download failed!
+
+    error: downloading 'https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://github.com/miloyip/rapidjson/archive/232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for github.com:443
+
+  Could not resolve host: github.com
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+          error: downloading 'https://apache.jfrog.io/artifactory/arrow/thirdparty/7.0.0/rapidjson-232389d4f1012dddec4ef84861face2d2ba85709.tar.gz' failed
+          status_code: 6
+          status_string: "Could not resolve hostname"
+          log:
+          --- LOG BEGIN ---
+          timeout on name lookup is not supported
+
+  getaddrinfo(3) failed for apache.jfrog.io:443
+
+  Could not resolve host: apache.jfrog.io
+
+  closing connection #0
+
+
+
+          --- LOG END ---
+
+
+
+
+CMake Error at rapidjson_ep-stamp/rapidjson_ep-download-Release-impl.cmake:9 (message):
+  Command failed (1):
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/src/rapidjson_ep-stamp/download-rapidjson_ep.cmake'
+
+
+
+
+-- stderr output is:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp: In constructor ‘apache::thrift::transport::SSLContext::SSLContext(const apache::thrift::transport::SSLProtocol&)’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:187:37: warning: ‘const SSL_METHOD* TLSv1_method()’ is deprecated [-Wdeprecated-declarations]
+  187 |     ctx_ = SSL_CTX_new(TLSv1_method());
+      |                                     ^
+In file included from /usr/include/openssl/e_os2.h:13,
+                 from /usr/include/openssl/err.h:13,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:51:
+/usr/include/openssl/ssl.h:1877:1: note: declared here
+ 1877 | DEPRECATEDIN_1_1_0(__owur const SSL_METHOD *TLSv1_method(void)) /* TLSv1.0 */
+      | ^~~~~~~~~~~~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:189:39: warning: ‘const SSL_METHOD* TLSv1_1_method()’ is deprecated [-Wdeprecated-declarations]
+  189 |     ctx_ = SSL_CTX_new(TLSv1_1_method());
+      |                                       ^
+In file included from /usr/include/openssl/e_os2.h:13,
+                 from /usr/include/openssl/err.h:13,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:51:
+/usr/include/openssl/ssl.h:1883:1: note: declared here
+ 1883 | DEPRECATEDIN_1_1_0(__owur const SSL_METHOD *TLSv1_1_method(void)) /* TLSv1.1 */
+      | ^~~~~~~~~~~~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:191:39: warning: ‘const SSL_METHOD* TLSv1_2_method()’ is deprecated [-Wdeprecated-declarations]
+  191 |     ctx_ = SSL_CTX_new(TLSv1_2_method());
+      |                                       ^
+In file included from /usr/include/openssl/e_os2.h:13,
+                 from /usr/include/openssl/err.h:13,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:51:
+/usr/include/openssl/ssl.h:1889:1: note: declared here
+ 1889 | DEPRECATEDIN_1_1_0(__owur const SSL_METHOD *TLSv1_2_method(void)) /* TLSv1.2 */
+      | ^~~~~~~~~~~~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp: In member function ‘virtual void apache::thrift::transport::TSSLSocket::authorize()’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:760:55: warning: ‘unsigned char* ASN1_STRING_data(ASN1_STRING*)’ is deprecated [-Wdeprecated-declarations]
+  760 |       char* data = (char*)ASN1_STRING_data(name->d.ia5);
+      |                                                       ^
+In file included from /usr/include/openssl/e_os2.h:13,
+                 from /usr/include/openssl/err.h:13,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:51:
+/usr/include/openssl/asn1.h:554:1: note: declared here
+  554 | DEPRECATEDIN_1_1_0(unsigned char *ASN1_STRING_data(ASN1_STRING *x))
+      | ^~~~~~~~~~~~~~~~~~
+CMake Error at xsimd_ep-stamp/xsimd_ep-download-Release.cmake:37 (message):
+  Command failed: 1
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-Dmake=' '-Dconfig=' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/src/xsimd_ep-stamp/xsimd_ep-download-Release-impl.cmake'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/src/xsimd_ep-stamp/xsimd_ep-download-*.log
+
+CMake Error at utf8proc_ep-stamp/utf8proc_ep-download-Release.cmake:37 (message):
+  Command failed: 1
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-Dmake=' '-Dconfig=' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/utf8proc_ep-prefix/src/utf8proc_ep-stamp/utf8proc_ep-download-Release-impl.cmake'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/utf8proc_ep-prefix/src/utf8proc_ep-stamp/utf8proc_ep-download-*.log
+
+
+
+CMake Error at xsimd_ep-stamp/xsimd_ep-download-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+CMake Error at utf8proc_ep-stamp/utf8proc_ep-download-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+make[2]: *** [CMakeFiles/xsimd_ep.dir/build.make:99: src/xsimd_ep-stamp/xsimd_ep-download] Error 1
+make[2]: *** [CMakeFiles/utf8proc_ep.dir/build.make:99: utf8proc_ep-prefix/src/utf8proc_ep-stamp/utf8proc_ep-download] Error 1
+make[1]: *** [CMakeFiles/Makefile2:2096: CMakeFiles/xsimd_ep.dir/all] Error 2
+make[1]: *** Waiting for unfinished jobs....
+CMake Error at zlib_ep-stamp/zlib_ep-download-Release.cmake:37 (message):
+  Command failed: 1
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-Dmake=' '-Dconfig=' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/zlib_ep-prefix/src/zlib_ep-stamp/zlib_ep-download-Release-impl.cmake'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/zlib_ep-prefix/src/zlib_ep-stamp/zlib_ep-download-*.log
+
+
+make[1]: *** [CMakeFiles/Makefile2:2192: CMakeFiles/utf8proc_ep.dir/all] Error 2
+CMake Error at zlib_ep-stamp/zlib_ep-download-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+make[2]: *** [CMakeFiles/zlib_ep.dir/build.make:99: zlib_ep-prefix/src/zlib_ep-stamp/zlib_ep-download] Error 1
+make[1]: *** [CMakeFiles/Makefile2:2128: CMakeFiles/zlib_ep.dir/all] Error 2
+CMake Error at re2_ep-stamp/re2_ep-download-Release.cmake:37 (message):
+  Command failed: 1
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-Dmake=' '-Dconfig=' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/re2_ep-prefix/src/re2_ep-stamp/re2_ep-download-Release-impl.cmake'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/re2_ep-prefix/src/re2_ep-stamp/re2_ep-download-*.log
+
+
+CMake Error at re2_ep-stamp/re2_ep-download-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+make[2]: *** [CMakeFiles/re2_ep.dir/build.make:99: re2_ep-prefix/src/re2_ep-stamp/re2_ep-download] Error 1
+make[1]: *** [CMakeFiles/Makefile2:2160: CMakeFiles/re2_ep.dir/all] Error 2
+CMake Error at rapidjson_ep-stamp/rapidjson_ep-download-Release.cmake:37 (message):
+  Command failed: 1
+
+   '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-Dmake=' '-Dconfig=' '-P' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/src/rapidjson_ep-stamp/rapidjson_ep-download-Release-impl.cmake'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/src/rapidjson_ep-stamp/rapidjson_ep-download-*.log
+
+
+CMake Error at rapidjson_ep-stamp/rapidjson_ep-download-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+make[2]: *** [CMakeFiles/rapidjson_ep.dir/build.make:99: src/rapidjson_ep-stamp/rapidjson_ep-download] Error 1
+make[1]: *** [CMakeFiles/Makefile2:2064: CMakeFiles/rapidjson_ep.dir/all] Error 2
+make: *** [Makefile:166: all] Error 2
+
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+[51/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/cf_options.cc.o
+[52/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/options.cc.o
+[53/795] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/db_options.cc.o
+ninja: build stopped: subcommand failed.

@@ -1,0 +1,9 @@
+exit_code=0
+finished=2026-12-26T14:53:31+07:00
+102:test error::tests::exposes_readable_and_locatable_diagnostics ... ok
+103:test error::tests::incompatible_index_report_preserves_the_workspace_across_transport ... ok
+104:test error::tests::maps_actionable_io_errors_to_specific_codes ... ok
+105:test error::tests::serializes_the_transport_report ... ok
+340:test models::error::tests::preserves_the_original_site_across_wrapping_and_conversion ... ok
+341:test models::error::tests::wrapping_preserves_structured_failure_metadata ... ok
+951:test result: ok. 914 passed; 0 failed; 33 ignored; 0 measured; 0 filtered out; finished in 72.79s

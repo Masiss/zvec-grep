@@ -1,0 +1,41 @@
+scratch_source_bytes=2221572887
+free_before_build=25688600576
+HEAD is now at 8f6d600 refactor(ivf): use turbo for distance calculation (#773)
+Submodule path 'thirdparty/FastPFOR/FastPFOR-0.4.0': checked out '2be1f976935b8ff9296b029f574d7f964be9d35d'
+Submodule path 'thirdparty/RaBitQ-Library/RaBitQ-Library-0.3.8': checked out '0e87c6cb582143f1be0077e6af48f423e525a247'
+Submodule path 'thirdparty/antlr/antlr4': checked out '7a3f40bc341ddfb463d6e0aa1a6265064d020cb6'
+Submodule path 'thirdparty/antlr/antlr4/runtime/PHP': checked out '62779f9c3457c57b3328c4b9608dfdd9968b5e61'
+Submodule path 'thirdparty/arrow/apache-arrow-21.0.0': checked out 'ee4d09ebef61c663c1efbfa4c18e518a03b798be'
+Submodule path 'thirdparty/arrow/apache-arrow-21.0.0/cpp/submodules/parquet-testing': checked out '18d17540097fca7c40be3d42c167e6bfad90763c'
+Submodule path 'thirdparty/arrow/apache-arrow-21.0.0/testing': checked out 'fbf6b703dc93d17d75fa3664c5aa2c7873ebaf06'
+Submodule path 'thirdparty/cppjieba/cppjieba-5.6.7': checked out 'b3602bef7d1f67521a61788a74fb5801a0e62cd3'
+Submodule path 'thirdparty/cppjieba/cppjieba-5.6.7/deps/limonp': checked out '9d74077dfcdf8073536c97a00bb79d7a3c3fdaba'
+Submodule path 'thirdparty/gflags/gflags-2.2.2': checked out 'e171aa2d15ed9eb17054558e0b3a6a413bb01067'
+Submodule path 'thirdparty/gflags/gflags-2.2.2/doc': checked out '8411df715cf522606e3b1aca386ddfc0b63d34b4'
+Submodule path 'thirdparty/glog/glog-0.5.0': checked out '8f9ccfe770add9e4c64e9b25c102658e3c763b73'
+Submodule path 'thirdparty/googletest/googletest-1.10.0': checked out '703bd9caab50b139428cea1aaff9974ebee5742e'
+Submodule path 'thirdparty/limonp/limonp-v1.0.2': checked out '9d74077dfcdf8073536c97a00bb79d7a3c3fdaba'
+Submodule path 'thirdparty/lz4/lz4-1.9.4': checked out '5ff839680134437dbf4678f3d0c7b371d84f4964'
+Submodule path 'thirdparty/magic_enum/magic_enum-0.9.7': checked out '83ab7f4f578bd00e1026a7cd9f7baa4f1a62cbeb'
+Submodule path 'thirdparty/rocksdb/rocksdb-8.1.1': checked out '6a436150417120a3f9732d65a2a5c2b8d19b60fc'
+Submodule path 'thirdparty/snowball/snowball-3.1.1': checked out 'cd195b51e948a902a4312f023f4a14392516a543'
+Submodule path 'thirdparty/sparsehash/sparsehash-2.0.4': checked out 'f93c0c69e959c1c77611d0ba8d107aa971338811'
+Submodule path 'thirdparty/utf8proc/utf8proc-2.11.3': checked out 'e5e799221b45bbb90f5fdc5c69b6b8dfbf017e78'
+Submodule path 'thirdparty/yaml-cpp/yaml-cpp-0.6.3': checked out '9a3624205e8774953ef18f57067b3426c1c5ada6'
+Removing src/ailego/math/cosine_distance_fp16_batch.h
+Removing src/binding/c/integrity_verify.cc
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_builder.h
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+Removing src/core/algorithm/hnsw/hnsw_streamer_bulk.cc
+Removing src/core/algorithm/hnsw/hnsw_t0.h
+Removing src/db/common/native_access_trace.h
+Removing src/db/common/native_timeline.h
+Removing src/db/common/native_vector_timing_trace.h
+Removing src/db/common/native_write_profile.h
+Removing src/db/index/column/fts_column/fts_prepared.h
+Removing src/db/index/segment/staging_prepared.h
+CMake Error: The current CMakeCache.txt directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/CMakeCache.txt is different than the directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native where CMakeCache.txt was created. This may result in binaries being created in the wrong place. If you are not sure, reedit the CMakeCache.txt
+CMake Error: The source "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/CMakeLists.txt" does not match the source "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/CMakeLists.txt" used to generate cache.  Re-run cmake with a different source directory.

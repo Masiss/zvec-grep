@@ -8,10 +8,11 @@ which does not export these symbols, so the profile is built explicitly and
 selected with `ZVEC_LIB_DIR`.
 
 - Pin: `native/zvec-pin.txt` (`8f6d600db769dcabf92f7af11a8242453b7ae5bf`).
-- Patch stack: `native/patches/` (107 ordered patches, 0001–0111 with retired
+- Patch stack: `native/patches/` (118 ordered patches, 0001–0123 with retired
   numbers). The series covers maintenance-plan/WAL and integrity guards,
-  fresh-staging ownership and bulk ingest, rollover/IDMap/Arrow/FTS/scalar
-  preparation and recovery, Flat iterator/direct-merge correctness, HNSW
+  fresh-staging ownership and bulk ingest, empty-IDMap preflight,
+  rollover/IDMap/Arrow/FTS/scalar preparation and recovery, Flat
+  iterator/direct-merge correctness, HNSW
   bulk/prune/query changes, the code tokenizer/dictionary, lazy projected IPC
   forward-store reads, read-only mmap isolation, route-aware lazy vector open,
   read-only HNSW dirty-close suppression, metadata-only IPC batch row counts,

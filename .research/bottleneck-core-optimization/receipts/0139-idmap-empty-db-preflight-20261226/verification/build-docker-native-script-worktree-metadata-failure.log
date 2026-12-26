@@ -1,0 +1,7 @@
+fatal: not a git repository: /home/masis/src/zvec-grep/.git/worktrees/zvec-grep-perf-open-20261220
+container_compiler=g++-10 (Ubuntu 10.5.0-1ubuntu1~20.04) 10.5.0
+container_openssl=OpenSSL 1.1.1f  31 Mar 2020
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source

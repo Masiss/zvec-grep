@@ -1,0 +1,50 @@
+{
+  "side": "baseline-0122",
+  "phase": "before-initial-large-4300",
+  "time_unix": 1798275105.689695,
+  "loadavg": "2.81 2.73 4.20 4/1540 2916104",
+  "pressure": {
+    "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2579754296\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=0.31 avg60=0.15 avg300=0.03 total=2782030951\nfull avg10=0.26 avg60=0.10 avg300=0.02 total=2439857724",
+    "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=385970077\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=354111170"
+  },
+  "meminfo": {
+    "MemTotal": "16050336 kB",
+    "MemAvailable": "5786444 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "18010176 kB"
+  },
+  "top_processes": [
+    "    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND",
+    "3992100 3991981 Sl    240760  106  1.8 295464 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+    "2916104 2915815 R          0  100  0.0  4140 ps              ps -eo pid,ppid,stat,etimes,pcpu,pmem,rss,comm,args --sort=-pcpu",
+    "2722770 2161952 Sl       726 99.7  0.4 78584 core_grammar_qu /home/masis/src/code-outline/target/debug/deps/core_grammar_qualification-c5e32b6360640229 --test-threads=1",
+    "2915815 3072301 Ss         2 60.8  0.3 60884 python3         python3 .research/bottleneck-core-optimization/receipts/0140-idmap-preflight-component-pair-20261226/run-0140-component-pair.py",
+    "2913123 2913116 Sl+       18 55.8  4.8 779112 node-MainThread /home/masis/.local/share/fnm/node-versions/v26.15.0/installation/bin/node /home/masis/.local/share/fnm/node-versions/v26.8.2/installation/lib/node_modules/@tobilu/qmd/dist/cli/qmd.js embed",
+    "2916080 2916058 Sl         0 12.5  0.2 40148 zg              /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/app-home-baseline-0122-initial-large-4300",
+    "2916058 2915815 Sl         0 11.1  0.2 35844 zg              /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server --stdio --listen 127.0.0.1:47321 --mcp-toolset full --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/app-home-baseline-0122-initial-large-4300",
+    "3042252 3528475 Sl+    67668  3.2  0.7 124864 pi             pi",
+    "3072301   70842 Sl+   227675  2.9  3.0 491796 pi             pi",
+    "   2004    1936 Sl+   530334  2.6  0.1 26424 Hyprland        Hyprland --watchdog-fd 5",
+    "3009856 2905103 Sl+    19058  2.6  2.0 328196 pi             pi",
+    " 422774       1 Sl     81515  1.7  0.1 29084 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon",
+    "   4801    1916 Ssl   530311  0.9  0.0 12544 pipewire-pulse  /usr/bin/pipewire-pulse",
+    "  70817       1 Ssl   529358  0.9  0.0 15568 herdr           /home/masis/.local/bin/herdr server",
+    "   2395    1916 Ssl   530331  0.8  0.0  9188 pipewire        /usr/bin/pipewire",
+    "1777715 1777705 Ssl     5099  0.6  0.3 51944 nvim            nvim --embed",
+    "    169       2 S     530353  0.3  0.0     0 kswapd0         [kswapd0]",
+    " 737163  737011 Sl+   521750  0.3  0.0  6620 herdr           herdr",
+    "    723       1 Ssl   530348  0.3  1.3 221436 warp-svc       /usr/bin/warp-svc",
+    "2909354       2 I         38  0.3  0.0     0 kworker/u81:6-k [kworker/u81:6-kcryptd-253:0-1]",
+    " 736976    2004 Sl+   521753  0.3  0.1 19332 kitty           kitty",
+    "   1483    1416 Ssl   530342  0.3  0.0  7808 Orthanc         Orthanc /tmp/orthanc.json",
+    "   2396    1916 Ssl   530331  0.2  0.0 12836 wireplumber     /usr/bin/wireplumber",
+    "  56101       1 Ssl   451480  0.2  0.5 95424 opencode        /home/masis/.opencode/bin/opencode serve --service",
+    " 422858  422857 Sl     81515  0.2  0.0  8780 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34",
+    "    574       2 S     530349  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]",
+    "   2235    1916 Ssl   530331  0.2  0.1 27616 xdg-desktop-por /usr/lib/xdg-desktop-portal",
+    "2913116 3009856 Sl+       18  0.2  0.3 56524 node-MainThread node /run/user/1000/fnm_multishells/70335_1797745741689/bin/qmd embed",
+    "     17       2 I     530354  0.1  0.0     0 rcu_preempt     [rcu_preempt]",
+    "   1476    1400 Ssl   530342  0.1  0.0  3180 dbx-web         dbx-web"
+  ]
+}

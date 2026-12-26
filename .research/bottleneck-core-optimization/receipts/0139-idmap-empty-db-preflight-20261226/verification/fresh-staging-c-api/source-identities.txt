@@ -1,0 +1,8 @@
+source test:
+d60433c46eb95d9ae46cebe8e402fb6efbfd155601b6383c3e0106d8e07a627c  .tmp/build/round69-idmap-empty-source/tests/c/c_api_test.c
+7b8119979f97ffebe78241f4906e4871e458fd15620694f405b72431a7e3e0ed  .tmp/build/round69-idmap-empty-source/tests/c/utils.c
+candidate native SDK library and runtime compat:
+4404788131a018ed302c8c431366ac77b81e8020a95661006bd1dd28f80c5fc9  .tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+bf99926de2ce739d3fdccc4a551d97d64aac6e968589aaad9dc4ac8d143b519a  .tmp/native-write-0123-runtime-compat/libcrypto.so.1.1
+temporary focused binary:
+6b9dd219a91973692160902781794fc31a9ab738f83a9fe0e61a0e48260a8665  .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only

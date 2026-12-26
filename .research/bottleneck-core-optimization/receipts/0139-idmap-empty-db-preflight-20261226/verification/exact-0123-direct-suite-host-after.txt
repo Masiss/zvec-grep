@@ -1,0 +1,38 @@
+finished=2026-12-26T15:43:48+07:00
+ 15:43:48 up 6 days,  3:11,  1 user,  load average: 3.00, 3.02, 5.28
+3.00 3.02 5.28 3/1478 2827779
+some avg10=0.00 avg60=0.00 avg300=0.12 total=2579086657
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.01 total=2781446007
+full avg10=0.00 avg60=0.00 avg300=0.00 total=2439297523
+some avg10=0.00 avg60=0.00 avg300=0.00 total=385899554
+full avg10=0.00 avg60=0.00 avg300=0.00 total=354040850
+MemTotal:       16050336 kB
+MemAvailable:   10672980 kB
+SwapTotal:      24802296 kB
+SwapFree:       18000456 kB
+    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND
+3992100 3991981 Sl    240283  106  1.8 294708 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+2722770 2161952 Sl       248 99.7  0.4 68076 core_grammar_qu /home/masis/src/code-outline/target/debug/deps/core_grammar_qualification-c5e32b6360640229 --test-threads=1
+3042252 3528475 Sl+    67191  3.2  0.7 123812 pi             pi
+3072301   70842 Sl+   227198  2.9  2.9 467736 pi             pi
+   2004    1936 Sl+   529856  2.6  0.1 26760 Hyprland        Hyprland --watchdog-fd 5
+3009856 2905103 Sl+    18580  2.5  2.0 321056 pi             pi
+ 422774       1 Sl     81038  1.7  0.1 29084 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+2826238 2826237 Sl         0  1.6  0.0 10884 nmcli           nmcli -t -f IN-USE,SIGNAL device wifi list
+   4801    1916 Ssl   529834  0.9  0.0 12544 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   528880  0.9  0.0 15856 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   529854  0.8  0.0  9192 pipewire        /usr/bin/pipewire
+1777715 1777705 Ssl     4621  0.6  0.3 51816 nvim            nvim --embed
+    169       2 S     529876  0.3  0.0     0 kswapd0         [kswapd0]
+ 737163  737011 Sl+   521273  0.3  0.0  6664 herdr           herdr
+    723       1 Ssl   529871  0.3  1.3 220068 warp-svc       /usr/bin/warp-svc
+ 736976    2004 Sl+   521275  0.3  0.1 21012 kitty           kitty
+   1483    1416 Ssl   529865  0.3  0.0  9012 Orthanc         Orthanc /tmp/orthanc.json
+   2396    1916 Ssl   529854  0.2  0.0 12840 wireplumber     /usr/bin/wireplumber
+  56101       1 Ssl   451003  0.2  0.5 94612 opencode        /home/masis/.opencode/bin/opencode serve --service
+ 422858  422857 Sl     81037  0.2  0.0  8780 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34
+    574       2 S     529872  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]
+   2235    1916 Ssl   529854  0.2  0.1 27616 xdg-desktop-por /usr/lib/xdg-desktop-portal
+     17       2 I     529876  0.1  0.0     0 rcu_preempt     [rcu_preempt]
+   1476    1400 Ssl   529865  0.1  0.0  3276 dbx-web         dbx-web

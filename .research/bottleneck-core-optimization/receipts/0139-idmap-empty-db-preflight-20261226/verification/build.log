@@ -1,0 +1,806 @@
+free_before_build=25475551232
+HEAD is now at 8f6d600 refactor(ivf): use turbo for distance calculation (#773)
+Submodule path 'thirdparty/FastPFOR/FastPFOR-0.4.0': checked out '2be1f976935b8ff9296b029f574d7f964be9d35d'
+Submodule path 'thirdparty/RaBitQ-Library/RaBitQ-Library-0.3.8': checked out '0e87c6cb582143f1be0077e6af48f423e525a247'
+Submodule path 'thirdparty/antlr/antlr4': checked out '7a3f40bc341ddfb463d6e0aa1a6265064d020cb6'
+Submodule path 'thirdparty/antlr/antlr4/runtime/PHP': checked out '62779f9c3457c57b3328c4b9608dfdd9968b5e61'
+Submodule path 'thirdparty/arrow/apache-arrow-21.0.0': checked out 'ee4d09ebef61c663c1efbfa4c18e518a03b798be'
+Submodule path 'thirdparty/arrow/apache-arrow-21.0.0/cpp/submodules/parquet-testing': checked out '18d17540097fca7c40be3d42c167e6bfad90763c'
+Submodule path 'thirdparty/arrow/apache-arrow-21.0.0/testing': checked out 'fbf6b703dc93d17d75fa3664c5aa2c7873ebaf06'
+Submodule path 'thirdparty/cppjieba/cppjieba-5.6.7': checked out 'b3602bef7d1f67521a61788a74fb5801a0e62cd3'
+Submodule path 'thirdparty/cppjieba/cppjieba-5.6.7/deps/limonp': checked out '9d74077dfcdf8073536c97a00bb79d7a3c3fdaba'
+Submodule path 'thirdparty/gflags/gflags-2.2.2': checked out 'e171aa2d15ed9eb17054558e0b3a6a413bb01067'
+Submodule path 'thirdparty/gflags/gflags-2.2.2/doc': checked out '8411df715cf522606e3b1aca386ddfc0b63d34b4'
+Submodule path 'thirdparty/glog/glog-0.5.0': checked out '8f9ccfe770add9e4c64e9b25c102658e3c763b73'
+Submodule path 'thirdparty/googletest/googletest-1.10.0': checked out '703bd9caab50b139428cea1aaff9974ebee5742e'
+Submodule path 'thirdparty/limonp/limonp-v1.0.2': checked out '9d74077dfcdf8073536c97a00bb79d7a3c3fdaba'
+Submodule path 'thirdparty/lz4/lz4-1.9.4': checked out '5ff839680134437dbf4678f3d0c7b371d84f4964'
+Submodule path 'thirdparty/magic_enum/magic_enum-0.9.7': checked out '83ab7f4f578bd00e1026a7cd9f7baa4f1a62cbeb'
+Submodule path 'thirdparty/rocksdb/rocksdb-8.1.1': checked out '6a436150417120a3f9732d65a2a5c2b8d19b60fc'
+Submodule path 'thirdparty/snowball/snowball-3.1.1': checked out 'cd195b51e948a902a4312f023f4a14392516a543'
+Submodule path 'thirdparty/sparsehash/sparsehash-2.0.4': checked out 'f93c0c69e959c1c77611d0ba8d107aa971338811'
+Submodule path 'thirdparty/utf8proc/utf8proc-2.11.3': checked out 'e5e799221b45bbb90f5fdc5c69b6b8dfbf017e78'
+Submodule path 'thirdparty/yaml-cpp/yaml-cpp-0.6.3': checked out '9a3624205e8774953ef18f57067b3426c1c5ada6'
+Removing src/ailego/math/cosine_distance_fp16_batch.h
+Removing src/binding/c/integrity_verify.cc
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_builder.cc
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_builder.h
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_builder_impl.h
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_level0.cc
+Removing src/core/algorithm/hnsw/hnsw_bulk_graph_upper.cc
+Removing src/core/algorithm/hnsw/hnsw_streamer_bulk.cc
+Removing src/core/algorithm/hnsw/hnsw_t0.h
+Removing src/db/common/native_access_trace.h
+Removing src/db/common/native_timeline.h
+Removing src/db/common/native_vector_timing_trace.h
+Removing src/db/common/native_write_profile.h
+Removing src/db/index/column/fts_column/fts_prepared.h
+Removing src/db/index/segment/staging_prepared.h
+-- The C compiler identification is GNU 16.2.1
+-- The CXX compiler identification is GNU 16.2.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/sbin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/sbin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- PROJECT_ROOT_DIR = /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source
+-- Performing Test _COMP_SUPP_x86-64
+-- Performing Test _COMP_SUPP_x86-64 - Success
+-- zvec version: v0.7.0-63-g8f6d600 (0.7.0)
+-- Performing Test _COMP_SUPP_icelake-server
+-- Performing Test _COMP_SUPP_icelake-server - Success
+-- Performing Test _COMP_SUPP_sapphirerapids
+-- Performing Test _COMP_SUPP_sapphirerapids - Success
+-- best compiler march, sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=sapphirerapids
+-- BUILD_ZVEC_SHARED:ON
+-- BUILD_ZVEC_AILEGO_SHARED:ON
+-- BUILD_ZVEC_CORE_SHARED:ON
+-- BUILD_PYTHON_BINDINGS:OFF
+-- BUILD_C_BINDINGS:ON
+-- BUILD_TOOLS:ON
+-- BUILD_CPP_EXAMPLES:OFF
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX2
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX2 - Success
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512 - Success
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512_POPCNT
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512_POPCNT - Success
+-- RABITQ_SUPPORTED: ON
+-- DISKANN_SUPPORTED: ON
+-- USE_OSS_MIRROR:OFF
+-- Patch marker '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/RaBitQ-Library/RaBitQ-Library-0.3.8/.rabitq_lut_reuse_patched' is stale; reapplying 'rabitq_lut_reuse'.
+CMake Warning (deprecated) at thirdparty/googletest/googletest-1.10.0/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at thirdparty/googletest/googletest-1.10.0/googlemock/CMakeLists.txt:45 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:56 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (policy) at thirdparty/googletest/googletest-1.10.0/googletest/cmake/internal_utils.cmake:243 (find_package):
+  Policy CMP0148 is not set: The FindPythonInterp and FindPythonLibs modules
+  are removed.  Run "cmake --help-policy CMP0148" for policy details.  Use
+  the cmake_policy command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:91 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-policy to
+suppress it.
+
+-- Found PythonInterp: /usr/sbin/python (found version "3.14.10")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Patch marker '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0/.arrow_fix_patched' is stale; reapplying 'arrow_fix'.
+-- Patch marker '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0/.arrow_slim_compute_patched' is stale; reapplying 'arrow_slim_compute'.
+CMake Warning (deprecated) at thirdparty/gflags/gflags-2.2.2/CMakeLists.txt:73 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Looking for C++ include unistd.h
+-- Looking for C++ include unistd.h - found
+-- Looking for C++ include stdint.h
+-- Looking for C++ include stdint.h - found
+-- Looking for C++ include inttypes.h
+-- Looking for C++ include inttypes.h - found
+-- Looking for C++ include sys/types.h
+-- Looking for C++ include sys/types.h - found
+-- Looking for C++ include sys/stat.h
+-- Looking for C++ include sys/stat.h - found
+-- Looking for C++ include fnmatch.h
+-- Looking for C++ include fnmatch.h - found
+-- Looking for C++ include stddef.h
+-- Looking for C++ include stddef.h - found
+-- Check size of uint32_t
+-- Check size of uint32_t - done
+-- Looking for strtoll
+-- Looking for strtoll - found
+-- Patch marker '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/glog/glog-0.5.0/.glog_fix_patched' is stale; reapplying 'glog_fix'.
+CMake Warning (deprecated) at thirdparty/glog/glog-0.5.0/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at thirdparty/glog/glog-0.5.0/cmake/GetCacheVariables.cmake:2 (cmake_policy):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  thirdparty/glog/glog-0.5.0/CMakeLists.txt:65 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Found GTest: /usr/lib/cmake/GTest/GTestConfig.cmake (found version "1.18.0")
+-- Looking for C++ include dlfcn.h
+-- Looking for C++ include dlfcn.h - found
+-- Looking for C++ include execinfo.h
+-- Looking for C++ include execinfo.h - found
+-- Looking for C++ include glob.h
+-- Looking for C++ include glob.h - found
+-- Looking for C++ include memory.h
+-- Looking for C++ include memory.h - found
+-- Looking for C++ include pwd.h
+-- Looking for C++ include pwd.h - found
+-- Looking for C++ include strings.h
+-- Looking for C++ include strings.h - found
+-- Looking for C++ include sys/syscall.h
+-- Looking for C++ include sys/syscall.h - found
+-- Looking for C++ include sys/time.h
+-- Looking for C++ include sys/time.h - found
+-- Looking for C++ include sys/utsname.h
+-- Looking for C++ include sys/utsname.h - found
+-- Looking for C++ include sys/wait.h
+-- Looking for C++ include sys/wait.h - found
+-- Looking for C++ include syscall.h
+-- Looking for C++ include syscall.h - found
+-- Looking for C++ include syslog.h
+-- Looking for C++ include syslog.h - found
+-- Looking for C++ include ucontext.h
+-- Looking for C++ include ucontext.h - found
+-- Looking for C++ include ext/hash_map
+-- Looking for C++ include ext/hash_map - found
+-- Looking for C++ include ext/hash_set
+-- Looking for C++ include ext/hash_set - found
+-- Looking for C++ include ext/slist
+-- Looking for C++ include ext/slist - found
+-- Looking for C++ include tr1/unordered_map
+-- Looking for C++ include tr1/unordered_map - found
+-- Looking for C++ include tr1/unordered_set
+-- Looking for C++ include tr1/unordered_set - found
+-- Looking for C++ include unordered_map
+-- Looking for C++ include unordered_map - found
+-- Looking for C++ include unordered_set
+-- Looking for C++ include unordered_set - found
+-- Check size of unsigned __int16
+-- Check size of unsigned __int16 - failed
+-- Check size of u_int16_t
+-- Check size of u_int16_t - done
+-- Check size of uint16_t
+-- Check size of uint16_t - done
+-- Looking for dladdr
+-- Looking for dladdr - found
+-- Looking for fcntl
+-- Looking for fcntl - found
+-- Looking for pread
+-- Looking for pread - found
+-- Looking for pwrite
+-- Looking for pwrite - found
+-- Looking for sigaction
+-- Looking for sigaction - found
+-- Looking for sigaltstack
+-- Looking for sigaltstack - found
+-- Performing Test HAVE_NO_DEPRECATED
+-- Performing Test HAVE_NO_DEPRECATED - Success
+-- Performing Test HAVE_NO_UNNAMED_TYPE_TEMPLATE_ARGS
+-- Performing Test HAVE_NO_UNNAMED_TYPE_TEMPLATE_ARGS - Failed
+-- Looking for snprintf
+-- Looking for snprintf - not found
+-- Looking for UnDecorateSymbolName in dbghelp
+-- Looking for UnDecorateSymbolName in dbghelp - not found
+-- Performing Test HAVE___ATTRIBUTE__
+-- Performing Test HAVE___ATTRIBUTE__ - Success
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_DEFAULT
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_DEFAULT - Success
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_HIDDEN
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_HIDDEN - Success
+-- Performing Test HAVE___BUILTIN_EXPECT
+-- Performing Test HAVE___BUILTIN_EXPECT - Success
+-- Performing Test HAVE___SYNC_VAL_COMPARE_AND_SWAP
+-- Performing Test HAVE___SYNC_VAL_COMPARE_AND_SWAP - Success
+-- Performing Test HAVE_RWLOCK
+-- Performing Test HAVE_RWLOCK - Success
+-- Performing Test HAVE___DECLSPEC
+-- Performing Test HAVE___DECLSPEC - Failed
+-- Performing Test STL_NO_NAMESPACE
+-- Performing Test STL_NO_NAMESPACE - Failed
+-- Performing Test STL_STD_NAMESPACE
+-- Performing Test STL_STD_NAMESPACE - Success
+-- Performing Test HAVE_USING_OPERATOR
+-- Performing Test HAVE_USING_OPERATOR - Success
+-- Performing Test HAVE_NAMESPACES
+-- Performing Test HAVE_NAMESPACES - Success
+-- Performing Test HAVE_GCC_TLS
+-- Performing Test HAVE_GCC_TLS - Success
+-- Performing Test HAVE_MSVC_TLS
+-- Performing Test HAVE_MSVC_TLS - Failed
+-- Performing Test HAVE_CXX11_TLS
+-- Performing Test HAVE_CXX11_TLS - Success
+-- Performing Test HAVE_ALIGNED_STORAGE
+-- Performing Test HAVE_ALIGNED_STORAGE - Success
+-- Performing Test HAVE_CXX11_ATOMIC
+-- Performing Test HAVE_CXX11_ATOMIC - Success
+-- Performing Test HAVE_CXX11_NULLPTR_T
+-- Performing Test HAVE_CXX11_NULLPTR_T - Success
+-- Performing Test HAVE_LOCALTIME_R
+-- Performing Test HAVE_LOCALTIME_R - Success
+-- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY
+-- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY - Success
+-- Performing Test COMPILER_HAS_HIDDEN_INLINE_VISIBILITY
+-- Performing Test COMPILER_HAS_HIDDEN_INLINE_VISIBILITY - Success
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR - Success
+CMake Warning (deprecated) at thirdparty/yaml-cpp/yaml-cpp-0.6.3/CMakeLists.txt:5 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Performing Test FLAG_WEXTRA
+-- Performing Test FLAG_WEXTRA - Success
+-- Patch marker '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/antlr/antlr4/.antlr4_fix_patched' is stale; reapplying 'antlr4_fix'.
+CMake Warning (deprecated) at thirdparty/antlr/antlr4/runtime/Cpp/CMakeLists.txt:2 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Building without demo. To enable demo build use: -DWITH_DEMO=True
+-- Output libraries to /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+-- The ASM compiler identification is GNU
+-- Found assembler: /usr/sbin/cc
+-- Found lz4: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib/liblz4.a
+-- Performing Test HAVE_OMIT_LEAF_FRAME_POINTER
+-- Performing Test HAVE_OMIT_LEAF_FRAME_POINTER - Success
+-- Performing Test HAVE_SSE42
+-- Performing Test HAVE_SSE42 - Success
+-- Performing Test BUILTIN_ATOMIC
+-- Performing Test BUILTIN_ATOMIC - Success
+-- Could NOT find uring (missing: uring_LIBRARIES)
+-- Enabling RTTI in all builds
+-- Performing Test HAVE_FALLOCATE
+-- Performing Test HAVE_FALLOCATE - Success
+-- Performing Test HAVE_SYNC_FILE_RANGE_WRITE
+-- Performing Test HAVE_SYNC_FILE_RANGE_WRITE - Success
+-- Performing Test HAVE_PTHREAD_MUTEX_ADAPTIVE_NP
+-- Performing Test HAVE_PTHREAD_MUTEX_ADAPTIVE_NP - Success
+-- Looking for malloc_usable_size
+-- Looking for malloc_usable_size - found
+-- Looking for sched_getcpu
+-- Looking for sched_getcpu - found
+-- Looking for getauxval
+-- Looking for getauxval - not found
+-- Looking for F_FULLFSYNC
+-- Looking for F_FULLFSYNC - not found
+-- ROCKSDB_PLUGINS:
+-- ROCKSDB PLUGINS TO BUILD
+-- Found Git: /usr/sbin/git (found version "2.56.1")
+-- JNI library is disabled
+-- best compiler march - sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=sapphirerapids
+-- build diskann
+-- BUILD RABITQ
+-- Found OpenSSL: /usr/lib/libcrypto.so (found version "4.1.1") found components: Crypto
+-- Found static libraries: /usr/lib/gcc/x86_64-pc-linux-gnu/16/libstdc++.a
+-- Using static libstdc++ and libgcc
+-- zvec_ailego_shared: Using static libstdc++ and libgcc
+-- zvec_core_shared: Using static libstdc++ and libgcc
+-- zvec_shared: Using static libstdc++ and libgcc
+-- Configuring done (12.5s)
+-- Generating done (0.3s)
+-- Build files have been written to: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native
+[0/2] Re-checking globbed directories...
+[1/1109] Creating directories for 'ARROW.BUILD'
+[2/1109] Creating directories for 'Lz4.BUILD'
+[3/1109] No download step for 'ARROW.BUILD'
+[4/1109] No update step for 'ARROW.BUILD'
+[5/1109] Performing download step (DIR copy) for 'Lz4.BUILD'
+[6/1109] No patch step for 'ARROW.BUILD'
+[7/1109] No update step for 'Lz4.BUILD'
+[8/1109] No patch step for 'Lz4.BUILD'
+[9/1109] No configure step for 'Lz4.BUILD'
+[10/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/driver.c.o
+[11/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator.c.o
+[12/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_ada.c.o
+[13/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_csharp.c.o
+[14/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_c.c.o
+[15/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/analyser.c.o
+[16/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_go.c.o
+[17/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_dart.c.o
+[18/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_java.c.o
+[19/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_js.c.o
+[20/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_php.c.o
+[21/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_pascal.c.o
+[22/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_python.c.o
+[23/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/space.c.o
+[24/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_rust.c.o
+[25/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/tokeniser.c.o
+[26/1109] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_zig.c.o
+[27/1109] Linking C executable bin/snowball_compiler
+[28/1109] Generating snowball-codegen/src_c/stem_UTF_8_arabic.c, snowball-codegen/src_c/stem_UTF_8_arabic.h
+[29/1109] Generating snowball-codegen/src_c/stem_UTF_8_armenian.c, snowball-codegen/src_c/stem_UTF_8_armenian.h
+[30/1109] Generating snowball-codegen/src_c/stem_UTF_8_basque.c, snowball-codegen/src_c/stem_UTF_8_basque.h
+[31/1109] Generating snowball-codegen/src_c/stem_UTF_8_catalan.c, snowball-codegen/src_c/stem_UTF_8_catalan.h
+[32/1109] Generating snowball-codegen/src_c/stem_UTF_8_czech.c, snowball-codegen/src_c/stem_UTF_8_czech.h
+[33/1109] Generating snowball-codegen/src_c/stem_UTF_8_danish.c, snowball-codegen/src_c/stem_UTF_8_danish.h
+[34/1109] Generating snowball-codegen/src_c/stem_UTF_8_dutch.c, snowball-codegen/src_c/stem_UTF_8_dutch.h
+[35/1109] Generating snowball-codegen/src_c/stem_UTF_8_dutch_porter.c, snowball-codegen/src_c/stem_UTF_8_dutch_porter.h
+[36/1109] Generating snowball-codegen/src_c/stem_UTF_8_english.c, snowball-codegen/src_c/stem_UTF_8_english.h
+[37/1109] Generating snowball-codegen/src_c/stem_UTF_8_esperanto.c, snowball-codegen/src_c/stem_UTF_8_esperanto.h
+[38/1109] Generating snowball-codegen/src_c/stem_UTF_8_estonian.c, snowball-codegen/src_c/stem_UTF_8_estonian.h
+[39/1109] Generating snowball-codegen/src_c/stem_UTF_8_finnish.c, snowball-codegen/src_c/stem_UTF_8_finnish.h
+[40/1109] Generating snowball-codegen/src_c/stem_UTF_8_french.c, snowball-codegen/src_c/stem_UTF_8_french.h
+[41/1109] Generating snowball-codegen/src_c/stem_UTF_8_german.c, snowball-codegen/src_c/stem_UTF_8_german.h
+[42/1109] Generating snowball-codegen/src_c/stem_UTF_8_greek.c, snowball-codegen/src_c/stem_UTF_8_greek.h
+[43/1109] Generating snowball-codegen/src_c/stem_UTF_8_hindi.c, snowball-codegen/src_c/stem_UTF_8_hindi.h
+[44/1109] Generating snowball-codegen/src_c/stem_UTF_8_hungarian.c, snowball-codegen/src_c/stem_UTF_8_hungarian.h
+[45/1109] Generating snowball-codegen/src_c/stem_UTF_8_indonesian.c, snowball-codegen/src_c/stem_UTF_8_indonesian.h
+[46/1109] Generating snowball-codegen/src_c/stem_UTF_8_irish.c, snowball-codegen/src_c/stem_UTF_8_irish.h
+[47/1109] Generating snowball-codegen/src_c/stem_UTF_8_italian.c, snowball-codegen/src_c/stem_UTF_8_italian.h
+[48/1109] Generating snowball-codegen/src_c/stem_UTF_8_lithuanian.c, snowball-codegen/src_c/stem_UTF_8_lithuanian.h
+[49/1109] Generating snowball-codegen/src_c/stem_UTF_8_nepali.c, snowball-codegen/src_c/stem_UTF_8_nepali.h
+[50/1109] Generating snowball-codegen/src_c/stem_UTF_8_norwegian.c, snowball-codegen/src_c/stem_UTF_8_norwegian.h
+[51/1109] Generating snowball-codegen/src_c/stem_UTF_8_persian.c, snowball-codegen/src_c/stem_UTF_8_persian.h
+[52/1109] Generating snowball-codegen/src_c/stem_UTF_8_polish.c, snowball-codegen/src_c/stem_UTF_8_polish.h
+[53/1109] Generating snowball-codegen/src_c/stem_UTF_8_porter.c, snowball-codegen/src_c/stem_UTF_8_porter.h
+[54/1109] Generating snowball-codegen/src_c/stem_UTF_8_portuguese.c, snowball-codegen/src_c/stem_UTF_8_portuguese.h
+[55/1109] Generating snowball-codegen/src_c/stem_UTF_8_romanian.c, snowball-codegen/src_c/stem_UTF_8_romanian.h
+[56/1109] Generating snowball-codegen/src_c/stem_UTF_8_russian.c, snowball-codegen/src_c/stem_UTF_8_russian.h
+[57/1109] Generating snowball-codegen/src_c/stem_UTF_8_serbian.c, snowball-codegen/src_c/stem_UTF_8_serbian.h
+[58/1109] Generating snowball-codegen/src_c/stem_UTF_8_sesotho.c, snowball-codegen/src_c/stem_UTF_8_sesotho.h
+[59/1109] Generating snowball-codegen/src_c/stem_UTF_8_spanish.c, snowball-codegen/src_c/stem_UTF_8_spanish.h
+[60/1109] Generating snowball-codegen/src_c/stem_UTF_8_swedish.c, snowball-codegen/src_c/stem_UTF_8_swedish.h
+[61/1109] Generating snowball-codegen/src_c/stem_UTF_8_tamil.c, snowball-codegen/src_c/stem_UTF_8_tamil.h
+[62/1109] Generating snowball-codegen/src_c/stem_UTF_8_turkish.c, snowball-codegen/src_c/stem_UTF_8_turkish.h
+[63/1109] Generating snowball-codegen/src_c/stem_UTF_8_yiddish.c, snowball-codegen/src_c/stem_UTF_8_yiddish.h
+[64/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/algorithm/binary_quantizer.cc.o
+[65/1109] Performing build step for 'Lz4.BUILD'
+[66/1109] Performing install step for 'Lz4.BUILD'
+[67/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/algorithm/integer_quantizer.cc.o
+[68/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/container/bitmap.cc.o
+[69/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/buffer/block_eviction_queue.cc.o
+[70/1109] Building C object src/ailego/CMakeFiles/zvec_ailego.dir/encoding/json/mod_json.c.o
+[71/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/buffer/vector_page_table.cc.o
+[72/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/hash/crc32c.cc.o
+[73/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/container/params.cc.o
+[74/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/internal/cpu_features.cc.o
+[75/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/file.cc.o
+[76/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/file_lock.cc.o
+[77/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/io_backend.cc.o
+[78/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/iouring_loader.cc.o
+[79/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_avx.cc.o
+[80/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/logger/logger.cc.o
+[81/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_dispatch.cc.o
+[82/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_avx512.cc.o
+[83/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_avx512fp16.cc.o
+[84/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_avx512.cc.o
+[85/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_avx.cc.o
+[86/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_neon.cc.o
+[87/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_dispatch.cc.o
+[88/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_neon.cc.o
+[89/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_sse.cc.o
+[90/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int4_avx2.cc.o
+[91/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int4_dispatch.cc.o
+[92/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int4_sse.cc.o
+[93/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int8_dispatch.cc.o
+[94/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int8_avx2.cc.o
+[95/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int8_sse.cc.o
+[96/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_avx2.cc.o
+[97/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_scalar.cc.o
+[98/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_avx512.cc.o
+[99/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_dispatch.cc.o
+[100/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_scalar.cc.o
+[101/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16.cc.o
+[102/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_neon.cc.o
+[103/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_sse.cc.o
+[104/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_avx512.cc.o
+[105/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_avx.cc.o
+[106/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_avx512fp16.cc.o
+[107/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32.cc.o
+[108/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_dispatch.cc.o
+[109/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_neon.cc.o
+[110/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_avx512.cc.o
+[111/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_avx.cc.o
+[112/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_dispatch.cc.o
+[113/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_neon.cc.o
+[114/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_sse.cc.o
+[115/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int4_avx2.cc.o
+[116/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int4_dispatch.cc.o
+[117/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int4_sse.cc.o
+[118/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int8_dispatch.cc.o
+[119/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int8_avx2.cc.o
+[120/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int8_sse.cc.o
+[121/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_avx.cc.o
+[122/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_scalar.cc.o
+[123/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_avx512.cc.o
+[124/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32.cc.o
+[125/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_dispatch.cc.o
+[126/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_neon.cc.o
+[127/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_avx512.cc.o
+[128/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_avx.cc.o
+[129/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_dispatch.cc.o
+[130/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_neon.cc.o
+[131/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_sse.cc.o
+[132/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int4_avx2.cc.o
+[133/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int4_dispatch.cc.o
+[134/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int4_sse.cc.o
+[135/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int8_dispatch.cc.o
+[136/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int8_avx2.cc.o
+[137/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int8_sse.cc.o
+[138/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm1_matrix_fp16.cc.o
+[139/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_scalar.cc.o
+[140/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm1_matrix_fp32.cc.o
+[141/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm2_matrix_fp16.cc.o
+[142/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm2_matrix_fp32.cc.o
+[143/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_dispatch.cc.o
+[144/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/normalizer.cc.o
+[145/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp16_avx2.cc.o
+[146/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp16_avx512fp16.cc.o
+[147/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp16_avx512.cc.o
+[148/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp32_avx2.cc.o
+[149/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp32_avx512.cc.o
+[150/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_dispatch.cc.o
+[151/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp16_avx2.cc.o
+[152/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp16_avx512.cc.o
+[153/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp16_avx512fp16.cc.o
+[154/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp32_avx2.cc.o
+[155/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_int8_avx512fp16.cc.o
+[156/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_int8_avx2.cc.o
+[157/1109] Performing configure step for 'ARROW.BUILD'
+[158/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/bitset_helper.cc.o
+[159/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/concurrency_helper.cc.o
+[160/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/dl_helper.cc.o
+[161/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/parallel/thread_pool.cc.o
+[162/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/float_helper.cc.o
+[163/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/file_helper.cc.o
+[164/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/memory_helper.cc.o
+[165/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/string_helper.cc.o
+[166/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/utils/cpu_features.cpp.o
+[167/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/version.cc.o
+[168/1109] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/time_helper.cc.o
+[169/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_generic.cpp.o
+[170/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/quantization_generic.cpp.o
+[171/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/fastscan_generic.cpp.o
+[172/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/dispatch.cpp.o
+[173/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/estimator_generic.cpp.o
+[174/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/quantization_avx2.cpp.o
+[175/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/pack_excode_avx2.cpp.o
+[176/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_excode_avx2.cpp.o
+[177/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/matrix_generic.cpp.o
+[178/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/fastscan_avx2.cpp.o
+[179/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_avx2.cpp.o
+[180/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/warmup_avx2.cpp.o
+[181/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/estimator_avx2.cpp.o
+[182/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/rotator_avx2.cpp.o
+[183/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/quantization_avx512.cpp.o
+[184/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/pack_excode_avx512.cpp.o
+[185/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/matrix_avx2.cpp.o
+[186/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_excode_avx512.cpp.o
+[187/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/fastscan_avx512.cpp.o
+[188/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_avx512.cpp.o
+[189/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/estimator_avx512.cpp.o
+[190/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/rotator_avx512.cpp.o
+[191/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/warmup_avx512.cpp.o
+[192/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/matrix_avx512.cpp.o
+[193/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/index/hnsw_search_avx2.cpp.o
+[194/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/index/hnsw_search_avx512_popcnt.cpp.o
+[195/1109] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/index/hnsw_search_avx512_core.cpp.o
+[196/1109] Building CXX object thirdparty/gflags/gflags-2.2.2/CMakeFiles/gflags_nothreads_static.dir/src/gflags.cc.o
+[197/1109] Building CXX object thirdparty/gflags/gflags-2.2.2/CMakeFiles/gflags_nothreads_static.dir/src/gflags_reporting.cc.o
+[198/1109] cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/antlr/antlr4/runtime/Cpp/runtime && /usr/sbin/cmake -E make_directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+[199/1109] Completed 'Lz4.BUILD'
+[200/1109] Linking CXX static library lib/libzvec_ailego.a
+[201/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp16/cosine.cc.o
+[202/1109] Building CXX object thirdparty/gflags/gflags-2.2.2/CMakeFiles/gflags_nothreads_static.dir/src/gflags_completions.cc.o
+[203/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/conversion/avx512/convert.cc.o
+[204/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp32/cosine.cc.o
+[205/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp16/squared_euclidean.cc.o
+[206/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp16/inner_product.cc.o
+[207/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp32/inner_product.cc.o
+[208/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/pq_quantizer_fast/pq_distance.cc.o
+[209/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp32/squared_euclidean.cc.o
+[210/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/pq_quantizer_int4/pq_distance.cc.o
+[211/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/pq_quantizer_int8/pq_distance.cc.o
+[212/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int4/inner_product.cc.o
+[213/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int4/cosine.cc.o
+[214/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int4/squared_euclidean.cc.o
+[215/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int8/cosine.cc.o
+[216/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int8/inner_product.cc.o
+[217/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int8/squared_euclidean.cc.o
+[218/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp16/cosine.cc.o
+[219/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/rotate/opq/opq.cc.o
+[220/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp16/inner_product.cc.o
+[221/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp32/cosine.cc.o
+[222/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/rotate/fht/fht.cc.o
+[223/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp16/squared_euclidean.cc.o
+[224/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp32/inner_product.cc.o
+[225/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp32/squared_euclidean.cc.o
+[226/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/pq_quantizer_fast/pq_distance.cc.o
+[227/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/pq_quantizer_int8/pq_distance.cc.o
+[228/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/pq_quantizer_int4/pq_distance.cc.o
+[229/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int4/cosine.cc.o
+[230/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int4/inner_product.cc.o
+[231/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int8/cosine.cc.o
+[232/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int4/squared_euclidean.cc.o
+[233/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int8/inner_product.cc.o
+[234/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int8/squared_euclidean.cc.o
+[235/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_fp16/fp16/cosine.cc.o
+[236/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/rotate/opq/opq.cc.o
+[237/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/rotate/fht/fht.cc.o
+[238/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_fp16/fp16/squared_euclidean.cc.o
+[239/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_fp16/fp16/inner_product.cc.o
+[240/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/fp16/squared_euclidean.cc.o
+[241/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/record_quantized_int8/cosine.cc.o
+[242/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/raw_uint8/squared_euclidean.cc.o
+[243/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint4/quantize.cc.o
+[244/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint4/squared_euclidean.cc.o
+[245/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/record_quantized_int8/squared_euclidean.cc.o
+[246/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint7/squared_euclidean.cc.o
+[247/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp16/cosine.cc.o
+[248/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint8/squared_euclidean.cc.o
+[249/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint7/quantize.cc.o
+[250/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp32/cosine.cc.o
+[251/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp16/inner_product.cc.o
+[252/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp16/squared_euclidean.cc.o
+[253/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp32/inner_product.cc.o
+[254/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp32/squared_euclidean.cc.o
+[255/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/pq_quantizer_fast/pq_distance.cc.o
+[256/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/pq_quantizer_int4/pq_distance.cc.o
+[257/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/pq_quantizer_int8/pq_distance.cc.o
+[258/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int4/cosine.cc.o
+[259/1109] Performing build step for 'ARROW.BUILD'
+FAILED: [code=1] thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build
+cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build && /usr/sbin/cmake -P /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-Release.cmake && /usr/sbin/cmake -E touch /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-Release.cmake:37 (message):
+  Command failed: 2
+
+   '/usr/sbin/cmake' '--build' '.' '--target' 'all' '--' '-j' '20'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-*.log
+
+
+-- stdout output is:
+...skipping to end...
+c.o
+[ 49%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/icu/date_time.cpp.o
+[ 49%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/dict_util.cc.o
+[ 49%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/fixed_width_internal.cc.o
+[ 49%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/float16.cc.o
+[ 49%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/icu/formatter.cpp.o
+[ 50%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/formatting.cc.o
+[ 50%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/future.cc.o
+[ 50%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/hashing.cc.o
+[ 50%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/icu/formatters_cache.cpp.o
+[ 50%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/icu/icu_backend.cpp.o
+[ 50%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/int_util.cc.o
+[ 51%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/icu/numeric.cpp.o
+[ 51%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/io_util.cc.o
+[ 52%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/list_util.cc.o
+[ 52%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/logger.cc.o
+[ 52%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/std/codecvt.cpp.o
+[ 52%] Built target arrow_array
+[ 52%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/std/collate.cpp.o
+[ 52%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/logging.cc.o
+[ 52%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/key_value_metadata.cc.o
+[ 52%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/std/converter.cpp.o
+[ 52%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/std/numeric.cpp.o
+[ 53%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/std/std_backend.cpp.o
+[ 54%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/math_internal.cc.o
+[ 54%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/memory.cc.o
+[ 54%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/posix/codecvt.cpp.o
+[ 54%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/mutex.cc.o
+[ 54%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/posix/collate.cpp.o
+[ 54%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/posix/converter.cpp.o
+[ 54%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/ree_util.cc.o
+[ 55%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/secure_string.cc.o
+[ 56%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/posix/numeric.cpp.o
+[ 56%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/string.cc.o
+[ 56%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/string_util.cc.o
+[ 56%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/task_group.cc.o
+[ 56%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/posix/posix_backend.cpp.o
+[ 56%] Building CXX object _deps/boost-build/libs/locale/CMakeFiles/boost_locale.dir/src/util/gregorian.cpp.o
+[ 56%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/tdigest.cc.o
+[ 57%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/thread_pool.cc.o
+[ 57%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/time.cc.o
+[ 57%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/tracing.cc.o
+[ 57%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/trie.cc.o
+[ 58%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/union_util.cc.o
+[ 58%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/unreachable.cc.o
+[ 58%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/uri.cc.o
+[ 58%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/utf8.cc.o
+[ 59%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/value_parsing.cc.o
+[ 59%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/bpacking_avx2.cc.o
+[ 59%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/bpacking_avx512.cc.o
+[ 59%] Building CXX object src/arrow/CMakeFiles/arrow_util.dir/util/compression_zlib.cc.o
+-- re2_ep build command succeeded.  See also /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/re2_ep-prefix/src/re2_ep-stamp/re2_ep-build-*.log
+[ 59%] Performing install step for 're2_ep'
+-- re2_ep install command succeeded.  See also /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/re2_ep-prefix/src/re2_ep-stamp/re2_ep-install-*.log
+[ 59%] Completed 're2_ep'
+[ 59%] Built target re2_ep
+[ 59%] Built target arrow_util
+[ 59%] Linking CXX static library libboost_locale.a
+[ 59%] Built target boost_locale
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/async/TAsyncChannel.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/TUuid.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/async/TConcurrentClientSyncInfo.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/async/TAsyncProtocolProcessor.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/TApplicationException.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/protocol/TMultiplexedProtocol.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/concurrency/ThreadManager.cpp.o
+[ 60%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/TOutput.cpp.o
+[ 62%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/concurrency/TimerManager.cpp.o
+[ 62%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/processor/PeekProcessor.cpp.o
+[ 62%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TTransportException.cpp.o
+[ 62%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/protocol/TJSONProtocol.cpp.o
+[ 62%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/protocol/TBase64Utils.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TFDTransport.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/protocol/TProtocol.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/THttpTransport.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/protocol/TDebugProtocol.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TSimpleFileTransport.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/THttpClient.cpp.o
+[ 63%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/THttpServer.cpp.o
+[ 64%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TSocket.cpp.o
+[ 64%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TSocketPool.cpp.o
+[ 64%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TServerSocket.cpp.o
+[ 64%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TTransportUtils.cpp.o
+[ 65%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TBufferTransports.cpp.o
+[ 65%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/SocketCommon.cpp.o
+[ 65%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/server/TConnectedClient.cpp.o
+[ 65%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/server/TServerFramework.cpp.o
+[ 66%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/server/TSimpleServer.cpp.o
+[ 66%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/server/TThreadPoolServer.cpp.o
+[ 66%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/server/TThreadedServer.cpp.o
+[ 66%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TPipe.cpp.o
+[ 66%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TPipeServer.cpp.o
+[ 67%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TFileTransport.cpp.o
+[ 67%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/VirtualProfiling.cpp.o
+[ 67%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/server/TServer.cpp.o
+[ 67%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TSSLSocket.cpp.o
+[ 68%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TSSLServerSocket.cpp.o
+[ 68%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TWebSocketServer.cpp.o
+[ 68%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/concurrency/ThreadFactory.cpp.o
+[ 68%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/concurrency/Thread.cpp.o
+[ 69%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/concurrency/Monitor.cpp.o
+[ 69%] Building CXX object _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/concurrency/Mutex.cpp.o
+[ 69%] Built target arrow_compute_core
+
+-- stderr output is:
+...skipping to end...
+ift-src/lib/cpp/src/thrift/transport/TServerSocket.h:23:
+/usr/include/c++/16/bits/stl_iterator_base_types.h:129:34: note: declared here
+  129 |     struct _GLIBCXX17_DEPRECATED iterator
+      |                                  ^~~~~~~~
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TTransport.h:23,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSocket.h:25,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.h:24,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:56:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/Thrift.h:54:19: warning: ‘template<class _Category, class _Tp, class _Distance, class _Pointer, class _Reference> struct std::iterator’ is deprecated [-Wdeprecated-declarations]
+   54 |     : public std::iterator<std::forward_iterator_tag, std::pair<int, const char*> > {
+      |                   ^~~~~~~~
+In file included from /usr/include/c++/16/bits/stl_construct.h:61,
+                 from /usr/include/c++/16/bits/stl_tempbuf.h:61,
+                 from /usr/include/c++/16/memory:68,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:24:
+/usr/include/c++/16/bits/stl_iterator_base_types.h:129:34: note: declared here
+  129 |     struct _GLIBCXX17_DEPRECATED iterator
+      |                                  ^~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp: In constructor ‘apache::thrift::transport::SSLContext::SSLContext(const apache::thrift::transport::SSLProtocol&)’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:184:24: error: ‘SSLv3_method’ was not declared in this scope; did you mean ‘SSLv23_method’?
+  184 |     ctx_ = SSL_CTX_new(SSLv3_method());
+      |                        ^~~~~~~~~~~~
+      |                        SSLv23_method
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:187:24: error: ‘TLSv1_method’ was not declared in this scope; did you mean ‘TLS_method’?
+  187 |     ctx_ = SSL_CTX_new(TLSv1_method());
+      |                        ^~~~~~~~~~~~
+      |                        TLS_method
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:189:24: error: ‘TLSv1_1_method’ was not declared in this scope; did you mean ‘TLS_method’?
+  189 |     ctx_ = SSL_CTX_new(TLSv1_1_method());
+      |                        ^~~~~~~~~~~~~~
+      |                        TLS_method
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:191:24: error: ‘TLSv1_2_method’ was not declared in this scope; did you mean ‘TLS_method’?
+  191 |     ctx_ = SSL_CTX_new(TLSv1_2_method());
+      |                        ^~~~~~~~~~~~~~
+      |                        TLS_method
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp: In member function ‘virtual void apache::thrift::transport::TSSLSocket::authorize()’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:760:27: error: ‘ASN1_STRING_data’ was not declared in this scope; did you mean ‘ASN1_STRING_set0’?
+  760 |       char* data = (char*)ASN1_STRING_data(name->d.ia5);
+      |                           ^~~~~~~~~~~~~~~~
+      |                           ASN1_STRING_set0
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:761:38: warning: ‘int ASN1_STRING_length(const ASN1_STRING*)’ is deprecated: Since OpenSSL 4.1; use ASN1_STRING_get_length() [-Wdeprecated-declarations]
+  761 |       int length = ASN1_STRING_length(name->d.ia5);
+      |                    ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~
+In file included from /usr/include/openssl/objects.h:21,
+                 from /usr/include/openssl/evp.h:48,
+                 from /usr/include/openssl/rand.h:23,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:52:
+/usr/include/openssl/asn1.h:794:5: note: declared here
+  794 | int ASN1_STRING_length(const ASN1_STRING *x);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:786:42: error: invalid conversion from ‘const X509_NAME*’ {aka ‘const X509_name_st*’} to ‘X509_NAME*’ {aka ‘X509_name_st*’} [-fpermissive]
+  786 |   X509_NAME* name = X509_get_subject_name(cert);
+      |                     ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+      |                                          |
+      |                                          const X509_NAME* {aka const X509_name_st*}
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:795:34: error: invalid conversion from ‘const X509_NAME_ENTRY*’ {aka ‘const X509_name_entry_st*’} to ‘X509_NAME_ENTRY*’ {aka ‘X509_name_entry_st*’} [-fpermissive]
+  795 |       entry = X509_NAME_get_entry(name, last);
+      |               ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~
+      |                                  |
+      |                                  const X509_NAME_ENTRY* {aka const X509_name_entry_st*}
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-src/lib/cpp/src/thrift/transport/TSSLSocket.cpp:798:53: error: invalid conversion from ‘const ASN1_STRING*’ {aka ‘const asn1_string_st*’} to ‘ASN1_STRING*’ {aka ‘asn1_string_st*’} [-fpermissive]
+  798 |       ASN1_STRING* common = X509_NAME_ENTRY_get_data(entry);
+      |                             ~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+      |                                                     |
+      |                                                     const ASN1_STRING* {aka const asn1_string_st*}
+make[2]: *** [_deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/build.make:583: _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/src/thrift/transport/TSSLSocket.cpp.o] Error 1
+make[2]: *** Waiting for unfinished jobs....
+make[1]: *** [CMakeFiles/Makefile2:2691: _deps/thrift-build/lib/cpp/CMakeFiles/thrift.dir/all] Error 2
+make[1]: *** Waiting for unfinished jobs....
+make: *** [Makefile:166: all] Error 2
+
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+[260/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int4/inner_product.cc.o
+[261/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int4/squared_euclidean.cc.o
+[262/1109] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int8/cosine.cc.o
+ninja: build stopped: subcommand failed.

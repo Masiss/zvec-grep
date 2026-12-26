@@ -1,0 +1,50 @@
+{
+  "side": "baseline-0122",
+  "phase": "before-incremental-add-after-restart",
+  "time_unix": 1798275111.6565552,
+  "loadavg": "2.91 2.76 4.20 3/1541 2917508",
+  "pressure": {
+    "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2579770496\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=0.17 avg60=0.13 avg300=0.03 total=2782069507\nfull avg10=0.14 avg60=0.09 avg300=0.02 total=2439892862",
+    "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=385978604\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=354119695"
+  },
+  "meminfo": {
+    "MemTotal": "16050336 kB",
+    "MemAvailable": "5715408 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "18010188 kB"
+  },
+  "top_processes": [
+    "    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND",
+    "3992100 3991981 Sl    240766  106  1.8 295472 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+    "2722770 2161952 Sl       732 99.7  0.4 78584 core_grammar_qu /home/masis/src/code-outline/target/debug/deps/core_grammar_qualification-c5e32b6360640229 --test-threads=1",
+    "2913123 2913116 Sl+       24 48.4  5.2 835940 node-MainThread /home/masis/.local/share/fnm/node-versions/v26.15.0/installation/bin/node /home/masis/.local/share/fnm/node-versions/v26.8.2/installation/lib/node_modules/@tobilu/qmd/dist/cli/qmd.js embed",
+    "2915815 3072301 Ss         8 23.4  0.3 61440 python3         python3 .research/bottleneck-core-optimization/receipts/0140-idmap-preflight-component-pair-20261226/run-0140-component-pair.py",
+    "2917462 2915815 Sl         0 11.1  0.2 35936 zg              /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server --stdio --listen 127.0.0.1:47321 --mcp-toolset full --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/app-home-baseline-0122-incremental-add-after-restart",
+    "2917461       2 I          0 10.0  0.0     0 kworker/u81:8-e [kworker/u81:8-events_unbound]",
+    "3042252 3528475 Sl+    67674  3.2  0.7 124900 pi             pi",
+    "3072301   70842 Sl+   227681  2.9  3.0 491952 pi             pi",
+    "   2004    1936 Sl+   530340  2.6  0.1 26424 Hyprland        Hyprland --watchdog-fd 5",
+    "3009856 2905103 Rl+    19064  2.6  2.0 328196 pi             pi",
+    " 422774       1 Sl     81521  1.7  0.1 29068 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon",
+    "   4801    1916 Ssl   530317  0.9  0.0 12544 pipewire-pulse  /usr/bin/pipewire-pulse",
+    "  70817       1 Ssl   529364  0.9  0.0 15564 herdr           /home/masis/.local/bin/herdr server",
+    "   2395    1916 Ssl   530337  0.8  0.0  9188 pipewire        /usr/bin/pipewire",
+    "1777715 1777705 Ssl     5105  0.6  0.3 51944 nvim            nvim --embed",
+    "    169       2 S     530359  0.3  0.0     0 kswapd0         [kswapd0]",
+    " 737163  737011 Sl+   521756  0.3  0.0  6616 herdr           herdr",
+    "    723       1 Ssl   530354  0.3  1.3 221436 warp-svc       /usr/bin/warp-svc",
+    "2909354       2 I         44  0.3  0.0     0 kworker/u81:6-k [kworker/u81:6-kcryptd-253:0-1]",
+    " 736976    2004 Sl+   521759  0.3  0.1 19332 kitty           kitty",
+    "   1483    1416 Ssl   530348  0.3  0.0  8984 Orthanc         Orthanc /tmp/orthanc.json",
+    "   2396    1916 Ssl   530337  0.2  0.0 12836 wireplumber     /usr/bin/wireplumber",
+    "  56101       1 Ssl   451486  0.2  0.5 94912 opencode        /home/masis/.opencode/bin/opencode serve --service",
+    " 422858  422857 Sl     81521  0.2  0.0  8780 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34",
+    "    574       2 S     530355  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]",
+    "   2235    1916 Ssl   530337  0.2  0.1 27616 xdg-desktop-por /usr/lib/xdg-desktop-portal",
+    "     17       2 I     530360  0.1  0.0     0 rcu_preempt     [rcu_preempt]",
+    "2913116 3009856 Sl+       24  0.1  0.3 56524 node-MainThread node /run/user/1000/fnm_multishells/70335_1797745741689/bin/qmd embed",
+    "   1476    1400 Ssl   530348  0.1  0.0  3180 dbx-web         dbx-web",
+    "1783100 1777715 Ssl     5085  0.1  0.0  3404 rust-analyzer   rust-analyzer"
+  ]
+}

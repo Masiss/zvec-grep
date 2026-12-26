@@ -1,0 +1,884 @@
+container_compiler=g++-10 (Ubuntu 10.5.0-1ubuntu1~20.04) 10.5.0
+container_openssl=OpenSSL 1.1.1f  31 Mar 2020
+-- The C compiler identification is GNU 10.5.0
+-- The CXX compiler identification is GNU 10.5.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/gcc-10 - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++-10 - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- PROJECT_ROOT_DIR = /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source
+-- Performing Test _COMP_SUPP_x86-64
+-- Performing Test _COMP_SUPP_x86-64 - Success
+CMake Warning at cmake/version.cmake:95 (message):
+  Could not determine the zvec version from git (got ''), likely a shallow
+  clone, a source tarball without .git, or git is not installed.  Continuing
+  with dummy version v0.0.0.  Fetch tags (git fetch --tags) or pass
+  -DOVERRIDE_GIT_DESCRIBE=vX.Y.Z to build with a correct version.
+Call Stack (most recent call first):
+  CMakeLists.txt:101 (include)
+
+
+-- zvec version: v0.0.0 (0.0.0)
+-- Performing Test _COMP_SUPP_icelake-server
+-- Performing Test _COMP_SUPP_icelake-server - Success
+-- Performing Test _COMP_SUPP_sapphirerapids
+-- Performing Test _COMP_SUPP_sapphirerapids - Failed
+-- best compiler march, sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- BUILD_ZVEC_SHARED:ON
+-- BUILD_ZVEC_AILEGO_SHARED:ON
+-- BUILD_ZVEC_CORE_SHARED:ON
+-- BUILD_PYTHON_BINDINGS:OFF
+-- BUILD_C_BINDINGS:ON
+-- BUILD_TOOLS:ON
+-- BUILD_CPP_EXAMPLES:OFF
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX2
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX2 - Success
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512 - Success
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512_POPCNT
+-- Performing Test COMPILER_SUPPORTS_RABITQ_AVX512_POPCNT - Success
+-- RABITQ_SUPPORTED: ON
+-- DISKANN_SUPPORTED: ON
+-- USE_OSS_MIRROR:OFF
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googlemock/CMakeLists.txt:45 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:56 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Warning (dev) at thirdparty/googletest/googletest-1.10.0/googletest/cmake/internal_utils.cmake:243 (find_package):
+  Policy CMP0148 is not set: The FindPythonInterp and FindPythonLibs modules
+  are removed.  Run "cmake --help-policy CMP0148" for policy details.  Use
+  the cmake_policy command to set the policy and suppress this warning.
+
+Call Stack (most recent call first):
+  thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:91 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Found PythonInterp: /usr/bin/python3.8 (found version "3.8.10")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - found
+-- Found Threads: TRUE
+CMake Deprecation Warning at thirdparty/gflags/gflags-2.2.2/CMakeLists.txt:73 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Looking for C++ include unistd.h
+-- Looking for C++ include unistd.h - found
+-- Looking for C++ include stdint.h
+-- Looking for C++ include stdint.h - found
+-- Looking for C++ include inttypes.h
+-- Looking for C++ include inttypes.h - found
+-- Looking for C++ include sys/types.h
+-- Looking for C++ include sys/types.h - found
+-- Looking for C++ include sys/stat.h
+-- Looking for C++ include sys/stat.h - found
+-- Looking for C++ include fnmatch.h
+-- Looking for C++ include fnmatch.h - found
+-- Looking for C++ include stddef.h
+-- Looking for C++ include stddef.h - found
+-- Check size of uint32_t
+-- Check size of uint32_t - done
+-- Looking for strtoll
+-- Looking for strtoll - found
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/cmake/GetCacheVariables.cmake:2 (cmake_policy):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  thirdparty/glog/glog-0.5.0/CMakeLists.txt:65 (include)
+
+
+-- Could NOT find GTest (missing: GTEST_LIBRARY GTEST_MAIN_LIBRARY)
+-- Looking for C++ include dlfcn.h
+-- Looking for C++ include dlfcn.h - found
+-- Looking for C++ include execinfo.h
+-- Looking for C++ include execinfo.h - found
+-- Looking for C++ include glob.h
+-- Looking for C++ include glob.h - found
+-- Looking for C++ include memory.h
+-- Looking for C++ include memory.h - found
+-- Looking for C++ include pwd.h
+-- Looking for C++ include pwd.h - found
+-- Looking for C++ include strings.h
+-- Looking for C++ include strings.h - found
+-- Looking for C++ include sys/syscall.h
+-- Looking for C++ include sys/syscall.h - found
+-- Looking for C++ include sys/time.h
+-- Looking for C++ include sys/time.h - found
+-- Looking for C++ include sys/utsname.h
+-- Looking for C++ include sys/utsname.h - found
+-- Looking for C++ include sys/wait.h
+-- Looking for C++ include sys/wait.h - found
+-- Looking for C++ include syscall.h
+-- Looking for C++ include syscall.h - found
+-- Looking for C++ include syslog.h
+-- Looking for C++ include syslog.h - found
+-- Looking for C++ include ucontext.h
+-- Looking for C++ include ucontext.h - found
+-- Looking for C++ include ext/hash_map
+-- Looking for C++ include ext/hash_map - found
+-- Looking for C++ include ext/hash_set
+-- Looking for C++ include ext/hash_set - found
+-- Looking for C++ include ext/slist
+-- Looking for C++ include ext/slist - found
+-- Looking for C++ include tr1/unordered_map
+-- Looking for C++ include tr1/unordered_map - found
+-- Looking for C++ include tr1/unordered_set
+-- Looking for C++ include tr1/unordered_set - found
+-- Looking for C++ include unordered_map
+-- Looking for C++ include unordered_map - found
+-- Looking for C++ include unordered_set
+-- Looking for C++ include unordered_set - found
+-- Check size of unsigned __int16
+-- Check size of unsigned __int16 - failed
+-- Check size of u_int16_t
+-- Check size of u_int16_t - done
+-- Check size of uint16_t
+-- Check size of uint16_t - done
+-- Looking for dladdr
+-- Looking for dladdr - not found
+-- Looking for fcntl
+-- Looking for fcntl - found
+-- Looking for pread
+-- Looking for pread - found
+-- Looking for pwrite
+-- Looking for pwrite - found
+-- Looking for sigaction
+-- Looking for sigaction - found
+-- Looking for sigaltstack
+-- Looking for sigaltstack - found
+-- Performing Test HAVE_NO_DEPRECATED
+-- Performing Test HAVE_NO_DEPRECATED - Success
+-- Performing Test HAVE_NO_UNNAMED_TYPE_TEMPLATE_ARGS
+-- Performing Test HAVE_NO_UNNAMED_TYPE_TEMPLATE_ARGS - Failed
+-- Looking for snprintf
+-- Looking for snprintf - not found
+-- Looking for UnDecorateSymbolName in dbghelp
+-- Looking for UnDecorateSymbolName in dbghelp - not found
+-- Performing Test HAVE___ATTRIBUTE__
+-- Performing Test HAVE___ATTRIBUTE__ - Success
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_DEFAULT
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_DEFAULT - Success
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_HIDDEN
+-- Performing Test HAVE___ATTRIBUTE__VISIBILITY_HIDDEN - Success
+-- Performing Test HAVE___BUILTIN_EXPECT
+-- Performing Test HAVE___BUILTIN_EXPECT - Success
+-- Performing Test HAVE___SYNC_VAL_COMPARE_AND_SWAP
+-- Performing Test HAVE___SYNC_VAL_COMPARE_AND_SWAP - Success
+-- Performing Test HAVE_RWLOCK
+-- Performing Test HAVE_RWLOCK - Failed
+-- Performing Test HAVE___DECLSPEC
+-- Performing Test HAVE___DECLSPEC - Failed
+-- Performing Test STL_NO_NAMESPACE
+-- Performing Test STL_NO_NAMESPACE - Failed
+-- Performing Test STL_STD_NAMESPACE
+-- Performing Test STL_STD_NAMESPACE - Success
+-- Performing Test HAVE_USING_OPERATOR
+-- Performing Test HAVE_USING_OPERATOR - Success
+-- Performing Test HAVE_NAMESPACES
+-- Performing Test HAVE_NAMESPACES - Success
+-- Performing Test HAVE_GCC_TLS
+-- Performing Test HAVE_GCC_TLS - Success
+-- Performing Test HAVE_MSVC_TLS
+-- Performing Test HAVE_MSVC_TLS - Failed
+-- Performing Test HAVE_CXX11_TLS
+-- Performing Test HAVE_CXX11_TLS - Success
+-- Performing Test HAVE_ALIGNED_STORAGE
+-- Performing Test HAVE_ALIGNED_STORAGE - Success
+-- Performing Test HAVE_CXX11_ATOMIC
+-- Performing Test HAVE_CXX11_ATOMIC - Success
+-- Performing Test HAVE_CXX11_NULLPTR_T
+-- Performing Test HAVE_CXX11_NULLPTR_T - Success
+-- Performing Test HAVE_LOCALTIME_R
+-- Performing Test HAVE_LOCALTIME_R - Success
+-- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY
+-- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY - Success
+-- Performing Test COMPILER_HAS_HIDDEN_INLINE_VISIBILITY
+-- Performing Test COMPILER_HAS_HIDDEN_INLINE_VISIBILITY - Success
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR - Success
+CMake Deprecation Warning at thirdparty/yaml-cpp/yaml-cpp-0.6.3/CMakeLists.txt:5 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Performing Test FLAG_WEXTRA
+-- Performing Test FLAG_WEXTRA - Success
+CMake Deprecation Warning at thirdparty/antlr/antlr4/runtime/Cpp/CMakeLists.txt:2 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Building without demo. To enable demo build use: -DWITH_DEMO=True
+-- Output libraries to /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+-- The ASM compiler identification is GNU
+-- Found assembler: /usr/bin/gcc-10
+-- Found lz4: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib/liblz4.a
+-- Performing Test HAVE_OMIT_LEAF_FRAME_POINTER
+-- Performing Test HAVE_OMIT_LEAF_FRAME_POINTER - Success
+-- Performing Test HAVE_SSE42
+-- Performing Test HAVE_SSE42 - Success
+-- Performing Test BUILTIN_ATOMIC
+-- Performing Test BUILTIN_ATOMIC - Success
+-- Could NOT find uring (missing: uring_LIBRARIES uring_INCLUDE_DIR)
+-- Enabling RTTI in all builds
+-- Performing Test HAVE_FALLOCATE
+-- Performing Test HAVE_FALLOCATE - Success
+-- Performing Test HAVE_SYNC_FILE_RANGE_WRITE
+-- Performing Test HAVE_SYNC_FILE_RANGE_WRITE - Success
+-- Performing Test HAVE_PTHREAD_MUTEX_ADAPTIVE_NP
+-- Performing Test HAVE_PTHREAD_MUTEX_ADAPTIVE_NP - Success
+-- Looking for malloc_usable_size
+-- Looking for malloc_usable_size - found
+-- Looking for sched_getcpu
+-- Looking for sched_getcpu - found
+-- Looking for getauxval
+-- Looking for getauxval - not found
+-- Looking for F_FULLFSYNC
+-- Looking for F_FULLFSYNC - not found
+-- ROCKSDB_PLUGINS:
+-- ROCKSDB PLUGINS TO BUILD
+-- Found Git: /usr/bin/git (found version "2.25.1")
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+-- JNI library is disabled
+-- best compiler march - sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- build diskann
+-- BUILD RABITQ
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "1.1.1f") found components: Crypto
+-- Found static libraries: /usr/lib/gcc/x86_64-linux-gnu/10/libstdc++.a
+-- Using static libstdc++ and libgcc
+-- zvec_ailego_shared: Using static libstdc++ and libgcc
+-- zvec_core_shared: Using static libstdc++ and libgcc
+-- zvec_shared: Using static libstdc++ and libgcc
+-- Configuring done (10.9s)
+CMake Warning:
+  Manually-specified variables were not used by the project:
+
+    CMAKE_POLICY_VERSION_MINIMUM
+
+
+-- Generating done (0.3s)
+-- Build files have been written to: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native
+[0/2] Re-checking globbed directories...
+[1/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_generic.cpp.o
+[2/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/utils/cpu_features.cpp.o
+[3/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/quantization_generic.cpp.o
+[4/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/fastscan_generic.cpp.o
+[5/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/dispatch.cpp.o
+[6/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/pack_excode_avx2.cpp.o
+[7/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/quantization_avx2.cpp.o
+[8/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/estimator_generic.cpp.o
+[9/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_excode_avx2.cpp.o
+[10/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/fastscan_avx2.cpp.o
+[11/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/matrix_generic.cpp.o
+[12/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/warmup_avx2.cpp.o
+[13/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_avx2.cpp.o
+[14/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/quantization_avx512.cpp.o
+[15/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/rotator_avx2.cpp.o
+[16/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/pack_excode_avx512.cpp.o
+[17/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/estimator_avx2.cpp.o
+[18/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_excode_avx512.cpp.o
+[19/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/fastscan_avx512.cpp.o
+[20/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/matrix_avx2.cpp.o
+[21/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/space_avx512.cpp.o
+[22/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/rotator_avx512.cpp.o
+[23/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/warmup_avx512.cpp.o
+[24/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/estimator_avx512.cpp.o
+[25/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/simd/matrix_avx512.cpp.o
+[26/1108] Creating directories for 'ARROW.BUILD'
+[27/1108] No download step for 'ARROW.BUILD'
+[28/1108] No update step for 'ARROW.BUILD'
+[29/1108] No patch step for 'ARROW.BUILD'
+[30/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/index/hnsw_search_avx2.cpp.o
+[31/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/index/hnsw_search_avx512_core.cpp.o
+[32/1108] Building CXX object thirdparty/RaBitQ-Library/CMakeFiles/rabitqlib_runtime.dir/RaBitQ-Library-0.3.8/src/index/hnsw_search_avx512_popcnt.cpp.o
+[33/1108] Linking CXX static library lib/librabitqlib_runtime.a
+[34/1108] Building CXX object thirdparty/gflags/gflags-2.2.2/CMakeFiles/gflags_nothreads_static.dir/src/gflags_reporting.cc.o
+[35/1108] Building CXX object thirdparty/gflags/gflags-2.2.2/CMakeFiles/gflags_nothreads_static.dir/src/gflags_completions.cc.o
+[36/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/demangle.cc.o
+[37/1108] Building CXX object thirdparty/gflags/gflags-2.2.2/CMakeFiles/gflags_nothreads_static.dir/src/gflags.cc.o
+[38/1108] Linking CXX static library external/usr/local/lib/libgflags_nothreads.a
+[39/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/raw_logging.cc.o
+[40/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/symbolize.cc.o
+[41/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/utilities.cc.o
+[42/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/vlog_is_on.cc.o
+[43/1108] cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/antlr/antlr4/runtime/Cpp/runtime && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E make_directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+[44/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/signalhandler.cc.o
+[45/1108] Building CXX object thirdparty/glog/glog-0.5.0/CMakeFiles/glog.dir/src/logging.cc.o
+[46/1108] Linking CXX static library external/usr/local/lib/libglog.a
+[47/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ANTLRErrorStrategy.cpp.o
+[48/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/BailErrorStrategy.cpp.o
+[49/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ANTLRInputStream.cpp.o
+[50/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ANTLRFileStream.cpp.o
+[51/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/CharStream.cpp.o
+[52/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ANTLRErrorListener.cpp.o
+[53/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/BufferedTokenStream.cpp.o
+[54/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/BaseErrorListener.cpp.o
+[55/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/CommonToken.cpp.o
+[56/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/CommonTokenFactory.cpp.o
+[57/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/CommonTokenStream.cpp.o
+[58/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ConsoleErrorListener.cpp.o
+[59/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/Exceptions.cpp.o
+[60/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/DiagnosticErrorListener.cpp.o
+[61/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/DefaultErrorStrategy.cpp.o
+[62/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/InputMismatchException.cpp.o
+[63/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/FailedPredicateException.cpp.o
+[64/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/IntStream.cpp.o
+[65/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/InterpreterRuleContext.cpp.o
+[66/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/LexerInterpreter.cpp.o
+[67/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/Lexer.cpp.o
+[68/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/LexerNoViableAltException.cpp.o
+[69/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ListTokenSource.cpp.o
+[70/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/NoViableAltException.cpp.o
+[71/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ParserRuleContext.cpp.o
+[72/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/Parser.cpp.o
+[73/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ParserInterpreter.cpp.o
+[74/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/ProxyErrorListener.cpp.o
+[75/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/RecognitionException.cpp.o
+[76/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/RuleContextWithAltNum.cpp.o
+[77/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/RuleContext.cpp.o
+[78/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/Recognizer.cpp.o
+[79/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/Token.cpp.o
+[80/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/RuntimeMetaData.cpp.o
+[81/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/TokenSource.cpp.o
+[82/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/TokenStream.cpp.o
+[83/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/UnbufferedCharStream.cpp.o
+[84/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/UnbufferedTokenStream.cpp.o
+[85/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/TokenStreamRewriter.cpp.o
+[86/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/Vocabulary.cpp.o
+[87/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/WritableToken.cpp.o
+[88/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNConfig.cpp.o
+[89/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATN.cpp.o
+[90/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNConfigSet.cpp.o
+[91/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNDeserializationOptions.cpp.o
+[92/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNSimulator.cpp.o
+[93/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNDeserializer.cpp.o
+[94/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNState.cpp.o
+[95/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ATNSerializer.cpp.o
+[96/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/AbstractPredicateTransition.cpp.o
+[97/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ActionTransition.cpp.o
+[98/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/AmbiguityInfo.cpp.o
+[99/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ArrayPredictionContext.cpp.o
+[100/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/BasicBlockStartState.cpp.o
+[101/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/AtomTransition.cpp.o
+[102/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/BasicState.cpp.o
+[103/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/BlockEndState.cpp.o
+[104/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/BlockStartState.cpp.o
+[105/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ContextSensitivityInfo.cpp.o
+[106/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/DecisionEventInfo.cpp.o
+[107/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/DecisionInfo.cpp.o
+[108/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/DecisionState.cpp.o
+[109/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/EmptyPredictionContext.cpp.o
+[110/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/EpsilonTransition.cpp.o
+[111/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ErrorInfo.cpp.o
+[112/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerATNConfig.cpp.o
+[113/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LL1Analyzer.cpp.o
+[114/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerAction.cpp.o
+[115/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerATNSimulator.cpp.o
+[116/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerChannelAction.cpp.o
+[117/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerActionExecutor.cpp.o
+[118/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerCustomAction.cpp.o
+[119/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerModeAction.cpp.o
+[120/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerIndexedCustomAction.cpp.o
+[121/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerMoreAction.cpp.o
+[122/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerPopModeAction.cpp.o
+[123/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerPushModeAction.cpp.o
+[124/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerSkipAction.cpp.o
+[125/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LookaheadEventInfo.cpp.o
+[126/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LexerTypeAction.cpp.o
+[127/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/LoopEndState.cpp.o
+[128/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/NotSetTransition.cpp.o
+[129/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/OrderedATNConfigSet.cpp.o
+[130/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PlusBlockStartState.cpp.o
+[131/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ParseInfo.cpp.o
+[132/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PlusLoopbackState.cpp.o
+[133/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PrecedencePredicateTransition.cpp.o
+[134/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PredicateEvalInfo.cpp.o
+[135/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PredicateTransition.cpp.o
+[136/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ParserATNSimulator.cpp.o
+[137/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PredictionMode.cpp.o
+[138/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/ProfilingATNSimulator.cpp.o
+[139/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/RangeTransition.cpp.o
+[140/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/RuleStartState.cpp.o
+[141/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/RuleStopState.cpp.o
+[142/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/PredictionContext.cpp.o
+[143/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/RuleTransition.cpp.o
+[144/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/SetTransition.cpp.o
+[145/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/SingletonPredictionContext.cpp.o
+[146/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/StarBlockStartState.cpp.o
+[147/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/SemanticContext.cpp.o
+[148/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/StarLoopEntryState.cpp.o
+[149/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/StarLoopbackState.cpp.o
+[150/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/TokensStartState.cpp.o
+[151/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/Transition.cpp.o
+[152/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/atn/WildcardTransition.cpp.o
+[153/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/dfa/DFA.cpp.o
+[154/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/dfa/DFASerializer.cpp.o
+[155/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/dfa/DFAState.cpp.o
+[156/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/dfa/LexerDFASerializer.cpp.o
+[157/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/misc/Interval.cpp.o
+[158/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/misc/InterpreterDataReader.cpp.o
+[159/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/misc/IntervalSet.cpp.o
+[160/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/misc/MurmurHash.cpp.o
+[161/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/misc/Predicate.cpp.o
+[162/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/support/Any.cpp.o
+[163/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/support/Arrays.cpp.o
+[164/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/support/CPPUtils.cpp.o
+[165/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/support/guid.cpp.o
+[166/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/support/StringUtils.cpp.o
+[167/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/ErrorNode.cpp.o
+[168/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/ErrorNodeImpl.cpp.o
+[169/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/IterativeParseTreeWalker.cpp.o
+[170/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/ParseTree.cpp.o
+[171/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/ParseTreeListener.cpp.o
+[172/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/ParseTreeVisitor.cpp.o
+[173/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/ParseTreeWalker.cpp.o
+[174/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/TerminalNode.cpp.o
+[175/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/TerminalNodeImpl.cpp.o
+[176/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/Chunk.cpp.o
+[177/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/Trees.cpp.o
+[178/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/ParseTreeMatch.cpp.o
+[179/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/ParseTreePattern.cpp.o
+[180/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/RuleTagToken.cpp.o
+[181/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/TagChunk.cpp.o
+[182/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/TextChunk.cpp.o
+[183/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/ParseTreePatternMatcher.cpp.o
+[184/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/pattern/TokenTagToken.cpp.o
+[185/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathElement.cpp.o
+[186/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPath.cpp.o
+[187/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathLexerErrorListener.cpp.o
+[188/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathLexer.cpp.o
+[189/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathRuleAnywhereElement.cpp.o
+[190/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathRuleElement.cpp.o
+[191/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathTokenAnywhereElement.cpp.o
+[192/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathTokenElement.cpp.o
+[193/1108] Creating directories for 'Lz4.BUILD'
+[194/1108] Performing download step (DIR copy) for 'Lz4.BUILD'
+[195/1108] No update step for 'Lz4.BUILD'
+[196/1108] No patch step for 'Lz4.BUILD'
+[197/1108] No configure step for 'Lz4.BUILD'
+[198/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathWildcardAnywhereElement.cpp.o
+[199/1108] Building CXX object thirdparty/antlr/antlr4/runtime/Cpp/runtime/CMakeFiles/antlr4_static.dir/src/tree/xpath/XPathWildcardElement.cpp.o
+[200/1108] Linking CXX static library external/usr/local/lib/libantlr4-runtime.a
+[201/1108] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_dispatch.cc.o
+[202/1108] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp16_avx2.cc.o
+[203/1108] Performing build step for 'Lz4.BUILD'
+[204/1108] Performing install step for 'Lz4.BUILD'
+[205/1108] Completed 'Lz4.BUILD'
+[206/1108] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp16_avx512.cc.o
+[207/1108] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp16_avx512fp16.cc.o
+[208/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/prefetch_buffer_collection.cc.o
+[209/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/blob_db/blob_dump_tool.cc.o
+[210/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/builder.cc.o
+[211/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/cache.cc.o
+[212/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/cache_entry_roles.cc.o
+[213/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/cache_key.cc.o
+[214/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/cache_helpers.cc.o
+[215/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/blob_db/blob_file.cc.o
+[216/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/charged_cache.cc.o
+[217/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/cache_reservation_manager.cc.o
+[218/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/clock_cache.cc.o
+[219/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/compressed_secondary_cache.cc.o
+[220/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/lru_cache.cc.o
+[221/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/secondary_cache.cc.o
+[222/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/sharded_cache.cc.o
+[223/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/cache/secondary_cache_adapter.cc.o
+[224/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_contents.cc.o
+[225/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_file_addition.cc.o
+[226/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_fetcher.cc.o
+[227/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/arena_wrapped_db_iter.cc.o
+[228/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_file_garbage.cc.o
+[229/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_file_cache.cc.o
+[230/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_file_builder.cc.o
+[231/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_file_meta.cc.o
+[232/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_garbage_meter.cc.o
+[233/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_log_format.cc.o
+[234/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_file_reader.cc.o
+[235/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_log_sequential_reader.cc.o
+[236/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_log_writer.cc.o
+[237/1108] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_fp32_avx2.cc.o
+[238/1108] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_int8_avx2.cc.o
+[239/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/blob/blob_source.cc.o
+[240/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction.cc.o
+[241/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/c.cc.o
+[242/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/column_family.cc.o
+[243/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_iterator.cc.o
+[244/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_picker.cc.o
+[245/1108] Performing configure step for 'ARROW.BUILD'
+FAILED: thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure
+cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -P /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-Release.cmake && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E touch /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-Release.cmake:37 (message):
+  Command failed: 1
+
+   'env' '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-DCMAKE_C_COMPILER=/usr/bin/gcc-10' '-DCMAKE_CXX_COMPILER=/usr/bin/g++-10' '-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections' '-DCMAKE_CXX_FLAGS=-ffunction-sections -fdata-sections' '-DCMAKE_BUILD_TYPE=Release' '-DCMAKE_DEBUG_POSTFIX=' '-DARROW_BUILD_SHARED=OFF' '-DARROW_ACERO=ON' '-DARROW_FILESYSTEM=ON' '-DARROW_DATASET=OFF' '-DARROW_PARQUET=ON' '-DARROW_COMPUTE=ON' '-DARROW_WITH_ZLIB=OFF' '-DARROW_DEPENDENCY_SOURCE=BUNDLED' '-DARROW_MIMALLOC=OFF' '-DCMAKE_INSTALL_LIBDIR=lib' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0/cpp'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-*.log
+
+
+-- stdout output is:
+-- Building using CMake version: 3.31.6
+-- The C compiler identification is GNU 10.5.0
+-- The CXX compiler identification is GNU 10.5.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/gcc-10 - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++-10 - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Arrow version: 21.0.0 (full: '21.0.0')
+-- Arrow SO version: 2100 (full: 2100.0.0)
+-- clang-tidy 14 not found
+-- clang-format 14 not found
+-- Could NOT find ClangTools (missing: CLANG_FORMAT_BIN CLANG_TIDY_BIN)
+-- infer not found
+-- Found Python3: /usr/bin/python3.8 (found version "3.8.10") found components: Interpreter
+-- Using ccache: /usr/bin/ccache
+-- System processor: x86_64
+-- Performing Test CXX_SUPPORTS_SSE4_2
+-- Performing Test CXX_SUPPORTS_SSE4_2 - Success
+-- Performing Test CXX_SUPPORTS_AVX2
+-- Performing Test CXX_SUPPORTS_AVX2 - Success
+-- Performing Test CXX_SUPPORTS_AVX512
+-- Performing Test CXX_SUPPORTS_AVX512 - Success
+-- Arrow build warning level: PRODUCTION
+-- Using ld linker
+-- Build Type: Release
+-- Performing Test CXX_LINKER_SUPPORTS_VERSION_SCRIPT
+-- Performing Test CXX_LINKER_SUPPORTS_VERSION_SCRIPT - Success
+-- Using BUNDLED approach to find dependencies
+-- ARROW_ABSL_BUILD_VERSION: 20211102.0
+-- ARROW_ABSL_BUILD_SHA256_CHECKSUM: dcf71b9cba8dc0ca9940c4b316a0c796be8fab42b070bb6b7cab62b48f0e66c4
+-- ARROW_AWS_C_AUTH_BUILD_VERSION: v0.9.0
+-- ARROW_AWS_C_AUTH_BUILD_SHA256_CHECKSUM: aa6e98864fefb95c249c100da4ae7aed36ba13a8a91415791ec6fad20bec0427
+-- ARROW_AWS_C_CAL_BUILD_VERSION: v0.9.2
+-- ARROW_AWS_C_CAL_BUILD_SHA256_CHECKSUM: f9f3bc6a069e2efe25fcdf73e4d2b16b5608c327d2eb57c8f7a8524e9e1fcad0
+-- ARROW_AWS_C_COMMON_BUILD_VERSION: v0.12.3
+-- ARROW_AWS_C_COMMON_BUILD_SHA256_CHECKSUM: a4e7ac6c6f840cb6ab56b8ee0bcd94a61c59d68ca42570bca518432da4c94273
+-- ARROW_AWS_C_COMPRESSION_BUILD_VERSION: v0.3.1
+-- ARROW_AWS_C_COMPRESSION_BUILD_SHA256_CHECKSUM: d89fca17a37de762dc34f332d2da402343078da8dbd2224c46a11a88adddf754
+-- ARROW_AWS_C_EVENT_STREAM_BUILD_VERSION: v0.5.4
+-- ARROW_AWS_C_EVENT_STREAM_BUILD_SHA256_CHECKSUM: cef8b78e362836d15514110fb43a0a0c7a86b0a210d5fe25fd248a82027a7272
+-- ARROW_AWS_C_HTTP_BUILD_VERSION: v0.10.2
+-- ARROW_AWS_C_HTTP_BUILD_SHA256_CHECKSUM: 048d9d683459ade363fd7cc448c2b6329c78f67a2a0c0cb61c16de4634a2fc6b
+-- ARROW_AWS_C_IO_BUILD_VERSION: v0.19.1
+-- ARROW_AWS_C_IO_BUILD_SHA256_CHECKSUM: f2fea0c066924f7fe3c2b1c7b2fa9be640f5b16a6514854226330e63a1faacd0
+-- ARROW_AWS_C_MQTT_BUILD_VERSION: v0.13.1
+-- ARROW_AWS_C_MQTT_BUILD_SHA256_CHECKSUM: c54d02c1e46f55bae8d5e6f9c4b0d78d84c1c9d9ac16ba8d78c3361edcd8b5bb
+-- ARROW_AWS_C_S3_BUILD_VERSION: v0.8.1
+-- ARROW_AWS_C_S3_BUILD_SHA256_CHECKSUM: c8b09780691d2b94e50d101c68f01fa2d1c3debb0ff3aed313d93f0d3c9af663
+-- ARROW_AWS_C_SDKUTILS_BUILD_VERSION: v0.2.4
+-- ARROW_AWS_C_SDKUTILS_BUILD_SHA256_CHECKSUM: 493cbed4fa57e0d4622fcff044e11305eb4fc12445f32c8861025597939175fc
+-- ARROW_AWS_CHECKSUMS_BUILD_VERSION: v0.2.7
+-- ARROW_AWS_CHECKSUMS_BUILD_SHA256_CHECKSUM: 178e8398d98111f29150f7813a70c20ad97ab30be0de02525440355fe84ccb1d
+-- ARROW_AWS_CRT_CPP_BUILD_VERSION: v0.32.8
+-- ARROW_AWS_CRT_CPP_BUILD_SHA256_CHECKSUM: db44260452a0296341fb8e7b987e4c328f08f7829b9f1c740fed9c963e081e93
+-- ARROW_AWS_LC_BUILD_VERSION: v1.52.1
+-- ARROW_AWS_LC_BUILD_SHA256_CHECKSUM: fe552e3c3522f73afc3c30011745c431c633f7b4e25dcd7b38325f194a7b3b75
+-- ARROW_AWSSDK_BUILD_VERSION: 1.11.587
+-- ARROW_AWSSDK_BUILD_SHA256_CHECKSUM: b9944ba9905a68d6e53abb4f36ab2b3bd18ac88d8571647bb9f2b8026b76f8cd
+-- ARROW_AZURE_SDK_BUILD_VERSION: azure-identity_1.9.0
+-- ARROW_AZURE_SDK_BUILD_SHA256_CHECKSUM: 97065bfc971ac8df450853ce805f820f52b59457bd7556510186a1569502e4a1
+-- ARROW_BOOST_BUILD_VERSION: 1.88.0
+-- ARROW_BOOST_BUILD_SHA256_CHECKSUM: dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694
+-- ARROW_BROTLI_BUILD_VERSION: v1.0.9
+-- ARROW_BROTLI_BUILD_SHA256_CHECKSUM: f9e8d81d0405ba66d181529af42a3354f838c939095ff99930da6aa9cdf6fe46
+-- ARROW_BZIP2_BUILD_VERSION: 1.0.8
+-- ARROW_BZIP2_BUILD_SHA256_CHECKSUM: ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
+-- ARROW_CARES_BUILD_VERSION: 1.17.2
+-- ARROW_CARES_BUILD_SHA256_CHECKSUM: 4803c844ce20ce510ef0eb83f8ea41fa24ecaae9d280c468c582d2bb25b3913d
+-- ARROW_CRC32C_BUILD_VERSION: 1.1.2
+-- ARROW_CRC32C_BUILD_SHA256_CHECKSUM: ac07840513072b7fcebda6e821068aa04889018f24e10e46181068fb214d7e56
+-- ARROW_GBENCHMARK_BUILD_VERSION: v1.8.3
+-- ARROW_GBENCHMARK_BUILD_SHA256_CHECKSUM: 6bc180a57d23d4d9515519f92b0c83d61b05b5bab188961f36ac7b06b0d9e9ce
+-- ARROW_GFLAGS_BUILD_VERSION: v2.2.2
+-- ARROW_GFLAGS_BUILD_SHA256_CHECKSUM: 34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf
+-- ARROW_GLOG_BUILD_VERSION: v0.5.0
+-- ARROW_GLOG_BUILD_SHA256_CHECKSUM: eede71f28371bf39aa69b45de23b329d37214016e2055269b3b5e7cfd40b59f5
+-- ARROW_GOOGLE_CLOUD_CPP_BUILD_VERSION: v2.22.0
+-- ARROW_GOOGLE_CLOUD_CPP_BUILD_SHA256_CHECKSUM: 0c68782e57959c82e0c81def805c01460a042c1aae0c2feee905acaa2a2dc9bf
+-- ARROW_GRPC_BUILD_VERSION: v1.46.3
+-- ARROW_GRPC_BUILD_SHA256_CHECKSUM: d6cbf22cb5007af71b61c6be316a79397469c58c82a942552a62e708bce60964
+-- ARROW_GTEST_BUILD_VERSION: 1.16.0
+-- ARROW_GTEST_BUILD_SHA256_CHECKSUM: 78c676fc63881529bf97bf9d45948d905a66833fbfa5318ea2cd7478cb98f399
+-- ARROW_JEMALLOC_BUILD_VERSION: 5.3.0
+-- ARROW_JEMALLOC_BUILD_SHA256_CHECKSUM: 2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa
+-- ARROW_LZ4_BUILD_VERSION: v1.10.0
+-- ARROW_LZ4_BUILD_SHA256_CHECKSUM: 537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
+-- ARROW_MIMALLOC_BUILD_VERSION: v2.2.4
+-- ARROW_MIMALLOC_BUILD_SHA256_CHECKSUM: 754a98de5e2912fddbeaf24830f982b4540992f1bab4a0a8796ee118e0752bda
+-- ARROW_NLOHMANN_JSON_BUILD_VERSION: v3.12.0
+-- ARROW_NLOHMANN_JSON_BUILD_SHA256_CHECKSUM: 4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
+-- ARROW_OPENTELEMETRY_BUILD_VERSION: v1.21.0
+-- ARROW_OPENTELEMETRY_BUILD_SHA256_CHECKSUM: 98e5546f577a11b52a57faed1f4cc60d8c1daa44760eba393f43eab5a8ec46a2
+-- ARROW_OPENTELEMETRY_PROTO_BUILD_VERSION: v1.7.0
+-- ARROW_OPENTELEMETRY_PROTO_BUILD_SHA256_CHECKSUM: 11330d850f5e24d34c4246bc8cb21fcd311e7565d219195713455a576bb11bed
+-- ARROW_ORC_BUILD_VERSION: 2.1.2
+-- ARROW_ORC_BUILD_SHA256_CHECKSUM: 55451e65dea6ed42afb39fe33a88f9dcea8928dca0a0c9c23ef5545587810b4c
+-- ARROW_PROTOBUF_BUILD_VERSION: v21.3
+-- ARROW_PROTOBUF_BUILD_SHA256_CHECKSUM: 2f723218f6cb709ae4cdc4fb5ed56a5951fc5d466f0128ce4c946b8c78c8c49f
+-- ARROW_RAPIDJSON_BUILD_VERSION: 232389d4f1012dddec4ef84861face2d2ba85709
+-- ARROW_RAPIDJSON_BUILD_SHA256_CHECKSUM: b9290a9a6d444c8e049bd589ab804e0ccf2b05dc5984a19ed5ae75d090064806
+-- ARROW_RE2_BUILD_VERSION: 2022-06-01
+-- ARROW_RE2_BUILD_SHA256_CHECKSUM: f89c61410a072e5cbcf8c27e3a778da7d6fd2f2b5b1445cd4f4508bee946ab0f
+-- ARROW_SNAPPY_BUILD_VERSION: 1.2.2
+-- ARROW_SNAPPY_BUILD_SHA256_CHECKSUM: 90f74bc1fbf78a6c56b3c4a082a05103b3a56bb17bca1a27e052ea11723292dc
+-- ARROW_SUBSTRAIT_BUILD_VERSION: v0.44.0
+-- ARROW_SUBSTRAIT_BUILD_SHA256_CHECKSUM: f989a862f694e7dbb695925ddb7c4ce06aa6c51aca945105c075139aed7e55a2
+-- ARROW_S2N_TLS_BUILD_VERSION: v1.5.21
+-- ARROW_S2N_TLS_BUILD_SHA256_CHECKSUM: 203d69d6f557f6ab303438ad186fca13fd2c60581b2cca6348a9fbee10d79995
+-- ARROW_THRIFT_BUILD_VERSION: 0.22.0
+-- ARROW_THRIFT_BUILD_SHA256_CHECKSUM: 794a0e455787960d9f27ab92c38e34da27e8deeda7a5db0e59dc64a00df8a1e5
+-- ARROW_UTF8PROC_BUILD_VERSION: v2.10.0
+-- ARROW_UTF8PROC_BUILD_SHA256_CHECKSUM: 6f4f1b639daa6dca9f80bc5db1233e9cbaa31a67790887106160b33ef743f136
+-- ARROW_XSIMD_BUILD_VERSION: 13.0.0
+-- ARROW_XSIMD_BUILD_SHA256_CHECKSUM: 8bdbbad0c3e7afa38d88d0d484d70a1671a1d8aefff03f4223ab2eb6a41110a3
+-- ARROW_ZLIB_BUILD_VERSION: 1.3.1
+-- ARROW_ZLIB_BUILD_SHA256_CHECKSUM: 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+-- ARROW_ZSTD_BUILD_VERSION: 1.5.7
+-- ARROW_ZSTD_BUILD_SHA256_CHECKSUM: eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Check if compiler accepts -pthread
+-- Check if compiler accepts -pthread - yes
+-- Found Threads: TRUE
+-- Looking for _M_ARM64
+-- Looking for _M_ARM64 - not found
+-- Looking for __SIZEOF_INT128__
+-- Looking for __SIZEOF_INT128__ - found
+-- Boost: Building from source
+-- Configuring incomplete, errors occurred!
+
+-- stderr output is:
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0
+Boost: [ 11%] Creating directories for 'boost-populate'
+Boost: [ 22%] Performing download step (download, verify and extract) for 'boost-populate'
+Boost: -- Downloading...
+Boost:    dst='/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.88.0-cmake.tar.gz'
+Boost:    timeout='none'
+Boost:    inactivity timeout='none'
+Boost: -- Using src='https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz'
+Boost: -- Retrying...
+Boost: -- Using src='https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz'
+Boost: -- Retry after 5 seconds (attempt #2) ...
+Boost: -- Using src='https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz'
+Boost: -- Retry after 5 seconds (attempt #3) ...
+Boost: -- Using src='https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz'
+Boost: -- Retry after 15 seconds (attempt #4) ...
+Boost: -- Using src='https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz'
+Boost: -- Retry after 60 seconds (attempt #5) ...
+Boost: -- Using src='https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz'
+Boost: CMake Error at boost-subbuild/boost-populate-prefix/src/boost-populate-stamp/download-boost-populate.cmake:163 (message):
+Boost:   Each download failed!
+Boost:
+Boost:     error: downloading 'https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz' failed
+Boost:           status_code: 6
+Boost:           status_string: "Could not resolve hostname"
+Boost:           log:
+Boost:           --- LOG BEGIN ---
+Boost:           timeout on name lookup is not supported
+Boost:
+Boost:   getaddrinfo(3) failed for github.com:443
+Boost:
+Boost:   Could not resolve host: github.com
+Boost:
+Boost:   closing connection #0
+Boost:
+Boost:
+Boost:
+Boost:           --- LOG END ---
+Boost:           error: downloading 'https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz' failed
+Boost:           status_code: 6
+Boost:           status_string: "Could not resolve hostname"
+Boost:           log:
+Boost:           --- LOG BEGIN ---
+Boost:           timeout on name lookup is not supported
+Boost:
+Boost:   getaddrinfo(3) failed for github.com:443
+Boost:
+Boost:   Could not resolve host: github.com
+Boost:
+Boost:   closing connection #0
+Boost:
+Boost:
+Boost:
+Boost:           --- LOG END ---
+Boost:           error: downloading 'https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz' failed
+Boost:           status_code: 6
+Boost:           status_string: "Could not resolve hostname"
+Boost:           log:
+Boost:           --- LOG BEGIN ---
+Boost:           timeout on name lookup is not supported
+Boost:
+Boost:   getaddrinfo(3) failed for github.com:443
+Boost:
+Boost:   Could not resolve host: github.com
+Boost:
+Boost:   closing connection #0
+Boost:
+Boost:
+Boost:
+Boost:           --- LOG END ---
+Boost:           error: downloading 'https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz' failed
+Boost:           status_code: 6
+Boost:           status_string: "Could not resolve hostname"
+Boost:           log:
+Boost:           --- LOG BEGIN ---
+Boost:           timeout on name lookup is not supported
+Boost:
+Boost:   getaddrinfo(3) failed for github.com:443
+Boost:
+Boost:   Could not resolve host: github.com
+Boost:
+Boost:   closing connection #0
+Boost:
+Boost:
+Boost:
+Boost:           --- LOG END ---
+Boost:           error: downloading 'https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz' failed
+Boost:           status_code: 6
+Boost:           status_string: "Could not resolve hostname"
+Boost:           log:
+Boost:           --- LOG BEGIN ---
+Boost:           timeout on name lookup is not supported
+Boost:
+Boost:   getaddrinfo(3) failed for github.com:443
+Boost:
+Boost:   Could not resolve host: github.com
+Boost:
+Boost:   closing connection #0
+Boost:
+Boost:
+Boost:
+Boost:           --- LOG END ---
+Boost:           error: downloading 'https://github.com/boostorg/boost/releases/download/boost-1.88.0/boost-1.88.0-cmake.tar.gz' failed
+Boost:           status_code: 6
+Boost:           status_string: "Could not resolve hostname"
+Boost:           log:
+Boost:           --- LOG BEGIN ---
+Boost:           timeout on name lookup is not supported
+Boost:
+Boost:   getaddrinfo(3) failed for github.com:443
+Boost:
+Boost:   Could not resolve host: github.com
+Boost:
+Boost:   closing connection #0
+Boost:
+Boost:
+Boost:
+Boost:           --- LOG END ---
+Boost:
+Boost:
+Boost:
+Boost:
+Boost: make[2]: *** [CMakeFiles/boost-populate.dir/build.make:100: boost-populate-prefix/src/boost-populate-stamp/boost-populate-download] Error 1
+Boost: make[1]: *** [CMakeFiles/Makefile2:87: CMakeFiles/boost-populate.dir/all] Error 2
+Boost: make: *** [Makefile:91: all] Error 2
+Boost:
+CMake Error at /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:1918 (message):
+  Build step for boost failed: 2
+Call Stack (most recent call first):
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:1609 (__FetchContent_populateSubbuild)
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2145:EVAL:2 (__FetchContent_doPopulation)
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2145 (cmake_language)
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2384 (__FetchContent_Populate)
+  cmake_modules/ThirdpartyToolchain.cmake:1122 (fetchcontent_makeavailable)
+  cmake_modules/ThirdpartyToolchain.cmake:181 (build_boost)
+  cmake_modules/ThirdpartyToolchain.cmake:308 (build_dependency)
+  cmake_modules/ThirdpartyToolchain.cmake:1281 (resolve_dependency)
+  CMakeLists.txt:511 (include)
+
+
+
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+[246/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_picker_fifo.cc.o
+[247/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_picker_level.cc.o
+[248/1108] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_job.cc.o
+ninja: build stopped: subcommand failed.

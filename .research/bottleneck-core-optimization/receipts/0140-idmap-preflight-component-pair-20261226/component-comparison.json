@@ -1,0 +1,20 @@
+{
+  "candidate_preflight": {
+    "calls": 412,
+    "wall_ns": 31702129,
+    "thread_cpu_ns": 31456106
+  },
+  "baseline_preflight": {
+    "calls": 412,
+    "wall_ns": 73909049,
+    "thread_cpu_ns": 72719437
+  },
+  "wall_delta_ns_candidate_minus_baseline": -42206920,
+  "thread_cpu_delta_ns_candidate_minus_baseline": -41263331,
+  "calls_equal": true,
+  "candidate_initial_storage_open_elapsed_us": 305746,
+  "baseline_initial_storage_open_elapsed_us": 291717,
+  "candidate_incremental_storage_open_elapsed_us": 187036,
+  "baseline_incremental_storage_open_elapsed_us": 142262,
+  "claim": "single paired component and restart/write diagnostic; not a clean end-to-end latency claim"
+}

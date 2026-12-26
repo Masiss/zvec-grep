@@ -1,0 +1,5 @@
+{"record":"header","schema_version":1,"metadata":{"build":{"package":"zg-engine","version":"0.4.0-rc.4","commit":"7a4705981324","dirty":"true"},"workload":{},"environment":{"os":"linux","arch":"x86_64","process_id":2920412,"run_id":"0140-candidate-0123-incremental-add-after-restart"}}}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-13","phase":"start","rss_bytes":174399488,"user_cpu_ticks":47,"system_cpu_ticks":34,"minor_faults":68073,"major_faults":6,"syscr":5714,"syscw":7498,"read_bytes":5169152,"write_bytes":21434368,"cancelled_write_bytes":0}
+{"record":"resource_sample","operation_id":"daemon_lifecycle-13","phase":"end","rss_bytes":174407680,"user_cpu_ticks":47,"system_cpu_ticks":34,"minor_faults":68073,"major_faults":6,"syscr":5732,"syscw":7500,"read_bytes":5169152,"write_bytes":21438464,"cancelled_write_bytes":0}
+{"record":"event","operation_id":"daemon_lifecycle-13","span_id":1,"parent_span_id":null,"name":"watcher.stop","start_ns":117319,"end_ns":451565,"duration_ns":334246,"inclusive_wall_ns":334246,"semantics":"wall","count":1}
+{"record":"counter","operation_id":"daemon_lifecycle-13","name":"profiler.dropped_events","value":0}

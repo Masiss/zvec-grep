@@ -1,0 +1,46 @@
+started=2026-12-26T15:35:22+07:00
+sdk=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk
+4404788131a018ed302c8c431366ac77b81e8020a95661006bd1dd28f80c5fc9  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+3d25300703d70440f4d76adf9b3ad965fbd6e6b2baa83212253e8d87948e238c  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/.stamp
+
+--- host before ---
+ 15:35:22 up 6 days,  3:02,  1 user,  load average: 2.40, 4.41, 7.19
+2.40 4.41 7.19 3/1481 2618196
+some avg10=0.00 avg60=0.00 avg300=0.83 total=2578376287
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.01 avg300=0.20 total=2780844216
+full avg10=0.00 avg60=0.00 avg300=0.11 total=2438746502
+some avg10=0.00 avg60=0.00 avg300=0.20 total=385855781
+full avg10=0.00 avg60=0.00 avg300=0.12 total=354000918
+MemTotal:       16050336 kB
+MemAvailable:   10731156 kB
+SwapTotal:      24802296 kB
+SwapFree:       17965052 kB
+pid 2618191's current affinity list: 0-19
+
+--- top processes before ---
+    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND
+3992100 3991981 Sl    239777  106  1.8 292164 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+2565946 2161952 Sl       289 99.6  0.3 56900 core_grammar_ke /home/masis/src/code-outline/target/debug/deps/core_grammar_kernel_v0-1912db047fcb9b49 --test-threads=1
+3042252 3528475 Sl+    66685  3.2  0.7 118924 pi             pi
+3072301   70842 Sl+   226692  2.9  2.9 475508 pi             pi
+   2004    1936 Sl+   529351  2.6  0.1 26768 Hyprland        Hyprland --watchdog-fd 5
+3009856 2905103 Sl+    18075  2.5  2.0 321604 pi             pi
+ 422774       1 Sl     80532  1.7  0.1 28984 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+   4801    1916 Ssl   529328  0.9  0.0 12544 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   528375  0.9  0.0 12276 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   529348  0.8  0.0  9192 pipewire        /usr/bin/pipewire
+1777715 1777705 Ssl     4116  0.6  0.3 51816 nvim            nvim --embed
+    169       2 S     529370  0.3  0.0     0 kswapd0         [kswapd0]
+ 737163  737011 Sl+   520767  0.3  0.0  6664 herdr           herdr
+    723       1 Ssl   529365  0.3  1.2 205984 warp-svc       /usr/bin/warp-svc
+ 736976    2004 Sl+   520770  0.3  0.1 21012 kitty           kitty
+   1483    1416 Ssl   529359  0.3  0.0  8984 Orthanc         Orthanc /tmp/orthanc.json
+   2396    1916 Ssl   529348  0.2  0.0 12728 wireplumber     /usr/bin/wireplumber
+  56101       1 Ssl   450497  0.2  0.5 93796 opencode        /home/masis/.opencode/bin/opencode serve --service
+ 422858  422857 Sl     80532  0.2  0.0  8780 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34
+    574       2 S     529366  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]
+   2235    1916 Ssl   529348  0.2  0.1 27616 xdg-desktop-por /usr/lib/xdg-desktop-portal
+     17       2 I     529371  0.1  0.0     0 rcu_preempt     [rcu_preempt]
+1783100 1777715 Ssl     4096  0.1  0.0  3408 rust-analyzer   rust-analyzer
+   1476    1400 Ssl   529359  0.1  0.0  3276 dbx-web         dbx-web

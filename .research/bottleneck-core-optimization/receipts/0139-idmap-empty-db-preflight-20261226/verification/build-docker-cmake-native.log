@@ -1,0 +1,974 @@
+container_compiler=g++-10 (Ubuntu 10.5.0-1ubuntu1~20.04) 10.5.0
+container_openssl=OpenSSL 1.1.1f  31 Mar 2020
+cached_boost=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.88.0-cmake.tar.gz
+cached_thrift=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-subbuild/thrift-populate-prefix/src/thrift-0.22.0.tar.gz
+cached_zlib=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/zlib_ep-prefix/src/zlib-1.3.1.tar.gz
+cached_re2=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/re2_ep-prefix/src/2022-06-01.tar.gz
+cached_utf8proc=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/utf8proc_ep-prefix/src/v2.10.0.tar.gz
+-- PROJECT_ROOT_DIR = /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source
+-- zvec version: v0.0.0 (0.0.0)
+CMake Warning at cmake/version.cmake:95 (message):
+  Could not determine the zvec version from git (got ''), likely a shallow
+  clone, a source tarball without .git, or git is not installed.  Continuing
+  with dummy version v0.0.0.  Fetch tags (git fetch --tags) or pass
+  -DOVERRIDE_GIT_DESCRIBE=vX.Y.Z to build with a correct version.
+Call Stack (most recent call first):
+  CMakeLists.txt:101 (include)
+
+
+-- best compiler march, sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- BUILD_ZVEC_SHARED:ON
+-- BUILD_ZVEC_AILEGO_SHARED:ON
+-- BUILD_ZVEC_CORE_SHARED:ON
+-- BUILD_PYTHON_BINDINGS:OFF
+-- BUILD_C_BINDINGS:ON
+-- BUILD_TOOLS:ON
+-- BUILD_CPP_EXAMPLES:OFF
+-- RABITQ_SUPPORTED: ON
+-- DISKANN_SUPPORTED: ON
+-- USE_OSS_MIRROR:OFF
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googlemock/CMakeLists.txt:45 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:56 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Warning (dev) at thirdparty/googletest/googletest-1.10.0/googletest/cmake/internal_utils.cmake:243 (find_package):
+  Policy CMP0148 is not set: The FindPythonInterp and FindPythonLibs modules
+  are removed.  Run "cmake --help-policy CMP0148" for policy details.  Use
+  the cmake_policy command to set the policy and suppress this warning.
+
+Call Stack (most recent call first):
+  thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:91 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Deprecation Warning at thirdparty/gflags/gflags-2.2.2/CMakeLists.txt:73 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/cmake/GetCacheVariables.cmake:2 (cmake_policy):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  thirdparty/glog/glog-0.5.0/CMakeLists.txt:65 (include)
+
+
+-- Could NOT find GTest (missing: GTEST_LIBRARY GTEST_MAIN_LIBRARY)
+CMake Deprecation Warning at thirdparty/yaml-cpp/yaml-cpp-0.6.3/CMakeLists.txt:5 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/antlr/antlr4/runtime/Cpp/CMakeLists.txt:2 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Building without demo. To enable demo build use: -DWITH_DEMO=True
+-- Output libraries to /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+-- Could NOT find uring (missing: uring_LIBRARIES uring_INCLUDE_DIR)
+-- Enabling RTTI in all builds
+-- ROCKSDB_PLUGINS:
+-- ROCKSDB PLUGINS TO BUILD
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+-- JNI library is disabled
+-- best compiler march - sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- build diskann
+-- BUILD RABITQ
+-- Found static libraries: /usr/lib/gcc/x86_64-linux-gnu/10/libstdc++.a
+-- Using static libstdc++ and libgcc
+-- zvec_ailego_shared: Using static libstdc++ and libgcc
+-- zvec_core_shared: Using static libstdc++ and libgcc
+-- zvec_shared: Using static libstdc++ and libgcc
+-- Configuring done (1.8s)
+-- Generating done (0.4s)
+-- Build files have been written to: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native
+[0/2] Re-checking globbed directories...
+[1/744] cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/antlr/antlr4/runtime/Cpp/runtime && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E make_directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+[2/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/port/mmap.cc.o
+[3/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/port/stack_trace.cc.o
+[4/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/adaptive/adaptive_table_factory.cc.o
+[5/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/options_parser.cc.o
+[6/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/binary_search_index_reader.cc.o
+[7/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/options/options_helper.cc.o
+[8/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block.cc.o
+[9/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_based_table_factory.cc.o
+[10/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_based_table_iterator.cc.o
+[11/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_based_table_builder.cc.o
+[12/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_builder.cc.o
+[13/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_cache.cc.o
+[14/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_prefetcher.cc.o
+[15/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_prefix_index.cc.o
+[16/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/data_block_hash_index.cc.o
+[17/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/data_block_footer.cc.o
+[18/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/filter_block_reader_common.cc.o
+[19/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/flush_block_policy.cc.o
+[20/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/block_based_table_reader.cc.o
+[21/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/filter_policy.cc.o
+[22/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/full_filter_block.cc.o
+[23/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/index_builder.cc.o
+[24/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/hash_index_reader.cc.o
+[25/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/index_reader_common.cc.o
+[26/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/parsed_full_filter_block.cc.o
+[27/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/partitioned_index_iterator.cc.o
+[28/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/partitioned_filter_block.cc.o
+[29/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/reader_common.cc.o
+[30/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/partitioned_index_reader.cc.o
+[31/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_based/uncompression_dict_reader.cc.o
+[32/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/block_fetcher.cc.o
+[33/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/cuckoo/cuckoo_table_factory.cc.o
+[34/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/cuckoo/cuckoo_table_builder.cc.o
+[35/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/cuckoo/cuckoo_table_reader.cc.o
+[36/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/format.cc.o
+[37/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/iterator.cc.o
+[38/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/get_context.cc.o
+[39/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/compaction_merging_iterator.cc.o
+[40/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/merging_iterator.cc.o
+[41/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/meta_blocks.cc.o
+[42/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/persistent_cache_helper.cc.o
+[43/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/plain/plain_table_bloom.cc.o
+[44/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/plain/plain_table_index.cc.o
+[45/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/plain/plain_table_factory.cc.o
+[46/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/plain/plain_table_builder.cc.o
+[47/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/plain/plain_table_key_coding.cc.o
+[48/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/plain/plain_table_reader.cc.o
+[49/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/sst_file_reader.cc.o
+[50/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/sst_file_dumper.cc.o
+[51/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/table_properties.cc.o
+[52/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/table_factory.cc.o
+[53/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/unique_id.cc.o
+[54/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/two_level_iterator.cc.o
+[55/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/test_util/sync_point.cc.o
+[56/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/test_util/sync_point_impl.cc.o
+[57/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/table/sst_file_writer.cc.o
+[58/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/block_cache_analyzer/block_cache_trace_analyzer.cc.o
+[59/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/dump/db_dump_tool.cc.o
+[60/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/io_tracer_parser_tool.cc.o
+[61/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/test_util/transaction_test_util.cc.o
+[62/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/ldb_tool.cc.o
+[63/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/test_util/testutil.cc.o
+[64/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/trace_analyzer_tool.cc.o
+[65/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/sst_dump_tool.cc.o
+[66/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/trace_replay/block_cache_tracer.cc.o
+[67/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/trace_replay/trace_record_handler.cc.o
+[68/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/trace_replay/trace_record_result.cc.o
+[69/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/trace_replay/io_tracer.cc.o
+[70/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/trace_replay/trace_record.cc.o
+[71/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/async_file_reader.cc.o
+[72/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/cleanable.cc.o
+[73/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/coding.cc.o
+[74/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/compaction_job_stats_impl.cc.o
+[75/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/comparator.cc.o
+[76/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/trace_replay/trace_replay.cc.o
+[77/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/compression.cc.o
+[78/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/compression_context_cache.cc.o
+[79/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/tools/ldb_cmd.cc.o
+[80/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/data_structure.cc.o
+[81/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/concurrent_task_limiter_impl.cc.o
+[82/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/crc32c.cc.o
+[83/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/murmurhash.cc.o
+[84/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/hash.cc.o
+[85/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/dynamic_bloom.cc.o
+[86/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/random.cc.o
+[87/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/ribbon_config.cc.o
+[88/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/rate_limiter.cc.o
+[89/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/status.cc.o
+[90/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/stderr_logger.cc.o
+[91/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/slice.cc.o
+[92/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/string_util.cc.o
+[93/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/thread_local.cc.o
+[94/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/xxhash.cc.o
+[95/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/file_checksum_helper.cc.o
+[96/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/util/threadpool_imp.cc.o
+[97/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/agg_merge/agg_merge.cc.o
+[98/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/blob_db/blob_compaction_filter.cc.o
+[99/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/blob_db/blob_db.cc.o
+[100/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/backup/backup_engine.cc.o
+[101/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/cache_dump_load.cc.o
+[102/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/blob_db/blob_db_impl_filesnapshot.cc.o
+[103/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/cassandra/cassandra_compaction_filter.cc.o
+[104/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/blob_db/blob_db_impl.cc.o
+[105/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/cassandra/format.cc.o
+[106/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/cache_dump_load_impl.cc.o
+[107/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/cassandra/merge_operator.cc.o
+[108/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/compaction_filters/remove_emptyvalue_compactionfilter.cc.o
+[109/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/compaction_filters.cc.o
+[110/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/counted_fs.cc.o
+[111/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/env_mirror.cc.o
+[112/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/checkpoint/checkpoint_impl.cc.o
+[113/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/env_timed.cc.o
+[114/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/debug.cc.o
+[115/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/fault_injection_env.cc.o
+[116/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/fault_injection_secondary_cache.cc.o
+[117/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/leveldb_options/leveldb_options.cc.o
+[118/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/fault_injection_fs.cc.o
+[119/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/bytesxor.cc.o
+[120/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/max.cc.o
+[121/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators.cc.o
+[122/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/put.cc.o
+[123/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/sortlist.cc.o
+[124/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/memory/memory_util.cc.o
+[125/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/string_append/stringappend.cc.o
+[126/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/uint64add.cc.o
+[127/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/merge_operators/string_append/stringappend2.cc.o
+[128/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/object_registry.cc.o
+[129/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/option_change_migration/option_change_migration.cc.o
+[130/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/options/options_util.cc.o
+[131/744] Performing build step for 'ARROW.BUILD'
+[132/744] Performing install step for 'ARROW.BUILD'
+[133/744] Completed 'ARROW.BUILD'
+[134/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/persistent_cache/persistent_cache_tier.cc.o
+[135/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/persistent_cache/block_cache_tier_file.cc.o
+[136/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/persistent_cache/block_cache_tier.cc.o
+[137/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/persistent_cache/block_cache_tier_metadata.cc.o
+[138/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/persistent_cache/volatile_tier_impl.cc.o
+[139/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/simulator_cache/cache_simulator.cc.o
+[140/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/simulator_cache/sim_cache.cc.o
+[141/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/table_properties_collectors/compact_on_deletion_collector.cc.o
+[142/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/trace/file_trace_reader_writer.cc.o
+[143/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/trace/replayer_impl.cc.o
+[144/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/lock_manager.cc.o
+[145/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/point/point_lock_tracker.cc.o
+[146/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/range_tree_lock_tracker.cc.o
+[147/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/range_tree_lock_manager.cc.o
+[148/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/optimistic_transaction_db_impl.cc.o
+[149/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/point/point_lock_manager.cc.o
+[150/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/optimistic_transaction.cc.o
+[151/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/snapshot_checker.cc.o
+[152/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/transaction_db_mutex_impl.cc.o
+[153/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/pessimistic_transaction.cc.o
+[154/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/transaction_base.cc.o
+[155/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/pessimistic_transaction_db.cc.o
+[156/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/transaction_util.cc.o
+[157/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/write_prepared_txn.cc.o
+[158/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/write_unprepared_txn.cc.o
+[159/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/write_prepared_txn_db.cc.o
+[160/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/wal_filter.cc.o
+[161/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/write_unprepared_txn_db.cc.o
+[162/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/concurrent_tree.cc.o
+[163/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/keyrange.cc.o
+[164/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/lock_request.cc.o
+[165/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/ttl/db_ttl_impl.cc.o
+[166/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/write_batch_with_index/write_batch_with_index.cc.o
+[167/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/range_buffer.cc.o
+[168/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/treenode.cc.o
+[169/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/txnid_set.cc.o
+[170/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/write_batch_with_index/write_batch_with_index_internal.cc.o
+[171/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/manager.cc.o
+[172/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/standalone_port.cc.o
+[173/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/util/dbt.cc.o
+[174/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/util/memarena.cc.o
+[175/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/wfg.cc.o
+[176/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/utilities/transactions/lock/range/range_tree/lib/locktree/locktree.cc.o
+[177/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/port/port_posix.cc.o
+[178/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/__/__/__/build_version.cc.o
+[179/744] Building C object thirdparty/utf8proc/utf8proc/CMakeFiles/utf8proc.dir/utf8proc.c.o
+[180/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/env_posix.cc.o
+[181/744] Linking C static library lib/libutf8proc.a
+[182/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/io_posix.cc.o
+[183/744] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/fs_posix.cc.o
+[184/744] Linking CXX static library external/usr/local/lib/librocksdb.a
+[185/744] Building CXX object thirdparty/FastPFOR/CMakeFiles/FastPFOR.dir/FastPFOR-0.4.0/src/simdbitpacking.cpp.o
+[186/744] Building CXX object thirdparty/FastPFOR/CMakeFiles/FastPFOR.dir/FastPFOR-0.4.0/src/bitpackingaligned.cpp.o
+[187/744] Building C object thirdparty/CRoaring/CMakeFiles/roaring.dir/CRoaring-2.0.4/roaring.c.o
+[188/744] Linking C static library external/usr/local/lib/libroaring.a
+[189/744] Building CXX object thirdparty/FastPFOR/CMakeFiles/FastPFOR.dir/FastPFOR-0.4.0/src/bitpackingunaligned.cpp.o
+[190/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/driver.c.o
+[191/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator.c.o
+[192/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/analyser.c.o
+[193/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_ada.c.o
+[194/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_c.c.o
+[195/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_csharp.c.o
+[196/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_dart.c.o
+[197/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_go.c.o
+[198/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_java.c.o
+[199/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_js.c.o
+[200/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_pascal.c.o
+[201/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_php.c.o
+[202/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_python.c.o
+[203/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_rust.c.o
+[204/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/generator_zig.c.o
+[205/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/space.c.o
+[206/744] Building CXX object thirdparty/FastPFOR/CMakeFiles/FastPFOR.dir/FastPFOR-0.4.0/src/simdunalignedbitpacking.cpp.o
+[207/744] Building C object thirdparty/snowball/CMakeFiles/snowball_compiler.dir/snowball-3.1.1/compiler/tokeniser.c.o
+[208/744] Linking C executable bin/snowball_compiler
+[209/744] Generating snowball-codegen/src_c/stem_UTF_8_arabic.c, snowball-codegen/src_c/stem_UTF_8_arabic.h
+[210/744] Generating snowball-codegen/src_c/stem_UTF_8_armenian.c, snowball-codegen/src_c/stem_UTF_8_armenian.h
+[211/744] Generating snowball-codegen/src_c/stem_UTF_8_basque.c, snowball-codegen/src_c/stem_UTF_8_basque.h
+[212/744] Generating snowball-codegen/src_c/stem_UTF_8_catalan.c, snowball-codegen/src_c/stem_UTF_8_catalan.h
+[213/744] Generating snowball-codegen/src_c/stem_UTF_8_czech.c, snowball-codegen/src_c/stem_UTF_8_czech.h
+[214/744] Generating snowball-codegen/src_c/stem_UTF_8_danish.c, snowball-codegen/src_c/stem_UTF_8_danish.h
+[215/744] Generating snowball-codegen/src_c/stem_UTF_8_dutch.c, snowball-codegen/src_c/stem_UTF_8_dutch.h
+[216/744] Generating snowball-codegen/src_c/stem_UTF_8_dutch_porter.c, snowball-codegen/src_c/stem_UTF_8_dutch_porter.h
+[217/744] Generating snowball-codegen/src_c/stem_UTF_8_english.c, snowball-codegen/src_c/stem_UTF_8_english.h
+[218/744] Generating snowball-codegen/src_c/stem_UTF_8_esperanto.c, snowball-codegen/src_c/stem_UTF_8_esperanto.h
+[219/744] Generating snowball-codegen/src_c/stem_UTF_8_estonian.c, snowball-codegen/src_c/stem_UTF_8_estonian.h
+[220/744] Generating snowball-codegen/src_c/stem_UTF_8_finnish.c, snowball-codegen/src_c/stem_UTF_8_finnish.h
+[221/744] Generating snowball-codegen/src_c/stem_UTF_8_french.c, snowball-codegen/src_c/stem_UTF_8_french.h
+[222/744] Generating snowball-codegen/src_c/stem_UTF_8_german.c, snowball-codegen/src_c/stem_UTF_8_german.h
+[223/744] Generating snowball-codegen/src_c/stem_UTF_8_greek.c, snowball-codegen/src_c/stem_UTF_8_greek.h
+[224/744] Generating snowball-codegen/src_c/stem_UTF_8_hindi.c, snowball-codegen/src_c/stem_UTF_8_hindi.h
+[225/744] Generating snowball-codegen/src_c/stem_UTF_8_hungarian.c, snowball-codegen/src_c/stem_UTF_8_hungarian.h
+[226/744] Generating snowball-codegen/src_c/stem_UTF_8_indonesian.c, snowball-codegen/src_c/stem_UTF_8_indonesian.h
+[227/744] Generating snowball-codegen/src_c/stem_UTF_8_irish.c, snowball-codegen/src_c/stem_UTF_8_irish.h
+[228/744] Generating snowball-codegen/src_c/stem_UTF_8_italian.c, snowball-codegen/src_c/stem_UTF_8_italian.h
+[229/744] Generating snowball-codegen/src_c/stem_UTF_8_lithuanian.c, snowball-codegen/src_c/stem_UTF_8_lithuanian.h
+[230/744] Generating snowball-codegen/src_c/stem_UTF_8_nepali.c, snowball-codegen/src_c/stem_UTF_8_nepali.h
+[231/744] Generating snowball-codegen/src_c/stem_UTF_8_norwegian.c, snowball-codegen/src_c/stem_UTF_8_norwegian.h
+[232/744] Generating snowball-codegen/src_c/stem_UTF_8_persian.c, snowball-codegen/src_c/stem_UTF_8_persian.h
+[233/744] Generating snowball-codegen/src_c/stem_UTF_8_polish.c, snowball-codegen/src_c/stem_UTF_8_polish.h
+[234/744] Generating snowball-codegen/src_c/stem_UTF_8_porter.c, snowball-codegen/src_c/stem_UTF_8_porter.h
+[235/744] Generating snowball-codegen/src_c/stem_UTF_8_portuguese.c, snowball-codegen/src_c/stem_UTF_8_portuguese.h
+[236/744] Generating snowball-codegen/src_c/stem_UTF_8_romanian.c, snowball-codegen/src_c/stem_UTF_8_romanian.h
+[237/744] Generating snowball-codegen/src_c/stem_UTF_8_russian.c, snowball-codegen/src_c/stem_UTF_8_russian.h
+[238/744] Generating snowball-codegen/src_c/stem_UTF_8_serbian.c, snowball-codegen/src_c/stem_UTF_8_serbian.h
+[239/744] Generating snowball-codegen/src_c/stem_UTF_8_sesotho.c, snowball-codegen/src_c/stem_UTF_8_sesotho.h
+[240/744] Generating snowball-codegen/src_c/stem_UTF_8_spanish.c, snowball-codegen/src_c/stem_UTF_8_spanish.h
+[241/744] Generating snowball-codegen/src_c/stem_UTF_8_swedish.c, snowball-codegen/src_c/stem_UTF_8_swedish.h
+[242/744] Generating snowball-codegen/src_c/stem_UTF_8_tamil.c, snowball-codegen/src_c/stem_UTF_8_tamil.h
+[243/744] Generating snowball-codegen/src_c/stem_UTF_8_turkish.c, snowball-codegen/src_c/stem_UTF_8_turkish.h
+[244/744] Generating snowball-codegen/src_c/stem_UTF_8_yiddish.c, snowball-codegen/src_c/stem_UTF_8_yiddish.h
+[245/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_nepali.c.o
+[246/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_arabic.c.o
+[247/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_armenian.c.o
+[248/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_basque.c.o
+[249/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_catalan.c.o
+[250/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/algorithm/binary_quantizer.cc.o
+[251/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_czech.c.o
+[252/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_danish.c.o
+[253/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_english.c.o
+[254/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_dutch.c.o
+[255/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_esperanto.c.o
+[256/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_estonian.c.o
+[257/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_finnish.c.o
+[258/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_german.c.o
+[259/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_french.c.o
+[260/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_hindi.c.o
+[261/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_hungarian.c.o
+[262/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_greek.c.o
+[263/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_indonesian.c.o
+[264/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_irish.c.o
+[265/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_italian.c.o
+[266/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_lithuanian.c.o
+[267/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/algorithm/integer_quantizer.cc.o
+[268/744] Building CXX object thirdparty/FastPFOR/CMakeFiles/FastPFOR.dir/FastPFOR-0.4.0/src/bitpacking.cpp.o
+[269/744] Linking CXX static library lib/libFastPFOR.a
+[270/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_norwegian.c.o
+[271/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_polish.c.o
+[272/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_persian.c.o
+[273/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_romanian.c.o
+[274/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_russian.c.o
+[275/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_portuguese.c.o
+[276/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_swedish.c.o
+[277/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_spanish.c.o
+[278/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_tamil.c.o
+[279/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_serbian.c.o
+[280/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_sesotho.c.o
+[281/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_yiddish.c.o
+[282/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_dutch_porter.c.o
+[283/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_porter.c.o
+[284/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/src_c/stem_UTF_8_turkish.c.o
+[285/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/container/bitmap.cc.o
+[286/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/buffer/block_eviction_queue.cc.o
+[287/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/container/params.cc.o
+[288/744] Building C object src/ailego/CMakeFiles/zvec_ailego.dir/encoding/json/mod_json.c.o
+[289/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/hash/crc32c.cc.o
+[290/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/internal/cpu_features.cc.o
+[291/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/io_backend.cc.o
+[292/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/file.cc.o
+[293/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/file_lock.cc.o
+[294/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/buffer/vector_page_table.cc.o
+[295/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_avx.cc.o
+[296/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/io/iouring_loader.cc.o
+[297/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/logger/logger.cc.o
+[298/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_avx512.cc.o
+[299/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_dispatch.cc.o
+[300/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_avx512fp16.cc.o
+[301/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_avx.cc.o
+[302/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp16_neon.cc.o
+[303/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_avx512.cc.o
+[304/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_dispatch.cc.o
+[305/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_neon.cc.o
+[306/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_fp32_sse.cc.o
+[307/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int4_dispatch.cc.o
+[308/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int4_avx2.cc.o
+[309/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int4_sse.cc.o
+[310/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int8_avx2.cc.o
+[311/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int8_dispatch.cc.o
+[312/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_int8_sse.cc.o
+[313/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_avx2.cc.o
+[314/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_avx512.cc.o
+[315/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_dispatch.cc.o
+[316/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/euclidean_distance_matrix_scalar.cc.o
+[317/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16.cc.o
+[318/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_scalar.cc.o
+[319/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_neon.cc.o
+[320/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/fht_sse.cc.o
+[321/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_avx512.cc.o
+[322/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_avx512fp16.cc.o
+[323/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32.cc.o
+[324/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_dispatch.cc.o
+[325/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_avx.cc.o
+[326/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp16_neon.cc.o
+[327/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_avx.cc.o
+[328/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_avx512.cc.o
+[329/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_dispatch.cc.o
+[330/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_neon.cc.o
+[331/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int4_dispatch.cc.o
+[332/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_fp32_sse.cc.o
+[333/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int4_avx2.cc.o
+[334/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int4_sse.cc.o
+[335/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int8_dispatch.cc.o
+[336/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int8_avx2.cc.o
+[337/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_int8_sse.cc.o
+[338/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_dispatch.cc.o
+[339/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/inner_product_matrix_scalar.cc.o
+[340/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32.cc.o
+[341/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_avx.cc.o
+[342/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_avx512.cc.o
+[343/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_avx512.cc.o
+[344/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_dispatch.cc.o
+[345/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_avx.cc.o
+[346/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp16_neon.cc.o
+[347/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_neon.cc.o
+[348/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_fp32_sse.cc.o
+[349/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int4_dispatch.cc.o
+[350/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int4_avx2.cc.o
+[351/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int8_avx2.cc.o
+[352/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int8_dispatch.cc.o
+[353/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int4_sse.cc.o
+[354/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_int8_sse.cc.o
+[355/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm1_matrix_fp16.cc.o
+[356/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm1_matrix_fp32.cc.o
+[357/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/mips_euclidean_distance_matrix_scalar.cc.o
+[358/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm2_matrix_fp16.cc.o
+[359/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/norm2_matrix_fp32.cc.o
+[360/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math/normalizer.cc.o
+[361/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_dispatch.cc.o
+[362/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp16_avx2.cc.o
+[363/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp16_avx512fp16.cc.o
+[364/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp16_avx512.cc.o
+[365/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp32_avx2.cc.o
+[366/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/euclidean_distance_batch_impl_fp32_avx512.cc.o
+[367/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/bitset_helper.cc.o
+[368/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/dl_helper.cc.o
+[369/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/concurrency_helper.cc.o
+[370/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/float_helper.cc.o
+[371/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/file_helper.cc.o
+[372/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/memory_helper.cc.o
+[373/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/version.cc.o
+[374/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp16/cosine.cc.o
+[375/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/string_helper.cc.o
+[376/744] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/utility/time_helper.cc.o
+[377/744] Linking CXX static library lib/libzvec_ailego.a
+[378/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp32/cosine.cc.o
+[379/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/conversion/avx512/convert.cc.o
+[380/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp16/inner_product.cc.o
+[381/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp16/squared_euclidean.cc.o
+[382/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp32/inner_product.cc.o
+[383/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/fp32/squared_euclidean.cc.o
+[384/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/pq_quantizer_fast/pq_distance.cc.o
+[385/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/pq_quantizer_int4/pq_distance.cc.o
+[386/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/pq_quantizer_int8/pq_distance.cc.o
+[387/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int4/cosine.cc.o
+[388/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int4/inner_product.cc.o
+[389/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int4/squared_euclidean.cc.o
+[390/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int8/cosine.cc.o
+[391/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int8/inner_product.cc.o
+[392/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp16/cosine.cc.o
+[393/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/record_quantized_int8/squared_euclidean.cc.o
+[394/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/rotate/opq/opq.cc.o
+[395/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp32/cosine.cc.o
+[396/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx2/rotate/fht/fht.cc.o
+[397/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp16/inner_product.cc.o
+[398/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp16/squared_euclidean.cc.o
+[399/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp32/inner_product.cc.o
+[400/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/fp32/squared_euclidean.cc.o
+[401/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/pq_quantizer_fast/pq_distance.cc.o
+[402/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/pq_quantizer_int4/pq_distance.cc.o
+[403/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/pq_quantizer_int8/pq_distance.cc.o
+[404/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int4/cosine.cc.o
+[405/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int4/inner_product.cc.o
+[406/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int4/squared_euclidean.cc.o
+[407/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int8/cosine.cc.o
+[408/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int8/inner_product.cc.o
+[409/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/rotate/opq/opq.cc.o
+[410/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_fp16/fp16/cosine.cc.o
+[411/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_fp16/fp16/inner_product.cc.o
+[412/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_fp16/fp16/squared_euclidean.cc.o
+[413/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/record_quantized_int8/squared_euclidean.cc.o
+[414/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512/rotate/fht/fht.cc.o
+[415/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/record_quantized_int8/cosine.cc.o
+[416/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/raw_uint8/squared_euclidean.cc.o
+[417/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/record_quantized_int8/squared_euclidean.cc.o
+[418/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/fp16/squared_euclidean.cc.o
+[419/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint4/quantize.cc.o
+[420/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint4/squared_euclidean.cc.o
+[421/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp16/cosine.cc.o
+[422/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint7/quantize.cc.o
+[423/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint7/squared_euclidean.cc.o
+[424/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp32/cosine.cc.o
+[425/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp16/inner_product.cc.o
+[426/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/avx512_vnni/uniform_uint8/squared_euclidean.cc.o
+[427/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp16/squared_euclidean.cc.o
+[428/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp32/inner_product.cc.o
+[429/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/fp32/squared_euclidean.cc.o
+[430/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/pq_quantizer_fast/pq_distance.cc.o
+[431/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/pq_quantizer_int4/pq_distance.cc.o
+[432/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/pq_quantizer_int8/pq_distance.cc.o
+[433/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int4/cosine.cc.o
+[434/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int4/inner_product.cc.o
+[435/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int4/squared_euclidean.cc.o
+[436/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int8/cosine.cc.o
+[437/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int8/inner_product.cc.o
+[438/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/record_quantized_int8/squared_euclidean.cc.o
+[439/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon_fp16/fp16/cosine.cc.o
+[440/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon_fp16/fp16/inner_product.cc.o
+[441/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon_fp16/fp16/squared_euclidean.cc.o
+[442/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/fp16/cosine.cc.o
+[443/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/fp32/cosine.cc.o
+[444/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/fp32/inner_product.cc.o
+[445/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/neon/rotate/fht/fht.cc.o
+[446/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/pq_quantizer_fast/pq_distance.cc.o
+[447/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/pq_quantizer_int4/pq_distance.cc.o
+[448/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/pq_quantizer_int8/pq_distance.cc.o
+[449/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/raw_uint8/squared_euclidean.cc.o
+[450/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/fp16/inner_product.cc.o
+[451/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/record_quantized_int4/cosine.cc.o
+[452/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/fp16/squared_euclidean.cc.o
+[453/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/record_quantized_int4/inner_product.cc.o
+[454/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/record_quantized_int4/squared_euclidean.cc.o
+[455/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/record_quantized_int8/cosine.cc.o
+[456/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/record_quantized_int8/inner_product.cc.o
+[457/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/record_quantized_int8/squared_euclidean.cc.o
+[458/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/rotate/opq/opq.cc.o
+[459/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/fp32/squared_euclidean.cc.o
+[460/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/scalar/rotate/fht/fht.cc.o
+[461/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/sse2/fp32/distance.cc.o
+[462/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/sse2/fp16/distance.cc.o
+[463/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/sse2/record_quantized_int4/distance.cc.o
+[464/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/sse2/record_quantized_int8/distance.cc.o
+[465/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/distance/sse2/rotate/fht/fht.cc.o
+[466/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/preprocessor/fht_rotator/fht_rotator.cc.o
+[467/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/common/pq_quantizer/pq_opq.cc.o
+[468/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/fp32_quantizer/fp32_quantizer.cc.o
+[469/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/fp16_quantizer/fp16_quantizer.cc.o
+[470/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/int4_quantizer/int4_quantizer.cc.o
+[471/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/int8_quantizer/int8_quantizer.cc.o
+[472/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/pq_fast_quantizer/pq_fast_quantizer.cc.o
+[473/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/pq_int4_quantizer/pq_int4_quantizer.cc.o
+[474/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/quantizer.cc.o
+[475/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/turbo.cc.o
+[476/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/quantizer/pq_int8_quantizer/pq_int8_quantizer.cc.o
+[477/744] Building CXX object src/turbo/CMakeFiles/zvec_turbo.dir/preprocessor/opq_rotator/opq_rotator.cc.o
+[478/744] Linking CXX static library lib/libzvec_turbo.a
+[479/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/cluster/linear_seeker.cc.o
+[480/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/cluster/kmeans_cluster.cc.o
+[481/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/cluster/stratified_cluster.cc.o
+[482/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_algorithm.cc.o
+[483/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/cluster/stratified_cluster_trainer.cc.o
+[484/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_builder_entity.cc.o
+[485/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_builder.cc.o
+[486/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/cluster/multi_chunk_cluster.cc.o
+[487/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_entity.cc.o
+[488/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_context.cc.o
+[489/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_file_reader.cc.o
+[490/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_reducer.cc.o
+[491/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/cluster/opt_kmeans_cluster.cc.o
+[492/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_reducer_entity.cc.o
+[493/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_indexer.cc.o
+[494/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_searcher_entity.cc.o
+[495/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_searcher.cc.o
+[496/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/diskann/diskann_streamer.cc.o
+[497/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat/flat_builder.cc.o
+[498/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat_sparse/flat_sparse_builder.cc.o
+[499/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat/flat_streamer_entity.cc.o
+[500/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat/flat_streamer.cc.o
+[501/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat/flat_searcher.cc.o
+[502/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat_sparse/flat_sparse_context.cc.o
+[503/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat_sparse/flat_sparse_searcher_entity.cc.o
+[504/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat_sparse/flat_sparse_searcher.cc.o
+[505/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat_sparse/flat_sparse_streamer_entity.cc.o
+[506/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/flat_sparse/flat_sparse_streamer.cc.o
+[507/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_bulk_graph_builder.cc.o
+[508/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_bulk_graph_level0.cc.o
+[509/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_bulk_graph_upper.cc.o
+[510/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_chunk.cc.o
+[511/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_entity.cc.o
+[512/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_algorithm.cc.o
+[513/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_context.cc.o
+[514/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_streamer_bulk.cc.o
+[515/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_algorithm.cc.o
+[516/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_streamer_entity.cc.o
+[517/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw/hnsw_streamer.cc.o
+[518/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_chunk.cc.o
+[519/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_context.cc.o
+[520/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_entity.cc.o
+[521/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_query_algorithm.cc.o
+[522/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_register.cc.o
+[523/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_streamer_entity.cc.o
+[524/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/hnsw_rabitq_streamer.cc.o
+[525/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/rabitq_utils.cc.o
+[526/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_algorithm.cc.o
+[527/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/rabitq_converter.cc.o
+[528/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_builder.cc.o
+[529/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_builder_entity.cc.o
+[530/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_rabitq/rabitq_reformer.cc.o
+[531/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_chunk.cc.o
+[532/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_context.cc.o
+[533/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_entity.cc.o
+[534/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_searcher_entity.cc.o
+[535/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_searcher.cc.o
+[536/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_streamer_entity.cc.o
+[537/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/hnsw_sparse/hnsw_sparse_streamer.cc.o
+[538/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_distance_calculator.cc.o
+[539/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_centroid_index.cc.o
+[540/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_builder.cc.o
+[541/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_dumper.cc.o
+[542/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_entity.cc.o
+[543/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_searcher.cc.o
+[544/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf/ivf_streamer.cc.o
+[545/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf_rabitq/ivf_rabitq_builder.cc.o
+[546/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf_rabitq/ivf_rabitq_entity.cc.o
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.cc:15:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.cc: In instantiation of ‘int zvec::core::IvfRabitqEntity::search_cluster_impl(uint32_t, const zvec::core::IvfRabitqQueryState&, size_t, size_t, const zvec::core::IndexFilter*, zvec::core::IndexDocumentHeap*) const [with bool HasFilter = false; uint32_t = unsigned int; size_t = long unsigned int]’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.cc:184:59:   required from here
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.h:139:46: warning: unused parameter ‘filter’ [-Wunused-parameter]
+  139 |                           const IndexFilter *filter,
+      |                           ~~~~~~~~~~~~~~~~~~~^~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.cc: In instantiation of ‘int zvec::core::IvfRabitqEntity::search_cluster_group_by_impl(uint32_t, const zvec::core::IvfRabitqQueryState&, size_t, size_t, const zvec::core::IndexFilter*, const zvec::core::IndexGroupBy&, uint32_t, float, zvec::core::IvfRabitqContext::GroupTopkHeaps*) const [with bool HasFilter = false; uint32_t = unsigned int; size_t = long unsigned int; zvec::core::IvfRabitqContext::GroupTopkHeaps = std::map<std::__cxx11::basic_string<char>, zvec::core::IndexDocumentHeap>]’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.cc:203:35:   required from here
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/core/algorithm/ivf_rabitq/ivf_rabitq_entity.h:145:61: warning: unused parameter ‘filter’ [-Wunused-parameter]
+  145 |       size_t padded_dim, size_t ex_bits, const IndexFilter *filter,
+      |                                          ~~~~~~~~~~~~~~~~~~~^~~~~~
+[547/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf_rabitq/ivf_rabitq_util.cc.o
+[548/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf_rabitq/ivf_rabitq_streamer.cc.o
+[549/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/vamana/vamana_context.cc.o
+[550/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/vamana/vamana_entity.cc.o
+[551/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/ivf_rabitq/ivf_rabitq_reformer.cc.o
+[552/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/vamana/vamana_algorithm.cc.o
+[553/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/vamana/vamana_streamer_entity.cc.o
+[554/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/algorithm/vamana/vamana_streamer.cc.o
+[555/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_error.cc.o
+[556/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_context.cc.o
+[557/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_cluster.cc.o
+[558/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_converter.cc.o
+[559/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_helper.cc.o
+[560/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_mapping.cc.o
+[561/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_plugin.cc.o
+[562/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_factory.cc.o
+[563/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_flow.cc.o
+[564/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_version.cc.o
+[565/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/framework/index_meta.cc.o
+[566/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/index_factory.cc.o
+[567/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/index_param.cc.o
+[568/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/index.cc.o
+[569/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/diskann_index.cc.o
+[570/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/flat_index.cc.o
+[571/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/hnsw_rabitq_index.cc.o
+[572/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/hnsw_index.cc.o
+[573/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/vector_source.cc.o
+[574/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/ivf_index.cc.o
+[575/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/cosine_metric.cc.o
+[576/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/vamana_index.cc.o
+[577/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/interface/indexes/ivf_rabitq_index.cc.o
+[578/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/euclidean_metric.cc.o
+[579/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/inner_product_metric.cc.o
+[580/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/uniform_uint4_metric.cc.o
+[581/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/uniform_uint7_metric.cc.o
+[582/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/quantized_integer_metric.cc.o
+[583/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/uniform_uint8_metric.cc.o
+[584/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/mixed_reducer/merged_provider_index_holder.cc.o
+[585/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/binary_reformer.cc.o
+[586/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/binary_converter.cc.o
+[587/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/mixed_reducer/mixed_streamer_reducer.cc.o
+[588/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/cosine_reformer.cc.o
+[589/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/cosine_converter.cc.o
+[590/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/half_float_converter.cc.o
+[591/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/metric/mips_euclidean_metric.cc.o
+[592/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/half_float_reformer.cc.o
+[593/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/integer_quantizer_converter.cc.o
+[594/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/integer_quantizer_reformer.cc.o
+[595/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/mips_reformer.cc.o
+[596/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/mips_converter.cc.o
+[597/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/rotator/fht_rotator.cc.o
+[598/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/rotator/matrix_rotator.cc.o
+[599/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/raw_uint8_converter.cc.o
+[600/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/rotator/rotator.cc.o
+[601/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/uniform_uint4_converter.cc.o
+[602/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/uniform_uint4_reformer.cc.o
+[603/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/uniform_uint7_reformer.cc.o
+[604/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/uniform_uint7_converter.cc.o
+[605/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/block_heap.cc.o
+[606/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/uniform_uint8_converter.cc.o
+[607/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/quantizer/uniform_uint8_reformer.cc.o
+[608/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/basic_refiner.cc.o
+[609/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/buffer_read_storage.cc.o
+[610/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/file_dumper.cc.o
+[611/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/file_read_storage.cc.o
+[612/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/buffer_storage.cc.o
+[613/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/memory_dumper.cc.o
+[614/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/memory_read_storage.cc.o
+[615/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/cgroup_util.cc.o
+[616/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/mmap_file_storage.cc.o
+[617/744] Building CXX object src/core/CMakeFiles/zvec_core.dir/utility/mmap_file_read_storage.cc.o
+[618/744] Linking CXX static library lib/libzvec_core.a
+[619/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/error_code.cc.o
+[620/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/concurrent_roaring_bitmap.cc.o
+[621/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/file_helper.cc.o
+[622/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/config.cc.o
+[623/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/global_resource.cc.o
+[624/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/status.cc.o
+[625/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/utils.cc.o
+[626/744] Building CXX object src/db/CMakeFiles/zvec.dir/common/rocksdb_context.cc.o
+[627/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/bm25_scorer.cc.o
+[628/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/fts_ast_rewriter.cc.o
+[629/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/fts_indexer.cc.o
+[630/744] Building CXX object src/db/CMakeFiles/zvec.dir/doc_iterator.cc.o
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/doc_iterator_internal.h:24,
+                 from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/doc_iterator.cc:19:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/db/collection.h:94:32: warning: missing initializer for member ‘zvec::OptimizeOptions::forced_segments_’ [-Wmissing-field-initializers]
+   94 |                               0}) = 0;
+      |                                ^
+[631/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/fts_rocksdb_merge.cc.o
+[632/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/fts_column_indexer.cc.o
+[633/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/fts_utils.cc.o
+[634/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/fts_rocksdb_reducer.cc.o
+[635/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/gen/FtsLexer.cc.o
+[636/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/gen/FtsParserBaseListener.cc.o
+[637/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/gen/FtsParserListener.cc.o
+[638/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/iterator/fts_candidate_iterator.cc.o
+[639/744] Building CXX object src/db/CMakeFiles/zvec.dir/collection.cc.o
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:41:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/db/collection.h:94:32: warning: missing initializer for member ‘zvec::OptimizeOptions::forced_segments_’ [-Wmissing-field-initializers]
+   94 |                               0}) = 0;
+      |                                ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc: In member function ‘std::vector<std::shared_ptr<zvec::SegmentTask> > zvec::CollectionImpl::build_compact_task(const Ptr&, const std::vector<std::shared_ptr<zvec::Segment> >&, int, zvec::IndexFilter::Ptr, bool, bool, const std::vector<long unsigned int>&, uint64_t)’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:2188:35: warning: declaration of ‘tasks’ shadows a previous local [-Wshadow=compatible-local]
+ 2188 |     std::vector<SegmentTask::Ptr> tasks;
+      |                                   ^~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:1954:33: note: shadowed declaration is here
+ 1954 |   std::vector<SegmentTask::Ptr> tasks;
+      |                                 ^~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc: In member function ‘zvec::Status zvec::CollectionImpl::recovery()’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:3891:12: warning: declaration of ‘s’ shadows a previous local [-Wshadow=local]
+ 3891 |       auto s = segment.value()->reseal_indexes_from_forward();
+      |            ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:3838:8: note: shadowed declaration is here
+ 3838 |   auto s = acquire_file_lock(false);
+      |        ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:3904:10: warning: declaration of ‘s’ shadows a previous local [-Wshadow=local]
+ 3904 |     auto s = version_manager_->flush();
+      |          ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/collection.cc:3838:8: note: shadowed declaration is here
+ 3838 |   auto s = acquire_file_lock(false);
+      |        ^
+[640/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/gen/FtsParser.cc.o
+[641/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/iterator/fts_conjunction_iterator.cc.o
+[642/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/iterator/fts_disjunction_iterator.cc.o
+[643/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/iterator/fts_term_iterator.cc.o
+[644/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/iterator/fts_phrase_iterator.cc.o
+[645/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/posting/bitpacked_simd_dispatch.cc.o
+[646/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/parser/fts_query_parser.cc.o
+[647/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/posting/bitpacked_simd_avx2.cc.o
+[648/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/posting/bitpacked_posting_list.cc.o
+[649/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/ascii_folding_token_filter.cc.o
+[650/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/posting/bitpacked_simd_scalar.cc.o
+[651/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/posting/bitpacked_simd_sse41.cc.o
+[652/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/ngram_tokenizer.cc.o
+[653/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/token_filter.cc.o
+[654/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/stemmer_token_filter.cc.o
+[655/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/standard_tokenizer.cc.o
+[656/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/unicode_utils.cc.o
+[657/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/jieba_tokenizer.cc.o
+[658/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/whitespace_tokenizer.cc.o
+[659/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/tokenizer_pipeline_manager.cc.o
+[660/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/fts_column/tokenizer/tokenizer_factory.cc.o
+[661/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/inverted_column/inverted_column_indexer_util.cc.o
+[662/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/inverted_column/inverted_column_indexer_search.cc.o
+[663/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/inverted_column/inverted_indexer.cc.o
+[664/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/inverted_column/inverted_column_indexer_write.cc.o
+[665/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/vector_column/combined_vector_column_indexer.cc.o
+[666/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/doc.cc.o
+[667/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/column/vector_column/vector_column_indexer.cc.o
+[668/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/doc_field_converter.cc.o
+[669/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/identifier_validation.cc.o
+[670/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/manifest/pb_wire.cc.o
+[671/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/id_map.cc.o
+[672/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/index_params.cc.o
+[673/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/stats.cc.o
+[674/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/query.cc.o
+[675/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/manifest/manifest_codec.cc.o
+[676/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/type_helper.cc.o
+[677/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/schema.cc.o
+[678/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/segment/filtering_reader.cc.o
+[679/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/common/version_manager.cc.o
+[680/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/segment/column_merging_reader.cc.o
+[681/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/segment/sql_expr_parser.cc.o
+[682/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/arrow_ipc_writer.cc.o
+[683/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/segment/segment_helper.cc.o
+[684/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/segment/segment_manager.cc.o
+[685/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/forward_writer.cc.o
+[686/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/chunked_file_writer.cc.o
+[687/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/bufferpool_forward_store.cc.o
+[688/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/memory_forward_store.cc.o
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/index/storage/memory_forward_store.cc:15:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/index/storage/memory_forward_store.h: In constructor ‘zvec::MemForwardStore::MemForwardStore(const std::shared_ptr<zvec::CollectionSchema>&, const string&, zvec::FileFormat, uint32_t, bool)’:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/index/storage/memory_forward_store.h:260:12: warning: ‘zvec::MemForwardStore::max_buffer_size_’ will be initialized after [-Wreorder]
+  260 |   uint32_t max_buffer_size_{104857600};
+      |            ^~~~~~~~~~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/index/storage/memory_forward_store.h:249:8: warning:   ‘bool zvec::MemForwardStore::bulk_mode_’ [-Wreorder]
+  249 |   bool bulk_mode_{false};
+      |        ^~~~~~~~~~
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/db/index/storage/memory_forward_store.cc:36:1: warning:   when initialized here [-Wreorder]
+   36 | MemForwardStore::MemForwardStore(
+      | ^~~~~~~~~~~~~~~
+[689/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/parquet_buffer_pool.cc.o
+[690/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/segment/segment.cc.o
+[691/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/wal/local_wal_file.cc.o
+[692/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/wal/wal_file.cc.o
+[693/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/mmap_forward_store.cc.o
+[694/744] Building CXX object src/db/CMakeFiles/zvec.dir/index/storage/parquet_writer.cc.o
+[695/744] Building CXX object src/db/CMakeFiles/zvec.dir/reranker/reranker.cc.o
+[696/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/query_field_info.cc.o
+[697/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/query_info.cc.o
+[698/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/query_analyzer.cc.o
+[699/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/query_info_helper.cc.o
+[700/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/query_node.cc.o
+[701/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/query_orderby_info.cc.o
+[702/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/antlr/gen/SQLLexer.cc.o
+[703/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/search_cond_binder.cc.o
+[704/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/search_cond_validator.cc.o
+[705/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/analyzer/simple_rewriter.cc.o
+[706/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/antlr/gen/SQLParserBaseListener.cc.o
+[707/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/antlr/gen/SQLParser.cc.o
+[708/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/antlr/gen/SQLParserListener.cc.o
+[709/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/common/util.cc.o
+[710/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/selected_elem_info.cc.o
+[711/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/node.cc.o
+[712/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/query_parser.cc.o
+[713/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/select_info.cc.o
+[714/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/sql_info.cc.o
+[715/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/sql_info_helper.cc.o
+[716/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/zvec_cached_sql_parser.cc.o
+[717/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/zvec_parser.cc.o
+[718/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/parser/zvec_sql_parser.cc.o
+[719/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/doc_filter.cc.o
+[720/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/invert_recall_node.cc.o
+[721/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/fts_recall_node.cc.o
+[722/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/invert_search.cc.o
+[723/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/ops/check_not_filtered_op.cc.o
+[724/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/ops/contain_op.cc.o
+[725/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/op_register.cc.o
+[726/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/plan_info.cc.o
+[727/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/segment_node.cc.o
+[728/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/optimizer.cc.o
+[729/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/ops/fetch_vector_op.cc.o
+[730/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/query_planner.cc.o
+[731/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/sqlengine.cc.o
+[732/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/planner/vector_recall_node.cc.o
+[733/744]
+[734/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/libstemmer/libstemmer_utf8.c.o
+[735/744]
+[736/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/runtime/api.c.o
+[737/744]
+[738/744] Building C object thirdparty/snowball/CMakeFiles/snowball.dir/snowball-codegen/runtime/utilities.c.o
+[739/744] Linking C static library lib/libsnowball.a
+[740/744] Building CXX object src/db/CMakeFiles/zvec.dir/sqlengine/sqlengine_impl.cc.o
+[741/744] Linking CXX static library lib/libzvec.a
+[742/744] Building CXX object src/binding/c/CMakeFiles/zvec_c_api.dir/integrity_verify.cc.o
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/binding/c/integrity_verify.cc:59:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:112:50: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+  112 |         LOG_ERROR("Failed to unpack index header");
+      |                                                  ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:112:50: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/binding/c/integrity_verify.cc:59:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:116:50: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+  116 |         LOG_ERROR("Failed to unpack index footer");
+      |                                                  ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:116:50: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:120:58: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+  120 |         LOG_ERROR("Failed to unpack index segments' meta");
+      |                                                          ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:120:58: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:124:65: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+  124 |         LOG_ERROR("Failed to validate checksum of index content");
+      |                                                                 ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:124:65: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:134:49: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+  134 |       LOG_ERROR("Failed to unpack index version");
+      |                                                 ^
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/core/framework/index_unpacker.h:134:49: warning: ISO C++11 requires at least one argument for the "..." in a variadic macro
+[743/744] Building CXX object src/binding/c/CMakeFiles/zvec_c_api.dir/c_api.cc.o
+In file included from /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/binding/c/c_api.cc:36:
+/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/src/include/zvec/db/collection.h:94:32: warning: missing initializer for member ‘zvec::OptimizeOptions::forced_segments_’ [-Wmissing-field-initializers]
+   94 |                               0}) = 0;
+      |                                ^
+[744/744] Linking CXX shared library lib/libzvec_c_api.so
+native/build.sh: line 56: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/.stamp: Permission denied

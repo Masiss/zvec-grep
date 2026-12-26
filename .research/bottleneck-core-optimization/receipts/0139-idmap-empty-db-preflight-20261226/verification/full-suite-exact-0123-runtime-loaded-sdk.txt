@@ -1,0 +1,64 @@
+711:   2618326:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so
+949:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libserde_derive-c54e2170157bd39c.so
+952:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libthiserror_impl-d115aa6e70deb5d5.so
+955:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtokio_macros-1367960cee7115da.so
+958:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libfutures_macro-73573eac8db2f206.so
+961:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libasync_trait-740d3ffe01451f94.so
+964:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtracing_attributes-f17e945237647a18.so
+967:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libschemars_derive-14ac4ea7df099169.so
+970:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libref_cast_impl-463d442ec602a648.so
+973:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzg_engine_macros-57acdf8c937eba3a.so
+976:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libenumflags2_derive-623ace80721c7d1a.so
+979:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libderive_builder_macro-03e5cecf5aa6aacd.so
+982:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so
+985:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmacro_rules_attribute_proc_macro-6185b6d6d061344c.so
+988:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpastey-f42d0df09780e633.so
+991:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmonostate_impl-981b926b03a4cd51.so
+994:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustversion-02ad8e621d156c99.so
+997:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpaste-594f55fe5cfdc9fd.so
+1000:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdisplaydoc-a0872f238ed85771.so
+1003:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerofrom_derive-0e95729ff4a2da83.so
+1006:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libyoke_derive-67aaa2f46c1be639.so
+1009:   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerovec_derive-4326e6c682b1886d.so
+1274:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libserde_derive-c54e2170157bd39c.so
+1277:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libthiserror_impl-d115aa6e70deb5d5.so
+1280:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtokio_macros-1367960cee7115da.so
+1283:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libfutures_macro-73573eac8db2f206.so
+1286:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libasync_trait-740d3ffe01451f94.so
+1289:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtracing_attributes-f17e945237647a18.so
+1292:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libschemars_derive-14ac4ea7df099169.so
+1295:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libref_cast_impl-463d442ec602a648.so
+1298:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzg_engine_macros-57acdf8c937eba3a.so
+1301:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libenumflags2_derive-623ace80721c7d1a.so
+1304:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libderive_builder_macro-03e5cecf5aa6aacd.so
+1307:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so
+1310:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmacro_rules_attribute_proc_macro-6185b6d6d061344c.so
+1313:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpastey-f42d0df09780e633.so
+1316:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmonostate_impl-981b926b03a4cd51.so
+1319:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustversion-02ad8e621d156c99.so
+1322:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpaste-594f55fe5cfdc9fd.so
+1325:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdisplaydoc-a0872f238ed85771.so
+1328:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerofrom_derive-0e95729ff4a2da83.so
+1331:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libyoke_derive-67aaa2f46c1be639.so
+1334:   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerovec_derive-4326e6c682b1886d.so
+1767:   2620961:	find library=libzvec_c_api.so [0]; searching
+1769:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+1771:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+1773:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libzvec_c_api.so
+1775:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+1777:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+1779:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libzvec_c_api.so
+1781:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+1783:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+1785:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libzvec_c_api.so
+1787:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+1789:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+1791:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libzvec_c_api.so
+1793:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+1795:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+1797:   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so
+1927:   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so)
+1966:   2620961:	 search path=		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so)
+1993:   2620961:	 search path=		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so)
+2025:   2620961:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so
+2233:   2620961:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so [0]

@@ -1,0 +1,2283 @@
+   2618202:	find library=liblzma.so.5 [0]; searching
+   2618202:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/liblzma.so.5
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/liblzma.so.5
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/liblzma.so.5
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/liblzma.so.5
+   2618202:
+   2618202:	find library=libzstd.so.1 [0]; searching
+   2618202:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzstd.so.1
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libzstd.so.1
+   2618202:
+   2618202:	find library=libgcc_s.so.1 [0]; searching
+   2618202:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libgcc_s.so.1
+   2618202:
+   2618202:	find library=libm.so.6 [0]; searching
+   2618202:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libm.so.6
+   2618202:
+   2618202:	find library=libc.so.6 [0]; searching
+   2618202:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libc.so.6
+   2618202:
+   2618202:
+   2618202:	calling init: /lib64/ld-linux-x86-64.so.2
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libc.so.6
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libm.so.6
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libgcc_s.so.1
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libzstd.so.1
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/liblzma.so.5
+   2618202:
+   2618202:
+   2618202:	initialize program: cargo
+   2618202:
+   2618202:
+   2618202:	transferring control: cargo
+   2618202:
+   2618202:	find library=libdl.so.2 [0]; searching
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libdl.so.2
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libdl.so.2
+   2618202:
+   2618202:	find library=libgcc_s.so.1 [0]; searching
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2618202:	    (no such file)
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libgcc_s.so.1
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libgcc_s.so.1
+   2618202:
+   2618202:	find library=librt.so.1 [0]; searching
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2618202:	    (no such file)
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/librt.so.1
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/librt.so.1
+   2618202:
+   2618202:	find library=libpthread.so.0 [0]; searching
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2618202:	    (no such file)
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libpthread.so.0
+   2618202:
+   2618202:	find library=libm.so.6 [0]; searching
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2618202:	    (no such file)
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libm.so.6
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libm.so.6
+   2618202:
+   2618202:	find library=libc.so.6 [0]; searching
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2618202:	    (no such file)
+   2618202:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2618202:	    (no such file)
+   2618202:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo)
+   2618202:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+   2618202:	    (no such file)
+   2618202:	 search cache=/etc/ld.so.cache
+   2618202:	  trying file=/usr/lib/libc.so.6
+   2618202:
+   2618202:
+   2618202:	calling init: /lib64/ld-linux-x86-64.so.2
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libc.so.6
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libm.so.6
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libpthread.so.0
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/librt.so.1
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libgcc_s.so.1
+   2618202:
+   2618202:
+   2618202:	calling init: /usr/lib/libdl.so.2
+   2618202:
+   2618202:
+   2618202:	initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo
+   2618202:
+   2618202:
+   2618202:	transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/cargo
+   2618202:
+   Compiling zvec-rust-sys v0.8.1
+   Compiling zvec-rust v0.8.1 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zvec-rust)
+   2618279:	find library=librustc_driver-28a98848f7a7c026.so [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustc_driver-28a98848f7a7c026.so
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   Compiling zg-engine v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-engine)
+   2618279:
+   2618279:	find library=libdl.so.2 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libdl.so.2
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/libdl.so.2
+   2618279:
+   2618279:	find library=librt.so.1 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/librt.so.1
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/librt.so.1
+   2618279:
+   2618279:	find library=libpthread.so.0 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/libpthread.so.0
+   2618279:
+   2618279:	find library=libc.so.6 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/libc.so.6
+   2618279:
+   2618279:	find library=libLLVM.so.22.1-rust-1.98.0-stable [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libLLVM.so.22.1-rust-1.98.0-stable
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618279:
+   2618279:	find library=libgcc_s.so.1 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libgcc_s.so.1
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/libgcc_s.so.1
+   2618279:
+   2618279:	find library=libm.so.6 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libm.so.6
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/libm.so.6
+   2618279:
+   2618279:	find library=libz.so.1 [0]; searching
+   2618279:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libz.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libz.so.1
+   2618279:	    (no such file)
+   2618279:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libz.so.1
+   2618279:	    (no such file)
+   2618279:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618279:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libz.so.1
+   2618279:	    (no such file)
+   2618279:	 search cache=/etc/ld.so.cache
+   2618279:	  trying file=/usr/lib/libz.so.1
+   2618279:
+   2618279:
+   2618279:	calling init: /lib64/ld-linux-x86-64.so.2
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/libc.so.6
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/libz.so.1
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/libm.so.6
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/libgcc_s.so.1
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/librt.so.1
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/libdl.so.2
+   2618279:
+   2618279:
+   2618279:	calling init: /usr/lib/libpthread.so.0
+   2618279:
+   2618279:
+   2618279:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618279:
+   2618279:
+   2618279:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618279:
+   2618279:
+   2618279:	initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618279:
+   2618279:
+   2618279:	transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618279:
+   2618306:	find library=librustc_driver-28a98848f7a7c026.so [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustc_driver-28a98848f7a7c026.so
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618306:
+   2618306:	find library=libdl.so.2 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libdl.so.2
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/libdl.so.2
+   2618306:
+   2618306:	find library=librt.so.1 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/librt.so.1
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/librt.so.1
+   2618306:
+   2618306:	find library=libpthread.so.0 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/libpthread.so.0
+   2618306:
+   2618306:	find library=libc.so.6 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/libc.so.6
+   2618306:
+   2618306:	find library=libLLVM.so.22.1-rust-1.98.0-stable [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libLLVM.so.22.1-rust-1.98.0-stable
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618306:
+   2618306:	find library=libgcc_s.so.1 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libgcc_s.so.1
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/libgcc_s.so.1
+   2618306:
+   2618306:	find library=libm.so.6 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libm.so.6
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/libm.so.6
+   2618306:
+   2618306:	find library=libz.so.1 [0]; searching
+   2618306:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libz.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libz.so.1
+   2618306:	    (no such file)
+   2618306:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libz.so.1
+   2618306:	    (no such file)
+   2618306:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618306:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libz.so.1
+   2618306:	    (no such file)
+   2618306:	 search cache=/etc/ld.so.cache
+   2618306:	  trying file=/usr/lib/libz.so.1
+   2618306:
+   2618306:
+   2618306:	calling init: /lib64/ld-linux-x86-64.so.2
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/libc.so.6
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/libz.so.1
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/libm.so.6
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/libgcc_s.so.1
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/librt.so.1
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/libdl.so.2
+   2618306:
+   2618306:
+   2618306:	calling init: /usr/lib/libpthread.so.0
+   2618306:
+   2618306:
+   2618306:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618306:
+   2618306:
+   2618306:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618306:
+   2618306:
+   2618306:	initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618306:
+   2618306:
+   2618306:	transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618306:
+   2618279:
+   2618279:	calling fini:  [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/libdl.so.2 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/librt.so.1 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/libm.so.6 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/libz.so.1 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /usr/lib/libc.so.6 [0]
+   2618279:
+   2618279:
+   2618279:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2618279:
+   Compiling zg-zvec-fp16 v0.4.0-rc.4 (/home/masis/src/zvec-grep-perf-open-20261220/crates/zg-zvec-fp16)
+   2618326:	find library=librustc_driver-28a98848f7a7c026.so [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustc_driver-28a98848f7a7c026.so
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618326:
+   2618326:	find library=libdl.so.2 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libdl.so.2
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/libdl.so.2
+   2618326:
+   2618326:	find library=librt.so.1 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/librt.so.1
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/librt.so.1
+   2618326:
+   2618326:	find library=libpthread.so.0 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/libpthread.so.0
+   2618326:
+   2618326:	find library=libc.so.6 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/libc.so.6
+   2618326:
+   2618326:	find library=libLLVM.so.22.1-rust-1.98.0-stable [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libLLVM.so.22.1-rust-1.98.0-stable
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618326:
+   2618326:	find library=libgcc_s.so.1 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libgcc_s.so.1
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/libgcc_s.so.1
+   2618326:
+   2618326:	find library=libm.so.6 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libm.so.6
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/libm.so.6
+   2618326:
+   2618326:	find library=libz.so.1 [0]; searching
+   2618326:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libz.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libz.so.1
+   2618326:	    (no such file)
+   2618326:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libz.so.1
+   2618326:	    (no such file)
+   2618326:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618326:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libz.so.1
+   2618326:	    (no such file)
+   2618326:	 search cache=/etc/ld.so.cache
+   2618326:	  trying file=/usr/lib/libz.so.1
+   2618326:
+   2618326:
+   2618326:	calling init: /lib64/ld-linux-x86-64.so.2
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/libc.so.6
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/libz.so.1
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/libm.so.6
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/libgcc_s.so.1
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/librt.so.1
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/libdl.so.2
+   2618326:
+   2618326:
+   2618326:	calling init: /usr/lib/libpthread.so.0
+   2618326:
+   2618326:
+   2618326:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618326:
+   2618326:
+   2618326:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618326:
+   2618326:
+   2618326:	initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618326:
+   2618326:
+   2618326:	transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618326:
+   2618326:
+   2618326:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so
+   2618326:
+   2618306:
+   2618306:	calling fini:  [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/libdl.so.2 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/librt.so.1 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/libm.so.6 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/libz.so.1 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /usr/lib/libc.so.6 [0]
+   2618306:
+   2618306:
+   2618306:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2618306:
+   2618326:
+   2618326:	calling fini:  [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/libdl.so.2 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/librt.so.1 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/libm.so.6 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/libz.so.1 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /usr/lib/libc.so.6 [0]
+   2618326:
+   2618326:
+   2618326:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2618326:
+   2618498:	find library=librustc_driver-28a98848f7a7c026.so [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustc_driver-28a98848f7a7c026.so
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618498:
+   2618498:	find library=libdl.so.2 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libdl.so.2
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/libdl.so.2
+   2618498:
+   2618498:	find library=librt.so.1 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/librt.so.1
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/librt.so.1
+   2618498:
+   2618498:	find library=libpthread.so.0 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/libpthread.so.0
+   2618498:
+   2618498:	find library=libc.so.6 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/libc.so.6
+   2618498:
+   2618498:	find library=libLLVM.so.22.1-rust-1.98.0-stable [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libLLVM.so.22.1-rust-1.98.0-stable
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618498:
+   2618498:	find library=libgcc_s.so.1 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libgcc_s.so.1
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/libgcc_s.so.1
+   2618498:
+   2618498:	find library=libm.so.6 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libm.so.6
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/libm.so.6
+   2618498:
+   2618498:	find library=libz.so.1 [0]; searching
+   2618498:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libz.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libz.so.1
+   2618498:	    (no such file)
+   2618498:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libz.so.1
+   2618498:	    (no such file)
+   2618498:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2618498:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libz.so.1
+   2618498:	    (no such file)
+   2618498:	 search cache=/etc/ld.so.cache
+   2618498:	  trying file=/usr/lib/libz.so.1
+   2618498:
+   2618498:
+   2618498:	calling init: /lib64/ld-linux-x86-64.so.2
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/libc.so.6
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/libz.so.1
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/libm.so.6
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/libgcc_s.so.1
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/librt.so.1
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/libdl.so.2
+   2618498:
+   2618498:
+   2618498:	calling init: /usr/lib/libpthread.so.0
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2618498:
+   2618498:
+   2618498:	initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618498:
+   2618498:
+   2618498:	transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libserde_derive-c54e2170157bd39c.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libthiserror_impl-d115aa6e70deb5d5.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtokio_macros-1367960cee7115da.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libfutures_macro-73573eac8db2f206.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libasync_trait-740d3ffe01451f94.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtracing_attributes-f17e945237647a18.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libschemars_derive-14ac4ea7df099169.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libref_cast_impl-463d442ec602a648.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzg_engine_macros-57acdf8c937eba3a.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libenumflags2_derive-623ace80721c7d1a.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libderive_builder_macro-03e5cecf5aa6aacd.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmacro_rules_attribute_proc_macro-6185b6d6d061344c.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpastey-f42d0df09780e633.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmonostate_impl-981b926b03a4cd51.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustversion-02ad8e621d156c99.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpaste-594f55fe5cfdc9fd.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdisplaydoc-a0872f238ed85771.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerofrom_derive-0e95729ff4a2da83.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libyoke_derive-67aaa2f46c1be639.so
+   2618498:
+   2618498:
+   2618498:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerovec_derive-4326e6c682b1886d.so
+   2618498:
+   2618498:
+   2618498:	calling fini:  [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/libdl.so.2 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/librt.so.1 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/libm.so.6 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/libz.so.1 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libserde_derive-c54e2170157bd39c.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libthiserror_impl-d115aa6e70deb5d5.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtokio_macros-1367960cee7115da.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libfutures_macro-73573eac8db2f206.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libasync_trait-740d3ffe01451f94.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtracing_attributes-f17e945237647a18.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libschemars_derive-14ac4ea7df099169.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libref_cast_impl-463d442ec602a648.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzg_engine_macros-57acdf8c937eba3a.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libenumflags2_derive-623ace80721c7d1a.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libderive_builder_macro-03e5cecf5aa6aacd.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmacro_rules_attribute_proc_macro-6185b6d6d061344c.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpastey-f42d0df09780e633.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmonostate_impl-981b926b03a4cd51.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustversion-02ad8e621d156c99.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpaste-594f55fe5cfdc9fd.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdisplaydoc-a0872f238ed85771.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerofrom_derive-0e95729ff4a2da83.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libyoke_derive-67aaa2f46c1be639.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerovec_derive-4326e6c682b1886d.so [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /usr/lib/libc.so.6 [0]
+   2618498:
+   2618498:
+   2618498:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2618498:
+   2619629:	find library=librustc_driver-28a98848f7a7c026.so [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustc_driver-28a98848f7a7c026.so
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/librustc_driver-28a98848f7a7c026.so
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/librustc_driver-28a98848f7a7c026.so
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2619629:
+   2619629:	find library=libdl.so.2 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libdl.so.2
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/libdl.so.2
+   2619629:
+   2619629:	find library=librt.so.1 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/librt.so.1
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/librt.so.1
+   2619629:
+   2619629:	find library=libpthread.so.0 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/libpthread.so.0
+   2619629:
+   2619629:	find library=libc.so.6 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/libc.so.6
+   2619629:
+   2619629:	find library=libLLVM.so.22.1-rust-1.98.0-stable [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libLLVM.so.22.1-rust-1.98.0-stable
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2619629:
+   2619629:	find library=libgcc_s.so.1 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libgcc_s.so.1
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/libgcc_s.so.1
+   2619629:
+   2619629:	find library=libm.so.6 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libm.so.6
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/libm.so.6
+   2619629:
+   2619629:	find library=libz.so.1 [0]; searching
+   2619629:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libz.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libz.so.1
+   2619629:	    (no such file)
+   2619629:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libz.so.1
+   2619629:	    (no such file)
+   2619629:	 search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib		(RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so)
+   2619629:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libz.so.1
+   2619629:	    (no such file)
+   2619629:	 search cache=/etc/ld.so.cache
+   2619629:	  trying file=/usr/lib/libz.so.1
+   2619629:
+   2619629:
+   2619629:	calling init: /lib64/ld-linux-x86-64.so.2
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/libc.so.6
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/libz.so.1
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/libm.so.6
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/libgcc_s.so.1
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/librt.so.1
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/libdl.so.2
+   2619629:
+   2619629:
+   2619629:	calling init: /usr/lib/libpthread.so.0
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so
+   2619629:
+   2619629:
+   2619629:	initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2619629:
+   2619629:
+   2619629:	transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libserde_derive-c54e2170157bd39c.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libthiserror_impl-d115aa6e70deb5d5.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtokio_macros-1367960cee7115da.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libfutures_macro-73573eac8db2f206.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libasync_trait-740d3ffe01451f94.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtracing_attributes-f17e945237647a18.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libschemars_derive-14ac4ea7df099169.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libref_cast_impl-463d442ec602a648.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzg_engine_macros-57acdf8c937eba3a.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libenumflags2_derive-623ace80721c7d1a.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libderive_builder_macro-03e5cecf5aa6aacd.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmacro_rules_attribute_proc_macro-6185b6d6d061344c.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpastey-f42d0df09780e633.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmonostate_impl-981b926b03a4cd51.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustversion-02ad8e621d156c99.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpaste-594f55fe5cfdc9fd.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdisplaydoc-a0872f238ed85771.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerofrom_derive-0e95729ff4a2da83.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libyoke_derive-67aaa2f46c1be639.so
+   2619629:
+   2619629:
+   2619629:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerovec_derive-4326e6c682b1886d.so
+   2619629:
+warning: linker stderr:    2620827:    find library=libc.so.6 [0]; searching
+            2620827:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620827:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libc.so.6
+            2620827:        (no such file)
+            2620827:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+            2620827:        (no such file)
+            2620827:     search cache=/etc/ld.so.cache
+            2620827:      trying file=/usr/lib/libc.so.6
+            2620827:
+            2620827:
+            2620827:    calling init: /lib64/ld-linux-x86-64.so.2
+            2620827:
+            2620827:
+            2620827:    calling init: /usr/lib/libc.so.6
+            2620827:
+            2620827:
+            2620827:    initialize program: cc
+            2620827:
+            2620827:
+            2620827:    transferring control: cc
+            2620827:
+            2620828:    find library=libc.so.6 [0]; searching
+            2620828:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620828:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libc.so.6
+            2620828:        (no such file)
+            2620828:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+            2620828:        (no such file)
+            2620828:     search cache=/etc/ld.so.cache
+            2620828:      trying file=/usr/lib/libc.so.6
+            2620828:
+            2620828:
+            2620828:    calling init: /lib64/ld-linux-x86-64.so.2
+            2620828:
+            2620828:
+            2620828:    calling init: /usr/lib/libc.so.6
+            2620828:
+            2620828:
+            2620828:    initialize program: /usr/lib/gcc/x86_64-pc-linux-gnu/16/collect2
+            2620828:
+            2620828:
+            2620828:    transferring control: /usr/lib/gcc/x86_64-pc-linux-gnu/16/collect2
+            2620828:
+            2620829:    find library=libgcc_s.so.1 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/../lib/glibc-hwcaps/x86-64-v3/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/../lib/glibc-hwcaps/x86-64-v2/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/../lib/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libgcc_s.so.1
+            2620829:
+            2620829:    find library=libpthread.so.0 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libpthread.so.0
+            2620829:
+            2620829:    find library=libc.so.6 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libc.so.6
+            2620829:
+            2620829:
+            2620829:    calling init: /lib64/ld-linux-x86-64.so.2
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libc.so.6
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libpthread.so.0
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libgcc_s.so.1
+            2620829:
+            2620829:
+            2620829:    initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld
+            2620829:
+            2620829:
+            2620829:    transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld
+            2620829:
+            2620829:    find library=libpthread.so.0 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../..:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../glibc-hwcaps/x86-64-v3/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../glibc-hwcaps/x86-64-v2/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v3/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/glibc-hwcaps/x86-64-v2/libpthread.so.0
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/libpthread.so.0
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libpthread.so.0
+            2620829:
+            2620829:    find library=libz.so.1 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libz.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libz.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libz.so.1
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../..:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../libz.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/libz.so.1
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libz.so.1
+            2620829:
+            2620829:    find library=libLLVM.so.22.1-rust-1.98.0-stable [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libLLVM.so.22.1-rust-1.98.0-stable
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+            2620829:
+            2620829:    find library=libm.so.6 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../..:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../libm.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/libm.so.6
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libm.so.6
+            2620829:
+            2620829:    find library=libgcc_s.so.1 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../..:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/libgcc_s.so.1
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libgcc_s.so.1
+            2620829:
+            2620829:    find library=libc.so.6 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../..:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../../../libc.so.6
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/../lib/libc.so.6
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libc.so.6
+            2620829:
+            2620829:    find library=librt.so.1 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v3/librt.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/glibc-hwcaps/x86-64-v2/librt.so.1
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/librt.so.1
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/librt.so.1
+            2620829:
+            2620829:    find library=libdl.so.2 [0]; searching
+            2620829:     search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk        (LD_LIBRARY_PATH)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+            2620829:        (no such file)
+            2620829:      trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+            2620829:        (no such file)
+            2620829:     search path=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib        (RUNPATH from file /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable)
+            2620829:      trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/../lib/libdl.so.2
+            2620829:        (no such file)
+            2620829:     search cache=/etc/ld.so.cache
+            2620829:      trying file=/usr/lib/libdl.so.2
+            2620829:
+            2620829:
+            2620829:    calling init: /lib64/ld-linux-x86-64.so.2
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libc.so.6
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libdl.so.2
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/librt.so.1
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libgcc_s.so.1
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libm.so.6
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libpthread.so.0
+            2620829:
+            2620829:
+            2620829:    calling init: /usr/lib/libz.so.1
+            2620829:
+            2620829:
+            2620829:    calling init: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable
+            2620829:
+            2620829:
+            2620829:    initialize program: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld
+            2620829:
+            2620829:
+            2620829:    transferring control: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld
+            2620829:
+            2620828:
+            2620828:    calling fini:  [0]
+            2620828:
+            2620828:
+            2620828:    calling fini: /usr/lib/libc.so.6 [0]
+            2620828:
+            2620828:
+            2620828:    calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+            2620828:
+            2620827:
+            2620827:    calling fini:  [0]
+            2620827:
+            2620827:
+            2620827:    calling fini: /usr/lib/libc.so.6 [0]
+            2620827:
+            2620827:
+            2620827:    calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+            2620827:
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+   2619629:
+   2619629:	calling fini:  [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librustc_driver-28a98848f7a7c026.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libLLVM.so.22.1-rust-1.98.0-stable [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/libdl.so.2 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/librt.so.1 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/libm.so.6 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/libz.so.1 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libserde_derive-c54e2170157bd39c.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libthiserror_impl-d115aa6e70deb5d5.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtokio_macros-1367960cee7115da.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libfutures_macro-73573eac8db2f206.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libasync_trait-740d3ffe01451f94.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libtracing_attributes-f17e945237647a18.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libschemars_derive-14ac4ea7df099169.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libref_cast_impl-463d442ec602a648.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzg_engine_macros-57acdf8c937eba3a.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libenumflags2_derive-623ace80721c7d1a.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libderive_builder_macro-03e5cecf5aa6aacd.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerocopy_derive-03b849aa5c6555ef.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmacro_rules_attribute_proc_macro-6185b6d6d061344c.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpastey-f42d0df09780e633.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libmonostate_impl-981b926b03a4cd51.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librustversion-02ad8e621d156c99.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpaste-594f55fe5cfdc9fd.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdisplaydoc-a0872f238ed85771.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerofrom_derive-0e95729ff4a2da83.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libyoke_derive-67aaa2f46c1be639.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libzerovec_derive-4326e6c682b1886d.so [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /usr/lib/libc.so.6 [0]
+   2619629:
+   2619629:
+   2619629:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2619629:
+warning: `zg-engine` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.71s
+     Running unittests src/lib.rs (.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169)
+   2620961:	find library=libzvec_c_api.so [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so
+   2620961:
+   2620961:	find library=libstdc++.so.6 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libstdc++.so.6
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/libstdc++.so.6
+   2620961:
+   2620961:	find library=libgcc_s.so.1 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libgcc_s.so.1
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/libgcc_s.so.1
+   2620961:
+   2620961:	find library=libm.so.6 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libm.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/libm.so.6
+   2620961:
+   2620961:	find library=libc.so.6 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/libc.so.6
+   2620961:
+   2620961:	find library=libdl.so.2 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib64/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/../lib/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libdl.so.2
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/libdl.so.2
+   2620961:
+   2620961:	find library=librt.so.1 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/librt.so.1
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   2620961:	    (no such file)
+   2620961:	 search path=		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so)
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/librt.so.1
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/librt.so.1
+   2620961:
+   2620961:	find library=libpthread.so.0 [0]; searching
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	 search path=		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so)
+   2620961:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug		(LD_LIBRARY_PATH)
+   2620961:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libpthread.so.0
+   2620961:	    (no such file)
+   2620961:	 search cache=/etc/ld.so.cache
+   2620961:	  trying file=/usr/lib/libpthread.so.0
+   2620961:
+   2620961:
+   2620961:	calling init: /lib64/ld-linux-x86-64.so.2
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/libc.so.6
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/libpthread.so.0
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/librt.so.1
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/libdl.so.2
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/libm.so.6
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/libgcc_s.so.1
+   2620961:
+   2620961:
+   2620961:	calling init: /usr/lib/libstdc++.so.6
+   2620961:
+   2620961:
+   2620961:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so
+   2620961:
+   2620961:
+   2620961:	initialize program: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+   2620961:
+   2620961:
+   2620961:	transferring control: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+   2620961:
+   2623490:	find library=libc.so.6 [0]; searching
+   2623490:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623490:	    (no such file)
+   2623490:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2623490:	    (no such file)
+   2623490:	 search cache=/etc/ld.so.cache
+   2623490:	  trying file=/usr/lib/libc.so.6
+   2623490:
+   2623490:
+   2623490:	calling init: /lib64/ld-linux-x86-64.so.2
+   2623490:
+   2623490:
+   2623490:	calling init: /usr/lib/libc.so.6
+   2623490:
+   2623490:
+   2623490:	initialize program: touch
+   2623490:
+   2623490:
+   2623490:	transferring control: touch
+   2623490:
+   2623534:	find library=libc.so.6 [0]; searching
+   2623534:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2:/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(LD_LIBRARY_PATH)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/aws-lc-sys-4ede2fccadf269c8/out/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/libsqlite3-sys-31832904c96aa736/out/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-6cbec8444f215af9/out/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/build/tree-sitter-c-sharp-f63a705c86d002e5/out/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/lib/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libc.so.6
+   2623534:	    (no such file)
+   2623534:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   2623534:	    (no such file)
+   2623534:	 search cache=/etc/ld.so.cache
+   2623534:	  trying file=/usr/lib/libc.so.6
+   2623534:
+   2623534:
+   2623534:	calling init: /lib64/ld-linux-x86-64.so.2
+   2623534:
+   2623534:
+   2623534:	calling init: /usr/lib/libc.so.6
+   2623534:
+   2623534:
+   2623534:	initialize program: touch
+   2623534:
+   2623534:
+   2623534:	transferring control: touch
+   2623534:
+[ERROR 2026-12-26 15:35:48 139669935208128 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-26 15:35:48 139669935208128 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-26 15:35:48 139669935208128 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-26 15:35:48 139669935208128 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+[ERROR 2026-12-26 15:35:48 139669935208128 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+[ERROR 2026-12-26 15:35:48 139669935208128 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+ZG-GC cand seg=0 phys=2 live=0 g=1.000 eff=inf
+ZG-GC drop seg=0
+[ WARN 2026-12-26 15:35:54 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpYTuYuC/w/fragments_dd4e/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:35:54 139669935208128 segment.cc:5964] Index file[/tmp/.tmpYTuYuC/w/fragments_dd4e/0/embedding.index.3.proxima] already exists (possible crash residue); cleaning and overwriting.
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+[ WARN 2026-12-26 15:36:25 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpMaRaRL/storage/files/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:25 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpMaRaRL/storage/fragments_438e/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:25 139669935208128 segment.cc:5964] Index file[/tmp/.tmpMaRaRL/storage/fragments_438e/0/embedding.index.3.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:25 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpMaRaRL/storage/entities/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ZG-GC cand seg=0 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC cand seg=1 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC cand seg=2 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=3 live_docs=3 output_target=10
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ZG-GC cand seg=0 phys=1 live=0 g=1.000 eff=inf
+ZG-GC cand seg=1 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=1 live_docs=1 output_target=10
+ZG-GC drop seg=0
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=10
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpxOhYZ1/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpxOhYZ1/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpxOhYZ1/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:5964] Index file[/tmp/.tmpxOhYZ1/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpHsMCmT/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpHsMCmT/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpHsMCmT/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:43 139669935208128 segment.cc:5964] Index file[/tmp/.tmpHsMCmT/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpInVQQD/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpInVQQD/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpInVQQD/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:5964] Index file[/tmp/.tmpInVQQD/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpt25ynQ/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpt25ynQ/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpt25ynQ/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:44 139669935208128 segment.cc:5964] Index file[/tmp/.tmpt25ynQ/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:45 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpTjMoN9/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:45 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpTjMoN9/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:45 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmpTjMoN9/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:45 139669935208128 segment.cc:5964] Index file[/tmp/.tmpTjMoN9/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:46 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmp1WcKpi/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:46 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmp1WcKpi/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:46 139669935208128 segment.cc:6086] ForwardBlock file[/tmp/.tmp1WcKpi/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 15:36:46 139669935208128 segment.cc:5964] Index file[/tmp/.tmp1WcKpi/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+   2620961:
+   2620961:	calling fini:  [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/libzvec_c_api.so [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/libstdc++.so.6 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/libm.so.6 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/libdl.so.2 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/librt.so.1 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /usr/lib/libc.so.6 [0]
+   2620961:
+   2620961:
+   2620961:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2620961:
+error: test failed, to rerun pass `-p zg-engine --lib`
+   2618202:
+   2618202:	calling fini:  [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /usr/lib/libdl.so.2 [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /usr/lib/librt.so.1 [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /usr/lib/libpthread.so.0 [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /usr/lib/libm.so.6 [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /usr/lib/libc.so.6 [0]
+   2618202:
+   2618202:
+   2618202:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2618202:

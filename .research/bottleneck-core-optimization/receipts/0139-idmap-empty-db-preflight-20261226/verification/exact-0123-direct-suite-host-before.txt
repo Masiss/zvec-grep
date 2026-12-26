@@ -1,0 +1,43 @@
+started=2026-12-26T15:42:38+07:00
+bin=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+sdk=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk
+70a720486c9912903a5e3ddbcbca03c330b8d3814ed23ae3b5d91eaa9abe6b4a  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+4404788131a018ed302c8c431366ac77b81e8020a95661006bd1dd28f80c5fc9  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+bf99926de2ce739d3fdccc4a551d97d64aac6e968589aaad9dc4ac8d143b519a  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libcrypto.so.1.1
+ 15:42:39 up 6 days,  3:10,  1 user,  load average: 2.70, 2.99, 5.44
+2.70 2.99 5.44 3/1474 2755447
+some avg10=0.00 avg60=0.00 avg300=0.16 total=2578958056
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.03 total=2781372205
+full avg10=0.00 avg60=0.00 avg300=0.00 total=2439228827
+some avg10=0.00 avg60=0.00 avg300=0.02 total=385894621
+full avg10=0.00 avg60=0.00 avg300=0.00 total=354035920
+MemTotal:       16050336 kB
+MemAvailable:   10723064 kB
+SwapTotal:      24802296 kB
+SwapFree:       17999560 kB
+    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND
+3992100 3991981 Sl    240213  106  1.8 294652 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+2722770 2161952 Sl       179 99.7  0.4 67648 core_grammar_qu /home/masis/src/code-outline/target/debug/deps/core_grammar_qualification-c5e32b6360640229 --test-threads=1
+3042252 3528475 Sl+    67121  3.2  0.7 123072 pi             pi
+3072301   70842 Sl+   227129  2.9  3.0 491904 pi             pi
+   2004    1936 Sl+   529787  2.6  0.1 26760 Hyprland        Hyprland --watchdog-fd 5
+3009856 2905103 Sl+    18511  2.5  1.9 312852 pi             pi
+ 422774       1 Sl     80968  1.7  0.1 29080 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+   4801    1916 Ssl   529765  0.9  0.0 12544 pipewire-pulse  /usr/bin/pipewire-pulse
+  70817       1 Ssl   528811  0.9  0.0 15872 herdr           /home/masis/.local/bin/herdr server
+   2395    1916 Ssl   529784  0.8  0.0  9192 pipewire        /usr/bin/pipewire
+1777715 1777705 Ssl     4552  0.6  0.3 51816 nvim            nvim --embed
+    169       2 S     529806  0.3  0.0     0 kswapd0         [kswapd0]
+ 737163  737011 Sl+   521204  0.3  0.0  6664 herdr           herdr
+    723       1 Ssl   529801  0.3  1.3 220056 warp-svc       /usr/bin/warp-svc
+ 736976    2004 Sl+   521206  0.3  0.1 21012 kitty           kitty
+   1483    1416 Ssl   529796  0.3  0.0  9012 Orthanc         Orthanc /tmp/orthanc.json
+   2396    1916 Ssl   529784  0.2  0.0 12840 wireplumber     /usr/bin/wireplumber
+  56101       1 Ssl   450933  0.2  0.5 94632 opencode        /home/masis/.opencode/bin/opencode serve --service
+ 422858  422857 Sl     80968  0.2  0.0  8780 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34
+    574       2 S     529803  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]
+   2235    1916 Ssl   529785  0.2  0.1 27616 xdg-desktop-por /usr/lib/xdg-desktop-portal
+     17       2 I     529807  0.1  0.0     0 rcu_preempt     [rcu_preempt]
+1783100 1777715 Ssl     4533  0.1  0.0  3408 rust-analyzer   rust-analyzer
+   1476    1400 Ssl   529796  0.1  0.0  3276 dbx-web         dbx-web

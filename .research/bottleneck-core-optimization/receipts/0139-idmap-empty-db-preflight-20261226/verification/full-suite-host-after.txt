@@ -1,0 +1,41 @@
+some avg10=0.00 avg60=0.00 avg300=0.87 total=2479448790
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.02 avg300=0.03 total=2753719664
+full avg10=0.00 avg60=0.02 avg300=0.00 total=2422818055
+some avg10=0.00 avg60=0.00 avg300=0.05 total=358348163
+full avg10=0.00 avg60=0.00 avg300=0.04 total=335476791
+    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND
+3992100 3991981 Sl    2-17:54:26  106  1.7 287500 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep
+2057254 2057251 R          01:56 91.1  0.3 62304 target/debug/m32_inspect
+2039266    2004 Sl+     07:44:40  9.6  2.7 440136 /opt/zen-browser-bin/zen-bin
+ 216568 2039434 Sl+     02:20:34  7.3  4.4 708316 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dca65160-8876-4666-8b02-3dedd0b1c03e} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 20 tab
+2604841 2039434 Sl+     04:52:48  7.0  1.9 319336 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {f8eea584-928e-44fe-9fc2-bb3d4f7da93e} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 13 tab
+3042252 3528475 Sl+     17:49:34  3.2  1.7 275412 pi
+ 491151 2039434 Sl+     01:57:05  3.1  3.4 552016 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c2f3b5a7-0b45-4ff7-b2db-d651da308c53} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab
+3072301   70842 Sl+   2-14:16:21  2.9  2.9 480340 pi
+   2004    1936 Sl+   6-02:20:40  2.6  0.3 57192 Hyprland --watchdog-fd 5
+2041779 2039434 Sl+     07:44:28  2.5  4.4 711588 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55990 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dc34c5b4-0945-414c-9aab-dfab64bba419} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab
+3009856 2905103 Rl+     04:19:24  2.3  1.9 309580 pi
+2039736 2039434 Sl+     07:44:37  2.1  3.6 579588 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37798 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {8e63b35c-5841-4715-99f7-78e948194bfb} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 6 tab
+ 422774       1 Sl      21:40:21  1.6  0.1 28120 /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon
+2039884 2039434 Sl+     07:44:37  1.2  0.7 126648 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c44a82cf-7047-4c93-960d-bb858c31f5e1} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab
+   4801    1916 SLsl  6-02:20:18  0.9  0.1 20868 /usr/bin/pipewire-pulse
+  70817       1 Ssl   6-02:04:24  0.9  0.0 14340 /home/masis/.local/bin/herdr server
+2039475 2039434 Sl+     07:44:38  0.8  0.1 18344 /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {bb291917-f915-4528-b14e-10168485048a} -parentPid 2039266 -appDir /opt/zen-browser-bin/browser 3 rdd
+   2395    1916 Ssl   6-02:20:37  0.8  0.0  8632 /usr/bin/pipewire
+1777715 1777705 Ssl        26:45  0.6  0.2 48028 nvim --embed
+1783100 1777715 Ssl        26:25  0.4  0.0  4452 rust-analyzer
+    169       2 S     6-02:20:59  0.3  0.0     0 [kswapd0]
+2039701 2039434 Sl+     07:44:38  0.3  2.2 364760 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37798 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {1fe2d0ce-80b6-458c-8185-87856f9b432b} -parentPid 2039266 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 5 tab
+ 737163  737011 Sl+   5-23:57:36  0.3  0.0  6504 herdr
+    723       1 Ssl   6-02:20:54  0.3  1.2 208592 /usr/bin/warp-svc
+ 736976    2004 Sl+   5-23:57:39  0.3  0.1 20124 kitty
+   1483    1416 Ssl   6-02:20:48  0.3  0.0  8984 Orthanc /tmp/orthanc.json
+2039946 2039434 Sl+     07:44:37  0.3  0.0 13676 /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -sandboxingKind 0 -prefsHandle 0:65167 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {8dd2baca-30a1-4453-af2c-fea9a7274f62} -parentPid 2039266 -appDir /opt/zen-browser-bin/browser 8 utility
+   2396    1916 Ssl   6-02:20:37  0.2  0.0 12508 /usr/bin/wireplumber
+  56101       1 Ssl   5-04:26:26  0.2  0.5 86368 /home/masis/.opencode/bin/opencode serve --service
+ 422858  422857 Sl      21:40:21  0.2  0.0  8380 /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34
+    574       2 S     6-02:20:55  0.2  0.0     0 [irq/183-SYNA32C0:00]
+   2235    1916 Ssl   6-02:20:37  0.2  0.1 27512 /usr/lib/xdg-desktop-portal
+1650617       2 I          36:26  0.2  0.0     0 [kworker/u81:16-kcryptd-253:0-1]
+1654192       2 I          36:18  0.1  0.0     0 [kworker/u81:30-events_unbound]

@@ -1,0 +1,50 @@
+{
+  "side": "candidate-0123",
+  "phase": "after-initial-large-4300",
+  "time_unix": 1798274683.0122674,
+  "loadavg": "2.70 2.93 5.12 3/1602 2837673",
+  "pressure": {
+    "cpu": "some avg10=0.00 avg60=0.00 avg300=0.09 total=2579167400\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=0.09 avg60=0.02 avg300=0.01 total=2781536779\nfull avg10=0.09 avg60=0.02 avg300=0.00 total=2439384504",
+    "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=385925219\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=354066447"
+  },
+  "meminfo": {
+    "MemTotal": "16050336 kB",
+    "MemAvailable": "10689396 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "18001188 kB"
+  },
+  "top_processes": [
+    "    PID    PPID STAT ELAPSED %CPU %MEM   RSS COMMAND         COMMAND",
+    "2836280 2836257 Sl         5  182  1.9 317780 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair/app-home-candidate-0123-initial-large-4300",
+    "3992100 3991981 Sl    240337  106  1.8 294668 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+    "2722770 2161952 Sl       303 99.7  0.4 68100 core_grammar_qu /home/masis/src/code-outline/target/debug/deps/core_grammar_qualification-c5e32b6360640229 --test-threads=1",
+    "2836170 3072301 Ss         8 18.5  0.3 59824 python3         python3 .research/bottleneck-core-optimization/receipts/0140-idmap-preflight-component-pair-20261226/run-0140-component-pair.py",
+    "3042252 3528475 Sl+    67245  3.2  0.7 122200 pi             pi",
+    "3072301   70842 Sl+   227252  2.9  3.0 481996 pi             pi",
+    "   2004    1936 Sl+   529911  2.6  0.1 26760 Hyprland        Hyprland --watchdog-fd 5",
+    "3009856 2905103 Sl+    18635  2.5  2.0 322656 pi             pi",
+    " 422774       1 Sl     81092  1.7  0.1 29076 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon",
+    "   4801    1916 Ssl   529889  0.9  0.0 12544 pipewire-pulse  /usr/bin/pipewire-pulse",
+    "  70817       1 Ssl   528935  0.9  0.0 15748 herdr           /home/masis/.local/bin/herdr server",
+    "   2395    1916 Ssl   529908  0.8  0.0  9188 pipewire        /usr/bin/pipewire",
+    "1777715 1777705 Ssl     4676  0.6  0.3 51816 nvim            nvim --embed",
+    "    169       2 S     529930  0.3  0.0     0 kswapd0         [kswapd0]",
+    " 737163  737011 Sl+   521328  0.3  0.0  6616 herdr           herdr",
+    "    723       1 Ssl   529925  0.3  1.3 220500 warp-svc       /usr/bin/warp-svc",
+    "2836257 2836170 Sl         5  0.3  0.2 41692 zg              /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/release/zg --server --stdio --listen 127.0.0.1:47321 --mcp-toolset full --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair/app-home-candidate-0123-initial-large-4300",
+    " 736976    2004 Sl+   521330  0.3  0.1 21012 kitty           kitty",
+    "   1483    1416 Ssl   529919  0.3  0.0  8984 Orthanc         Orthanc /tmp/orthanc.json",
+    "   2396    1916 Ssl   529908  0.2  0.0 12836 wireplumber     /usr/bin/wireplumber",
+    "  56101       1 Ssl   451057  0.2  0.5 94656 opencode        /home/masis/.opencode/bin/opencode serve --service",
+    " 422858  422857 Sl     81092  0.2  0.0  8780 glycin-svg      /usr/lib/glycin-loaders/2+/glycin-svg --dbus-fd 34",
+    "    574       2 S     529926  0.2  0.0     0 irq/183-SYNA32C [irq/183-SYNA32C0:00]",
+    "   2235    1916 Ssl   529909  0.2  0.1 27616 xdg-desktop-por /usr/lib/xdg-desktop-portal",
+    "     17       2 I     529931  0.1  0.0     0 rcu_preempt     [rcu_preempt]",
+    "   1476    1400 Ssl   529919  0.1  0.0  3232 dbx-web         dbx-web",
+    "1783100 1777715 Ssl     4657  0.1  0.0  3408 rust-analyzer   rust-analyzer",
+    "1654192       2 I       5250  0.1  0.0     0 kworker/u81:30- [kworker/u81:30-kcryptd-253:0-1]",
+    "2836173       2 I          8  0.1  0.0     0 kworker/u81:4-k [kworker/u81:4-kcryptd-253:0-1]",
+    "1334634       2 I       5843  0.1  0.0     0 kworker/u81:0-e [kworker/u81:0-events_unbound]"
+  ]
+}

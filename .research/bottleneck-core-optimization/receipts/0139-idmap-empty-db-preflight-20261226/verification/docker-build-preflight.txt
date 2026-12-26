@@ -1,0 +1,4 @@
+pre-clean-partial-build-bytes=814834674
+image_id=sha256:ab3eaf057626627b0da43b4b663a24ccb9fbce2024bf048d99b15bf69d75ac4e
+partial_build_removed=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native
+host_disk_before=25091239936

@@ -1,0 +1,7 @@
+started=2026-12-26T14:52:18+07:00
+bin=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+sdk=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib
+testbin_sha256=24a36e846317330c53d6864e524e6296812105df3565131f65cf13dd4d791790  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+candidate_sha256=3ffebbaafc3b14d959541fbbc7bad5ff2d5e2b572dd4bba9192c28b985aa55b0  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so
+resolved_zvec=	libzvec_c_api.so => /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so (0x00007f4004600000)
+host_before= 14:52:18 up 6 days,  2:19,  1 user,  load average: 3.83, 4.61, 5.83

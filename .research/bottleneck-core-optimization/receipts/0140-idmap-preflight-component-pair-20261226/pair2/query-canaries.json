@@ -1,0 +1,68 @@
+{
+  "candidate-0123": {
+    "ok": true,
+    "workspace": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/workspace-candidate-0123",
+    "native_sdk_mapping": [
+      "7f3574800000-7f3574993000 r--p 00000000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so",
+      "7f3574993000-7f35766ab000 r-xp 00193000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so",
+      "7f35766ab000-7f3576c52000 r--p 01eab000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so",
+      "7f3576c52000-7f3576d1d000 r--p 02451000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so",
+      "7f3576d1d000-7f3576d23000 rw-p 0251c000 00:26 132162070                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so"
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "freshness: fresh\n#1 incremental-diagnostic-0140.md:1-4\nheading: Incremental diagnostic 0140\nheading_level: 1\n  1: # Incremental diagnostic 0140\n  2: \n  3: This synthetic record verifies the subsequent write after a clean daemon restart.\n  4: Its contents are generated for this receipt and do not come from user or canonical data.\n"
+          }
+        ],
+        "isError": false,
+        "_meta": {
+          "zvecGrepObservability": {
+            "capability": 1,
+            "enabled": true,
+            "mode": "runtime",
+            "capture": "metadata",
+            "home": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/app-home-candidate-0123-incremental-add-after-restart/observability"
+          }
+        }
+      }
+    }
+  },
+  "baseline-0122": {
+    "ok": true,
+    "workspace": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/workspace-baseline-0122",
+    "native_sdk_mapping": [
+      "7f8292c00000-7f8292d93000 r--p 00000000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+      "7f8292d93000-7f8294aaf000 r-xp 00193000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+      "7f8294aaf000-7f8295057000 r--p 01eaf000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+      "7f8295057000-7f8295122000 r--p 02456000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+      "7f8295122000-7f8295128000 rw-p 02521000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so"
+    ],
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "freshness: fresh\n#1 incremental-diagnostic-0140.md:1-4\nheading: Incremental diagnostic 0140\nheading_level: 1\n  1: # Incremental diagnostic 0140\n  2: \n  3: This synthetic record verifies the subsequent write after a clean daemon restart.\n  4: Its contents are generated for this receipt and do not come from user or canonical data.\n"
+          }
+        ],
+        "isError": false,
+        "_meta": {
+          "zvecGrepObservability": {
+            "capability": 1,
+            "enabled": true,
+            "mode": "runtime",
+            "capture": "metadata",
+            "home": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-component-pair-2/app-home-baseline-0122-incremental-add-after-restart/observability"
+          }
+        }
+      }
+    }
+  }
+}

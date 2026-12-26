@@ -1,0 +1,297 @@
+   2065768:	find library=libzvec_c_api.so [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so
+   2065768:
+   2065768:	find library=libstdc++.so.6 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libstdc++.so.6
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libstdc++.so.6
+   2065768:
+   2065768:	find library=libgcc_s.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libgcc_s.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libgcc_s.so.1
+   2065768:
+   2065768:	find library=libm.so.6 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libm.so.6
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libm.so.6
+   2065768:
+   2065768:	find library=libc.so.6 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libc.so.6
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libc.so.6
+   2065768:
+   2065768:	find library=libcrypto.so.3 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v3/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v2/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v3/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v2/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libcrypto.so.3
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libcrypto.so.3
+   2065768:
+   2065768:	find library=librt.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/librt.so.1
+   2065768:	    (no such file)
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/librt.so.1
+   2065768:	    (no such file)
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/librt.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/librt.so.1
+   2065768:
+   2065768:	find library=libz.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libz.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libz.so.1
+   2065768:
+   2065768:	find library=libbrotlienc.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libbrotlienc.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libbrotlienc.so.1
+   2065768:
+   2065768:	find library=libbrotlidec.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libbrotlidec.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libbrotlidec.so.1
+   2065768:
+   2065768:	find library=libzstd.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzstd.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libzstd.so.1
+   2065768:
+   2065768:	find library=libbrotlicommon.so.1 [0]; searching
+   2065768:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2065768:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libbrotlicommon.so.1
+   2065768:	    (no such file)
+   2065768:	 search cache=/etc/ld.so.cache
+   2065768:	  trying file=/usr/lib/libbrotlicommon.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /lib64/ld-linux-x86-64.so.2
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libc.so.6
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libbrotlicommon.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libzstd.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libbrotlidec.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libm.so.6
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libbrotlienc.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libz.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/librt.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libcrypto.so.3
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libgcc_s.so.1
+   2065768:
+   2065768:
+   2065768:	calling init: /usr/lib/libstdc++.so.6
+   2065768:
+   2065768:
+   2065768:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so
+   2065768:
+   2065768:
+   2065768:	initialize program: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+   2065768:
+   2065768:
+   2065768:	transferring control: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+   2065768:
+   2068369:	find library=libc.so.6 [0]; searching
+   2068369:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2068369:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+   2068369:	    (no such file)
+   2068369:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+   2068369:	    (no such file)
+   2068369:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libc.so.6
+   2068369:	    (no such file)
+   2068369:	 search cache=/etc/ld.so.cache
+   2068369:	  trying file=/usr/lib/libc.so.6
+   2068369:
+   2068369:
+   2068369:	calling init: /lib64/ld-linux-x86-64.so.2
+   2068369:
+   2068369:
+   2068369:	calling init: /usr/lib/libc.so.6
+   2068369:
+   2068369:
+   2068369:	initialize program: touch
+   2068369:
+   2068369:
+   2068369:	transferring control: touch
+   2068369:
+   2068370:	find library=libc.so.6 [0]; searching
+   2068370:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2068370:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3/libc.so.6
+   2068370:	    (no such file)
+   2068370:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2/libc.so.6
+   2068370:	    (no such file)
+   2068370:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libc.so.6
+   2068370:	    (no such file)
+   2068370:	 search cache=/etc/ld.so.cache
+   2068370:	  trying file=/usr/lib/libc.so.6
+   2068370:
+   2068370:
+   2068370:	calling init: /lib64/ld-linux-x86-64.so.2
+   2068370:
+   2068370:
+   2068370:	calling init: /usr/lib/libc.so.6
+   2068370:
+   2068370:
+   2068370:	initialize program: touch
+   2068370:
+   2068370:
+   2068370:	transferring control: touch
+   2068370:
+[ERROR 2026-12-26 14:52:34 139691202414272 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-26 14:52:34 139691202414272 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-26 14:52:34 139691202414272 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE 'main%']
+[ERROR 2026-12-26 14:52:34 139691202414272 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+[ERROR 2026-12-26 14:52:34 139691202414272 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+[ERROR 2026-12-26 14:52:34 139691202414272 sqlengine_impl.cc:303] parse filter failed. reason:[syntax error [1 14 no viable alternative at input 'file_nameNOTLIKE']] filter:[file_name NOT LIKE '%.rs']
+ZG-GC cand seg=0 phys=2 live=0 g=1.000 eff=inf
+ZG-GC drop seg=0
+[ WARN 2026-12-26 14:52:40 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpEJ6OVh/w/fragments_dd4e/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:52:40 139691202414272 segment.cc:5952] Index file[/tmp/.tmpEJ6OVh/w/fragments_dd4e/0/embedding.index.3.proxima] already exists (possible crash residue); cleaning and overwriting.
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+[ WARN 2026-12-26 14:53:09 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmplhzUvc/storage/files/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:09 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmplhzUvc/storage/fragments_438e/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:09 139691202414272 segment.cc:5952] Index file[/tmp/.tmplhzUvc/storage/fragments_438e/0/embedding.index.3.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:09 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmplhzUvc/storage/entities/0/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ZG-GC cand seg=0 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC cand seg=1 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC cand seg=2 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=3 live_docs=3 output_target=10
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=65536
+ZG-GC cand seg=0 phys=1 live=0 g=1.000 eff=inf
+ZG-GC cand seg=1 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=1 live_docs=1 output_target=10
+ZG-GC drop seg=0
+ZG-GC cand seg=0 phys=2 live=1 g=0.500 eff=1.00
+ZG-GC compact segments=1 live_docs=1 output_target=10
+ZG-GC cand seg=2 phys=1 live=1 g=0.000 eff=0.00
+ZG-GC compact segments=1 live_docs=1 output_target=10
+[ WARN 2026-12-26 14:53:23 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmp0fhFYe/storage/files/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:28 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpc5uVC3/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:28 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpc5uVC3/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:28 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpc5uVC3/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:28 139691202414272 segment.cc:5952] Index file[/tmp/.tmpc5uVC3/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpJKCgDF/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpJKCgDF/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpJKCgDF/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:5952] Index file[/tmp/.tmpJKCgDF/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpiJjeOG/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpiJjeOG/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpiJjeOG/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:29 139691202414272 segment.cc:5952] Index file[/tmp/.tmpiJjeOG/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpYcFxsa/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpYcFxsa/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpYcFxsa/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:5952] Index file[/tmp/.tmpYcFxsa/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpC3tYoD/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpC3tYoD/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpC3tYoD/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:30 139691202414272 segment.cc:5952] Index file[/tmp/.tmpC3tYoD/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:31 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpFxE7nt/.zvec-grep/index/files/2/scalar.0.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:31 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpFxE7nt/.zvec-grep/index/entities/0/scalar.2.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:31 139691202414272 segment.cc:6074] ForwardBlock file[/tmp/.tmpFxE7nt/.zvec-grep/index/fragments_58ba/0/scalar.4.ipc] already exists (possible crash residue); cleaning and overwriting.
+[ WARN 2026-12-26 14:53:31 139691202414272 segment.cc:5952] Index file[/tmp/.tmpFxE7nt/.zvec-grep/index/fragments_58ba/0/embedding.index.5.proxima] already exists (possible crash residue); cleaning and overwriting.
+   2065768:
+   2065768:	calling fini:  [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libstdc++.so.6 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libcrypto.so.3 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/librt.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libz.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libbrotlienc.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libm.so.6 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libbrotlidec.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libzstd.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libbrotlicommon.so.1 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /usr/lib/libc.so.6 [0]
+   2065768:
+   2065768:
+   2065768:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2065768:

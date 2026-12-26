@@ -1,0 +1,604 @@
+container_compiler=g++-10 (Ubuntu 10.5.0-1ubuntu1~20.04) 10.5.0
+container_openssl=OpenSSL 1.1.1f  31 Mar 2020
+cached_boost=file:///home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round63-native-finalize-profile-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.88.0-cmake.tar.gz
+-- PROJECT_ROOT_DIR = /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source
+CMake Warning at cmake/version.cmake:95 (message):
+  Could not determine the zvec version from git (got ''), likely a shallow
+  clone, a source tarball without .git, or git is not installed.  Continuing
+  with dummy version v0.0.0.  Fetch tags (git fetch --tags) or pass
+  -DOVERRIDE_GIT_DESCRIBE=vX.Y.Z to build with a correct version.
+Call Stack (most recent call first):
+  CMakeLists.txt:101 (include)
+
+
+-- zvec version: v0.0.0 (0.0.0)
+-- best compiler march, sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- BUILD_ZVEC_SHARED:ON
+-- BUILD_ZVEC_AILEGO_SHARED:ON
+-- BUILD_ZVEC_CORE_SHARED:ON
+-- BUILD_PYTHON_BINDINGS:OFF
+-- BUILD_C_BINDINGS:ON
+-- BUILD_TOOLS:ON
+-- BUILD_CPP_EXAMPLES:OFF
+-- RABITQ_SUPPORTED: ON
+-- DISKANN_SUPPORTED: ON
+-- USE_OSS_MIRROR:OFF
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googlemock/CMakeLists.txt:45 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:56 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Warning (dev) at thirdparty/googletest/googletest-1.10.0/googletest/cmake/internal_utils.cmake:243 (find_package):
+  Policy CMP0148 is not set: The FindPythonInterp and FindPythonLibs modules
+  are removed.  Run "cmake --help-policy CMP0148" for policy details.  Use
+  the cmake_policy command to set the policy and suppress this warning.
+
+Call Stack (most recent call first):
+  thirdparty/googletest/googletest-1.10.0/googletest/CMakeLists.txt:91 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Deprecation Warning at thirdparty/gflags/gflags-2.2.2/CMakeLists.txt:73 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at thirdparty/glog/glog-0.5.0/cmake/GetCacheVariables.cmake:2 (cmake_policy):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  thirdparty/glog/glog-0.5.0/CMakeLists.txt:65 (include)
+
+
+-- Could NOT find GTest (missing: GTEST_LIBRARY GTEST_MAIN_LIBRARY)
+CMake Deprecation Warning at thirdparty/yaml-cpp/yaml-cpp-0.6.3/CMakeLists.txt:5 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Building without demo. To enable demo build use: -DWITH_DEMO=True
+CMake Deprecation Warning at thirdparty/antlr/antlr4/runtime/Cpp/CMakeLists.txt:2 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Output libraries to /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+-- Could NOT find uring (missing: uring_LIBRARIES uring_INCLUDE_DIR)
+-- Enabling RTTI in all builds
+-- ROCKSDB_PLUGINS:
+-- ROCKSDB PLUGINS TO BUILD
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+fatal: detected dubious ownership in repository at '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/rocksdb/rocksdb-8.1.1
+-- JNI library is disabled
+-- best compiler march - sse: -march=corei7, avx2: -march=core-avx2, avx512: -march=icelake-server, avx512fp16: -march=icelake-server
+-- build diskann
+-- BUILD RABITQ
+-- Found static libraries: /usr/lib/gcc/x86_64-linux-gnu/10/libstdc++.a
+-- Using static libstdc++ and libgcc
+-- zvec_ailego_shared: Using static libstdc++ and libgcc
+-- zvec_core_shared: Using static libstdc++ and libgcc
+-- zvec_shared: Using static libstdc++ and libgcc
+-- Configuring done (1.3s)
+-- Generating done (0.3s)
+-- Build files have been written to: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native
+[0/2] Re-checking globbed directories...
+[1/862] cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/antlr/antlr4/runtime/Cpp/runtime && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E make_directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/external/usr/local/lib
+[2/862] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/math_batch/inner_product_distance_batch_impl_int8_avx512fp16.cc.o
+[3/862] Building CXX object src/ailego/CMakeFiles/zvec_ailego.dir/parallel/thread_pool.cc.o
+[4/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_picker_universal.cc.o
+[5/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_state.cc.o
+[6/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/sst_partitioner.cc.o
+[7/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_outputs.cc.o
+[8/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/compaction_service_job.cc.o
+[9/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/compaction/subcompaction_state.cc.o
+[10/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/convenience.cc.o
+[11/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_filesnapshot.cc.o
+[12/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/compacted_db_impl.cc.o
+[13/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_write.cc.o
+[14/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_compaction_flush.cc.o
+[15/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_files.cc.o
+[16/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_debug.cc.o
+[17/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl.cc.o
+[18/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_experimental.cc.o
+[19/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_readonly.cc.o
+[20/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_open.cc.o
+[21/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_info_dumper.cc.o
+[22/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/dbformat.cc.o
+[23/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_impl/db_impl_secondary.cc.o
+[24/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/db_iter.cc.o
+[25/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/error_handler.cc.o
+[26/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/event_helpers.cc.o
+[27/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/experimental.cc.o
+[28/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/file_indexer.cc.o
+[29/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/external_sst_file_ingestion_job.cc.o
+[30/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/flush_scheduler.cc.o
+[31/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/flush_job.cc.o
+[32/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/forward_iterator.cc.o
+[33/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/import_column_family_job.cc.o
+[34/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/logs_with_prep_tracker.cc.o
+[35/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/log_reader.cc.o
+[36/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/malloc_stats.cc.o
+[37/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/log_writer.cc.o
+[38/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/internal_stats.cc.o
+[39/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/memtable.cc.o
+[40/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/merge_operator.cc.o
+[41/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/memtable_list.cc.o
+[42/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/output_validator.cc.o
+[43/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/merge_helper.cc.o
+[44/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/periodic_task_scheduler.cc.o
+[45/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/range_tombstone_fragmenter.cc.o
+[46/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/range_del_aggregator.cc.o
+[47/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/snapshot_impl.cc.o
+[48/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/seqno_to_time_mapping.cc.o
+[49/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/table_properties_collector.cc.o
+[50/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/repair.cc.o
+[51/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/table_cache.cc.o
+[52/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/trim_history_scheduler.cc.o
+[53/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/transaction_log_impl.cc.o
+[54/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/version_builder.cc.o
+[55/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/version_edit.cc.o
+[56/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/wal_edit.cc.o
+[57/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/version_edit_handler.cc.o
+[58/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/wide/wide_column_serialization.cc.o
+[59/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/wide/wide_columns.cc.o
+[60/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/wal_manager.cc.o
+[61/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/write_batch_base.cc.o
+[62/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/write_controller.cc.o
+[63/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/write_stall_stats.cc.o
+[64/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/write_batch.cc.o
+[65/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/write_thread.cc.o
+[66/862] Performing configure step for 'ARROW.BUILD'
+FAILED: thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure
+cd /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -P /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-Release.cmake && /usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake -E touch /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-Release.cmake:37 (message):
+  Command failed: 1
+
+   'env' '/usr/local/lib/python3.8/dist-packages/cmake/data/bin/cmake' '-DCMAKE_C_COMPILER=/usr/bin/gcc-10' '-DCMAKE_CXX_COMPILER=/usr/bin/g++-10' '-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections' '-DCMAKE_CXX_FLAGS=-ffunction-sections -fdata-sections' '-DCMAKE_BUILD_TYPE=Release' '-DCMAKE_DEBUG_POSTFIX=' '-DARROW_BUILD_SHARED=OFF' '-DARROW_ACERO=ON' '-DARROW_FILESYSTEM=ON' '-DARROW_DATASET=OFF' '-DARROW_PARQUET=ON' '-DARROW_COMPUTE=ON' '-DARROW_WITH_ZLIB=OFF' '-DARROW_DEPENDENCY_SOURCE=BUNDLED' '-DARROW_MIMALLOC=OFF' '-DCMAKE_INSTALL_LIBDIR=lib' '/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0/cpp'
+
+  See also
+
+    /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-*.log
+
+
+-- stdout output is:
+-- Building using CMake version: 3.31.6
+-- Arrow version: 21.0.0 (full: '21.0.0')
+-- Arrow SO version: 2100 (full: 2100.0.0)
+-- clang-tidy 14 not found
+-- clang-format 14 not found
+-- Could NOT find ClangTools (missing: CLANG_FORMAT_BIN CLANG_TIDY_BIN)
+-- infer not found
+-- Using ccache: /usr/bin/ccache
+-- System processor: x86_64
+-- Arrow build warning level: PRODUCTION
+-- Using ld linker
+-- Build Type: Release
+-- Using BUNDLED approach to find dependencies
+-- ARROW_ABSL_BUILD_VERSION: 20211102.0
+-- ARROW_ABSL_BUILD_SHA256_CHECKSUM: dcf71b9cba8dc0ca9940c4b316a0c796be8fab42b070bb6b7cab62b48f0e66c4
+-- ARROW_AWS_C_AUTH_BUILD_VERSION: v0.9.0
+-- ARROW_AWS_C_AUTH_BUILD_SHA256_CHECKSUM: aa6e98864fefb95c249c100da4ae7aed36ba13a8a91415791ec6fad20bec0427
+-- ARROW_AWS_C_CAL_BUILD_VERSION: v0.9.2
+-- ARROW_AWS_C_CAL_BUILD_SHA256_CHECKSUM: f9f3bc6a069e2efe25fcdf73e4d2b16b5608c327d2eb57c8f7a8524e9e1fcad0
+-- ARROW_AWS_C_COMMON_BUILD_VERSION: v0.12.3
+-- ARROW_AWS_C_COMMON_BUILD_SHA256_CHECKSUM: a4e7ac6c6f840cb6ab56b8ee0bcd94a61c59d68ca42570bca518432da4c94273
+-- ARROW_AWS_C_COMPRESSION_BUILD_VERSION: v0.3.1
+-- ARROW_AWS_C_COMPRESSION_BUILD_SHA256_CHECKSUM: d89fca17a37de762dc34f332d2da402343078da8dbd2224c46a11a88adddf754
+-- ARROW_AWS_C_EVENT_STREAM_BUILD_VERSION: v0.5.4
+-- ARROW_AWS_C_EVENT_STREAM_BUILD_SHA256_CHECKSUM: cef8b78e362836d15514110fb43a0a0c7a86b0a210d5fe25fd248a82027a7272
+-- ARROW_AWS_C_HTTP_BUILD_VERSION: v0.10.2
+-- ARROW_AWS_C_HTTP_BUILD_SHA256_CHECKSUM: 048d9d683459ade363fd7cc448c2b6329c78f67a2a0c0cb61c16de4634a2fc6b
+-- ARROW_AWS_C_IO_BUILD_VERSION: v0.19.1
+-- ARROW_AWS_C_IO_BUILD_SHA256_CHECKSUM: f2fea0c066924f7fe3c2b1c7b2fa9be640f5b16a6514854226330e63a1faacd0
+-- ARROW_AWS_C_MQTT_BUILD_VERSION: v0.13.1
+-- ARROW_AWS_C_MQTT_BUILD_SHA256_CHECKSUM: c54d02c1e46f55bae8d5e6f9c4b0d78d84c1c9d9ac16ba8d78c3361edcd8b5bb
+-- ARROW_AWS_C_S3_BUILD_VERSION: v0.8.1
+-- ARROW_AWS_C_S3_BUILD_SHA256_CHECKSUM: c8b09780691d2b94e50d101c68f01fa2d1c3debb0ff3aed313d93f0d3c9af663
+-- ARROW_AWS_C_SDKUTILS_BUILD_VERSION: v0.2.4
+-- ARROW_AWS_C_SDKUTILS_BUILD_SHA256_CHECKSUM: 493cbed4fa57e0d4622fcff044e11305eb4fc12445f32c8861025597939175fc
+-- ARROW_AWS_CHECKSUMS_BUILD_VERSION: v0.2.7
+-- ARROW_AWS_CHECKSUMS_BUILD_SHA256_CHECKSUM: 178e8398d98111f29150f7813a70c20ad97ab30be0de02525440355fe84ccb1d
+-- ARROW_AWS_CRT_CPP_BUILD_VERSION: v0.32.8
+-- ARROW_AWS_CRT_CPP_BUILD_SHA256_CHECKSUM: db44260452a0296341fb8e7b987e4c328f08f7829b9f1c740fed9c963e081e93
+-- ARROW_AWS_LC_BUILD_VERSION: v1.52.1
+-- ARROW_AWS_LC_BUILD_SHA256_CHECKSUM: fe552e3c3522f73afc3c30011745c431c633f7b4e25dcd7b38325f194a7b3b75
+-- ARROW_AWSSDK_BUILD_VERSION: 1.11.587
+-- ARROW_AWSSDK_BUILD_SHA256_CHECKSUM: b9944ba9905a68d6e53abb4f36ab2b3bd18ac88d8571647bb9f2b8026b76f8cd
+-- ARROW_AZURE_SDK_BUILD_VERSION: azure-identity_1.9.0
+-- ARROW_AZURE_SDK_BUILD_SHA256_CHECKSUM: 97065bfc971ac8df450853ce805f820f52b59457bd7556510186a1569502e4a1
+-- ARROW_BOOST_BUILD_VERSION: 1.88.0
+-- ARROW_BOOST_BUILD_SHA256_CHECKSUM: dcea50f40ba1ecfc448fdf886c0165cf3e525fef2c9e3e080b9804e8117b9694
+-- ARROW_BROTLI_BUILD_VERSION: v1.0.9
+-- ARROW_BROTLI_BUILD_SHA256_CHECKSUM: f9e8d81d0405ba66d181529af42a3354f838c939095ff99930da6aa9cdf6fe46
+-- ARROW_BZIP2_BUILD_VERSION: 1.0.8
+-- ARROW_BZIP2_BUILD_SHA256_CHECKSUM: ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
+-- ARROW_CARES_BUILD_VERSION: 1.17.2
+-- ARROW_CARES_BUILD_SHA256_CHECKSUM: 4803c844ce20ce510ef0eb83f8ea41fa24ecaae9d280c468c582d2bb25b3913d
+-- ARROW_CRC32C_BUILD_VERSION: 1.1.2
+-- ARROW_CRC32C_BUILD_SHA256_CHECKSUM: ac07840513072b7fcebda6e821068aa04889018f24e10e46181068fb214d7e56
+-- ARROW_GBENCHMARK_BUILD_VERSION: v1.8.3
+-- ARROW_GBENCHMARK_BUILD_SHA256_CHECKSUM: 6bc180a57d23d4d9515519f92b0c83d61b05b5bab188961f36ac7b06b0d9e9ce
+-- ARROW_GFLAGS_BUILD_VERSION: v2.2.2
+-- ARROW_GFLAGS_BUILD_SHA256_CHECKSUM: 34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf
+-- ARROW_GLOG_BUILD_VERSION: v0.5.0
+-- ARROW_GLOG_BUILD_SHA256_CHECKSUM: eede71f28371bf39aa69b45de23b329d37214016e2055269b3b5e7cfd40b59f5
+-- ARROW_GOOGLE_CLOUD_CPP_BUILD_VERSION: v2.22.0
+-- ARROW_GOOGLE_CLOUD_CPP_BUILD_SHA256_CHECKSUM: 0c68782e57959c82e0c81def805c01460a042c1aae0c2feee905acaa2a2dc9bf
+-- ARROW_GRPC_BUILD_VERSION: v1.46.3
+-- ARROW_GRPC_BUILD_SHA256_CHECKSUM: d6cbf22cb5007af71b61c6be316a79397469c58c82a942552a62e708bce60964
+-- ARROW_GTEST_BUILD_VERSION: 1.16.0
+-- ARROW_GTEST_BUILD_SHA256_CHECKSUM: 78c676fc63881529bf97bf9d45948d905a66833fbfa5318ea2cd7478cb98f399
+-- ARROW_JEMALLOC_BUILD_VERSION: 5.3.0
+-- ARROW_JEMALLOC_BUILD_SHA256_CHECKSUM: 2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa
+-- ARROW_LZ4_BUILD_VERSION: v1.10.0
+-- ARROW_LZ4_BUILD_SHA256_CHECKSUM: 537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
+-- ARROW_MIMALLOC_BUILD_VERSION: v2.2.4
+-- ARROW_MIMALLOC_BUILD_SHA256_CHECKSUM: 754a98de5e2912fddbeaf24830f982b4540992f1bab4a0a8796ee118e0752bda
+-- ARROW_NLOHMANN_JSON_BUILD_VERSION: v3.12.0
+-- ARROW_NLOHMANN_JSON_BUILD_SHA256_CHECKSUM: 4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
+-- ARROW_OPENTELEMETRY_BUILD_VERSION: v1.21.0
+-- ARROW_OPENTELEMETRY_BUILD_SHA256_CHECKSUM: 98e5546f577a11b52a57faed1f4cc60d8c1daa44760eba393f43eab5a8ec46a2
+-- ARROW_OPENTELEMETRY_PROTO_BUILD_VERSION: v1.7.0
+-- ARROW_OPENTELEMETRY_PROTO_BUILD_SHA256_CHECKSUM: 11330d850f5e24d34c4246bc8cb21fcd311e7565d219195713455a576bb11bed
+-- ARROW_ORC_BUILD_VERSION: 2.1.2
+-- ARROW_ORC_BUILD_SHA256_CHECKSUM: 55451e65dea6ed42afb39fe33a88f9dcea8928dca0a0c9c23ef5545587810b4c
+-- ARROW_PROTOBUF_BUILD_VERSION: v21.3
+-- ARROW_PROTOBUF_BUILD_SHA256_CHECKSUM: 2f723218f6cb709ae4cdc4fb5ed56a5951fc5d466f0128ce4c946b8c78c8c49f
+-- ARROW_RAPIDJSON_BUILD_VERSION: 232389d4f1012dddec4ef84861face2d2ba85709
+-- ARROW_RAPIDJSON_BUILD_SHA256_CHECKSUM: b9290a9a6d444c8e049bd589ab804e0ccf2b05dc5984a19ed5ae75d090064806
+-- ARROW_RE2_BUILD_VERSION: 2022-06-01
+-- ARROW_RE2_BUILD_SHA256_CHECKSUM: f89c61410a072e5cbcf8c27e3a778da7d6fd2f2b5b1445cd4f4508bee946ab0f
+-- ARROW_SNAPPY_BUILD_VERSION: 1.2.2
+-- ARROW_SNAPPY_BUILD_SHA256_CHECKSUM: 90f74bc1fbf78a6c56b3c4a082a05103b3a56bb17bca1a27e052ea11723292dc
+-- ARROW_SUBSTRAIT_BUILD_VERSION: v0.44.0
+-- ARROW_SUBSTRAIT_BUILD_SHA256_CHECKSUM: f989a862f694e7dbb695925ddb7c4ce06aa6c51aca945105c075139aed7e55a2
+-- ARROW_S2N_TLS_BUILD_VERSION: v1.5.21
+-- ARROW_S2N_TLS_BUILD_SHA256_CHECKSUM: 203d69d6f557f6ab303438ad186fca13fd2c60581b2cca6348a9fbee10d79995
+-- ARROW_THRIFT_BUILD_VERSION: 0.22.0
+-- ARROW_THRIFT_BUILD_SHA256_CHECKSUM: 794a0e455787960d9f27ab92c38e34da27e8deeda7a5db0e59dc64a00df8a1e5
+-- ARROW_UTF8PROC_BUILD_VERSION: v2.10.0
+-- ARROW_UTF8PROC_BUILD_SHA256_CHECKSUM: 6f4f1b639daa6dca9f80bc5db1233e9cbaa31a67790887106160b33ef743f136
+-- ARROW_XSIMD_BUILD_VERSION: 13.0.0
+-- ARROW_XSIMD_BUILD_SHA256_CHECKSUM: 8bdbbad0c3e7afa38d88d0d484d70a1671a1d8aefff03f4223ab2eb6a41110a3
+-- ARROW_ZLIB_BUILD_VERSION: 1.3.1
+-- ARROW_ZLIB_BUILD_SHA256_CHECKSUM: 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+-- ARROW_ZSTD_BUILD_VERSION: 1.5.7
+-- ARROW_ZSTD_BUILD_SHA256_CHECKSUM: eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+-- Boost: Building from source
+-- Boost: Boost: Release build, static libraries, MPI OFF, Python OFF, testing OFF
+-- Boost: Boost: libraries included: algorithm;crc;numeric/conversion;scope_exit;throw_exception;tokenizer;locale;thread;uuid
+-- Boost: Performing Test BOOST_ATOMIC_TARGET_X86
+-- Boost: Performing Test BOOST_ATOMIC_TARGET_X86 - Success
+-- Boost: Performing Test BOOST_ATOMIC_COMPILER_HAS_SSE2
+-- Boost: Performing Test BOOST_ATOMIC_COMPILER_HAS_SSE2 - Success
+-- Boost: Performing Test BOOST_ATOMIC_COMPILER_HAS_SSE41
+-- Boost: Performing Test BOOST_ATOMIC_COMPILER_HAS_SSE41 - Success
+-- Boost: Performing Test BOOST_CHARCONV_QUADMATH_FOUND
+-- Boost: Performing Test BOOST_CHARCONV_QUADMATH_FOUND - Failed
+-- Boost: Boost.Charconv: quadmath support OFF
+-- Boost: Performing Test Iconv_IS_BUILT_IN
+-- Boost: Performing Test Iconv_IS_BUILT_IN - Success
+-- Boost: Found Iconv: built in to C library
+-- Boost: Boost.Locale: iconv ON, ICU OFF, POSIX ON, std ON, winapi OFF
+-- Boost: Boost.Thread: threading API is pthread
+-- Boost include dir: $<TARGET_PROPERTY:boost_algorithm,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_crc,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_numeric_conversion,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_scope_exit,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_throw_exception,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_tokenizer,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_locale,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_thread,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:boost_uuid,INTERFACE_INCLUDE_DIRECTORIES>
+-- Building without OpenSSL support. Minimum OpenSSL version 1.0.2 required.
+-- Thrift: Building from source
+-- Configuring incomplete, errors occurred!
+
+-- stderr output is:
+...skipping to end...
+ --add safe.directory /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/thirdparty/arrow/apache-arrow-21.0.0
+Thrift: [ 11%] Creating directories for 'thrift-populate'
+Thrift: [ 22%] Performing download step (download, verify and extract) for 'thrift-populate'
+Thrift: -- Downloading...
+Thrift:    dst='/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-build/_deps/thrift-subbuild/thrift-populate-prefix/src/thrift-0.22.0.tar.gz'
+Thrift:    timeout='none'
+Thrift:    inactivity timeout='none'
+Thrift: -- Using src='https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download'
+Thrift: -- Using src='https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz'
+Thrift: -- Retrying...
+Thrift: -- Using src='https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download'
+Thrift: -- Using src='https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz'
+Thrift: -- Retry after 5 seconds (attempt #2) ...
+Thrift: -- Using src='https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download'
+Thrift: -- Using src='https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz'
+Thrift: -- Retry after 5 seconds (attempt #3) ...
+Thrift: -- Using src='https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download'
+Thrift: -- Using src='https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz'
+Thrift: -- Retry after 15 seconds (attempt #4) ...
+Thrift: -- Using src='https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download'
+Thrift: -- Using src='https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz'
+Thrift: -- Retry after 60 seconds (attempt #5) ...
+Thrift: -- Using src='https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download'
+Thrift: -- Using src='https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz'
+Thrift: CMake Error at thrift-subbuild/thrift-populate-prefix/src/thrift-populate-stamp/download-thrift-populate.cmake:163 (message):
+Thrift:   Each download failed!
+Thrift:
+Thrift:     error: downloading 'https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for www.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: www.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for dlcdn.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: dlcdn.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for www.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: www.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for dlcdn.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: dlcdn.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for www.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: www.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for dlcdn.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: dlcdn.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for www.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: www.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for dlcdn.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: dlcdn.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for www.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: www.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for dlcdn.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: dlcdn.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://www.apache.org/dyn/closer.lua/thrift/0.22.0/thrift-0.22.0.tar.gz?action=download' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for www.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: www.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:           error: downloading 'https://dlcdn.apache.org/thrift/0.22.0/thrift-0.22.0.tar.gz' failed
+Thrift:           status_code: 6
+Thrift:           status_string: "Could not resolve hostname"
+Thrift:           log:
+Thrift:           --- LOG BEGIN ---
+Thrift:           timeout on name lookup is not supported
+Thrift:
+Thrift:   getaddrinfo(3) failed for dlcdn.apache.org:443
+Thrift:
+Thrift:   Could not resolve host: dlcdn.apache.org
+Thrift:
+Thrift:   closing connection #0
+Thrift:
+Thrift:
+Thrift:
+Thrift:           --- LOG END ---
+Thrift:
+Thrift:
+Thrift:
+Thrift:
+Thrift: make[2]: *** [CMakeFiles/thrift-populate.dir/build.make:100: thrift-populate-prefix/src/thrift-populate-stamp/thrift-populate-download] Error 1
+Thrift: make[1]: *** [CMakeFiles/Makefile2:87: CMakeFiles/thrift-populate.dir/all] Error 2
+Thrift: make: *** [Makefile:91: all] Error 2
+Thrift:
+CMake Error at /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:1918 (message):
+  Build step for thrift failed: 2
+Call Stack (most recent call first):
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:1609 (__FetchContent_populateSubbuild)
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2145:EVAL:2 (__FetchContent_doPopulation)
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2145 (cmake_language)
+  /usr/local/lib/python3.8/dist-packages/cmake/data/share/cmake-3.31/Modules/FetchContent.cmake:2384 (__FetchContent_Populate)
+  cmake_modules/ThirdpartyToolchain.cmake:1783 (fetchcontent_makeavailable)
+  cmake_modules/ThirdpartyToolchain.cmake:219 (build_thrift)
+  cmake_modules/ThirdpartyToolchain.cmake:308 (build_dependency)
+  cmake_modules/ThirdpartyToolchain.cmake:1816 (resolve_dependency)
+  CMakeLists.txt:511 (include)
+
+
+
+CMake Error at /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-source/build-native/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-configure-Release.cmake:47 (message):
+  Stopping after outputting logs.
+
+
+[67/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/composite_env.cc.o
+[68/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/db/version_set.cc.o
+[69/862] Building CXX object thirdparty/rocksdb/rocksdb-8.1.1/CMakeFiles/rocksdb.dir/env/env.cc.o
+ninja: build stopped: subcommand failed.

@@ -1,0 +1,151 @@
+   3022180:	find library=libzvec_c_api.so [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+   3022180:
+   3022180:	find library=libm.so.6 [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/glibc-hwcaps/x86-64-v3/libm.so.6
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/glibc-hwcaps/x86-64-v2/libm.so.6
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libm.so.6
+   3022180:	    (no such file)
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libm.so.6
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libm.so.6
+   3022180:	    (no such file)
+   3022180:	 search cache=/etc/ld.so.cache
+   3022180:	  trying file=/usr/lib/libm.so.6
+   3022180:
+   3022180:	find library=libc.so.6 [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libc.so.6
+   3022180:	    (no such file)
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libc.so.6
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libc.so.6
+   3022180:	    (no such file)
+   3022180:	 search cache=/etc/ld.so.cache
+   3022180:	  trying file=/usr/lib/libc.so.6
+   3022180:
+   3022180:	find library=libdl.so.2 [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib64/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib64/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib64:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib64/glibc-hwcaps/x86-64-v3/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib64/glibc-hwcaps/x86-64-v2/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib64/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib/glibc-hwcaps/x86-64-v3/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib/glibc-hwcaps/x86-64-v2/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/../lib/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libdl.so.2
+   3022180:	    (no such file)
+   3022180:	 search cache=/etc/ld.so.cache
+   3022180:	  trying file=/usr/lib/libdl.so.2
+   3022180:
+   3022180:	find library=libcrypto.so.1.1 [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libcrypto.so.1.1
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libcrypto.so.1.1
+   3022180:
+   3022180:	find library=librt.so.1 [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/librt.so.1
+   3022180:	    (no such file)
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/librt.so.1
+   3022180:	    (no such file)
+   3022180:	 search cache=/etc/ld.so.cache
+   3022180:	  trying file=/usr/lib/librt.so.1
+   3022180:
+   3022180:	find library=libpthread.so.0 [0]; searching
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat		(RUNPATH from file .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   3022180:	    (no such file)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libpthread.so.0
+   3022180:	    (no such file)
+   3022180:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so)
+   3022180:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libpthread.so.0
+   3022180:	    (no such file)
+   3022180:	 search cache=/etc/ld.so.cache
+   3022180:	  trying file=/usr/lib/libpthread.so.0
+   3022180:
+   3022180:
+   3022180:	calling init: /lib64/ld-linux-x86-64.so.2
+   3022180:
+   3022180:
+   3022180:	calling init: /usr/lib/libc.so.6
+   3022180:
+   3022180:
+   3022180:	calling init: /usr/lib/libpthread.so.0
+   3022180:
+   3022180:
+   3022180:	calling init: /usr/lib/librt.so.1
+   3022180:
+   3022180:
+   3022180:	calling init: /usr/lib/libdl.so.2
+   3022180:
+   3022180:
+   3022180:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libcrypto.so.1.1
+   3022180:
+   3022180:
+   3022180:	calling init: /usr/lib/libm.so.6
+   3022180:
+   3022180:
+   3022180:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so
+   3022180:
+   3022180:
+   3022180:	initialize program: .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only
+   3022180:
+   3022180:
+   3022180:	transferring control: .tmp/native-write-0123-c-api-fresh-stage-test/c_api_fresh_stage_only
+   3022180:
+   3022180:
+   3022180:	calling fini:  [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round70-native-0123-sdk/libzvec_c_api.so [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /usr/lib/libm.so.6 [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0123-runtime-compat/libcrypto.so.1.1 [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /usr/lib/libdl.so.2 [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /usr/lib/librt.so.1 [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /usr/lib/libpthread.so.0 [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /usr/lib/libc.so.6 [0]
+   3022180:
+   3022180:
+   3022180:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   3022180:

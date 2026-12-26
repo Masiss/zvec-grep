@@ -1,0 +1,194 @@
+   2061186:	find library=libzvec_c_api.so [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v3/libzvec_c_api.so
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/glibc-hwcaps/x86-64-v2/libzvec_c_api.so
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so
+   2061186:
+   2061186:	find library=libstdc++.so.6 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libstdc++.so.6
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libstdc++.so.6
+   2061186:
+   2061186:	find library=libgcc_s.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libgcc_s.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libgcc_s.so.1
+   2061186:
+   2061186:	find library=libm.so.6 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libm.so.6
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libm.so.6
+   2061186:
+   2061186:	find library=libc.so.6 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libc.so.6
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libc.so.6
+   2061186:
+   2061186:	find library=libcrypto.so.3 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v3:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v2:/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v3/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/glibc-hwcaps/x86-64-v2/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib64/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v3/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/glibc-hwcaps/x86-64-v2/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libcrypto.so.3
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libcrypto.so.3
+   2061186:
+   2061186:	find library=librt.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/librt.so.1
+   2061186:	    (no such file)
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib		(RUNPATH from file /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/../lib/librt.so.1
+   2061186:	    (no such file)
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/librt.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/librt.so.1
+   2061186:
+   2061186:	find library=libz.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libz.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libz.so.1
+   2061186:
+   2061186:	find library=libbrotlienc.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libbrotlienc.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libbrotlienc.so.1
+   2061186:
+   2061186:	find library=libbrotlidec.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libbrotlidec.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libbrotlidec.so.1
+   2061186:
+   2061186:	find library=libzstd.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzstd.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libzstd.so.1
+   2061186:
+   2061186:	find library=libbrotlicommon.so.1 [0]; searching
+   2061186:	 search path=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib		(LD_LIBRARY_PATH)
+   2061186:	  trying file=/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libbrotlicommon.so.1
+   2061186:	    (no such file)
+   2061186:	 search cache=/etc/ld.so.cache
+   2061186:	  trying file=/usr/lib/libbrotlicommon.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /lib64/ld-linux-x86-64.so.2
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libc.so.6
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libbrotlicommon.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libzstd.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libbrotlidec.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libm.so.6
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libbrotlienc.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libz.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/librt.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libcrypto.so.3
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libgcc_s.so.1
+   2061186:
+   2061186:
+   2061186:	calling init: /usr/lib/libstdc++.so.6
+   2061186:
+   2061186:
+   2061186:	calling init: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so
+   2061186:
+   2061186:
+   2061186:	initialize program: .tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+   2061186:
+   2061186:
+   2061186:	transferring control: .tmp/build/cargo-target/debug/deps/zg_engine-e382dc336d5fd169
+   2061186:
+   2061186:
+   2061186:	calling fini:  [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round69-idmap-empty-sdk/lib/libzvec_c_api.so [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libstdc++.so.6 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libgcc_s.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libcrypto.so.3 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/librt.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libz.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libbrotlienc.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libm.so.6 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libbrotlidec.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libzstd.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libbrotlicommon.so.1 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /usr/lib/libc.so.6 [0]
+   2061186:
+   2061186:
+   2061186:	calling fini: /lib64/ld-linux-x86-64.so.2 [0]
+   2061186:

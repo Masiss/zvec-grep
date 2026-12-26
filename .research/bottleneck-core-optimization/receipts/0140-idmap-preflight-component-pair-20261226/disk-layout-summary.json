@@ -1,0 +1,12 @@
+{
+  "scope": "post-initial-index plus one post-restart add; generated workspaces only",
+  "pair1": {
+    "candidate-0123": {"all_files": 221, "all_bytes": 133166702, "index_fragments_bf8b_files": 79, "index_fragments_bf8b_bytes": 85780624},
+    "baseline-0122": {"all_files": 221, "all_bytes": 133166171, "index_fragments_bf8b_files": 79, "index_fragments_bf8b_bytes": 85780094}
+  },
+  "pair2": {
+    "candidate-0123": {"all_files": 221, "all_bytes": 133166174, "index_fragments_bf8b_files": 79, "index_fragments_bf8b_bytes": 85780094},
+    "baseline-0122": {"all_files": 221, "all_bytes": 133166173, "index_fragments_bf8b_files": 79, "index_fragments_bf8b_bytes": 85780094}
+  },
+  "interpretation": "No extra file or fragment-store file accumulation is visible in these short runs. Byte deltas are tiny and do not establish long-run maintenance debt or memory neutrality."
+}
