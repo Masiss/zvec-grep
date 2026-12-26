@@ -30,20 +30,39 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates git ninja-build build-essential python3-pip ccache patch gcc-10 g++-10
+            ca-certificates git ninja-build build-essential python3-pip ccache patch gcc-10 g++-10 libssl-dev pkg-config
           pip3 install --no-cache-dir cmake==3.31.6
+      - name: Determine native profile fingerprint
+        id: native-profile
+        env:
+          CC: gcc-10
+          CXX: g++-10
+          ZVEC_NATIVE_PROFILE: linux-x86_64-glibc231-ubuntu20.04-gcc10-cmake3.31.6-static-openssl
+          CMAKE_ARGS: >-
+            -DOPENSSL_USE_STATIC_LIBS=ON
+            -DOPENSSL_CRYPTO_LIBRARY=/usr/lib/x86_64-linux-gnu/libcrypto.a
+            -DOPENSSL_SSL_LIBRARY=/usr/lib/x86_64-linux-gnu/libssl.a
+        run: echo "fingerprint=$(bash native/build.sh --fingerprint)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v5
         with:
           path: |
             dist/native/linux-x86_64
-            /root/.ccache
-          key: native-sdk-v2-linux-x86_64-${{ hashFiles('native/zvec-pin.txt', 'native/patches/**', 'native/build.sh', 'native/ci-sdk.sh') }}
-      - name: Build the SDK (cache miss only)
+            /root/.cache/zvec-grep/native-v2/ccache
+          key: native-sdk-v3-linux-x86_64-${{ steps.native-profile.outputs.fingerprint }}
+          restore-keys: |
+            native-sdk-v3-linux-x86_64-
+      - name: Build or restore the SDK
         env:
           CC: gcc-10
           CXX: g++-10
+          ZVEC_NATIVE_PROFILE: linux-x86_64-glibc231-ubuntu20.04-gcc10-cmake3.31.6-static-openssl
+          CMAKE_ARGS: >-
+            -DOPENSSL_USE_STATIC_LIBS=ON
+            -DOPENSSL_CRYPTO_LIBRARY=/usr/lib/x86_64-linux-gnu/libcrypto.a
+            -DOPENSSL_SSL_LIBRARY=/usr/lib/x86_64-linux-gnu/libssl.a
+          CCACHE_DIR: /root/.cache/zvec-grep/native-v2/ccache
         run: |
-          if ! bash native/build.sh --check dist/native/linux-x86_64; then
+          if ! bash native/build.sh --restore dist/native/linux-x86_64; then
             JOBS=$(nproc) bash native/build.sh dist/native/linux-x86_64
           fi
       - name: Verify the built SDK

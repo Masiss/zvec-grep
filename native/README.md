@@ -43,12 +43,22 @@ export ZVEC_LIB_DIR="$PWD/dist/native/linux-x86_64"
 cargo build -p zg
 ```
 
-The build script reconstructs the pinned upstream tree in an external cache
-(`<repo>/.cache/zvec-$PIN` by default, or `ZVEC_SOURCE_DIR`), resets tracked and
-patch-added files before applying the ordered stack, builds only `zvec_c_api`
-with tests disabled, and atomically installs the shared library plus the stamp
-read by `native/build.sh --check`. Keep the SDK cache and `dist/native` out of
-git.
+The build script reconstructs the pinned upstream tree in a shared native cache
+(`${XDG_CACHE_HOME:-$HOME/.cache}/zvec-grep/native-v2` by default, or
+`ZVEC_NATIVE_CACHE_ROOT`). Cache entries are keyed by the complete source/patch,
+platform/ABI, compiler, CMake/Ninja and effective build-profile fingerprint.
+Worktrees with the same fingerprint share the profile build tree and verified
+SDK; an interprocess lock serializes changes to the same profile. `dist/native`
+remains a per-worktree staging directory. `ZVEC_SOURCE_DIR` is supported as an
+explicit override and is fingerprinted and locked separately.
+
+`native/build.sh --restore [out]` stages an already verified SDK without
+invoking CMake. `--check` validates the exact fingerprint, while
+`--check-profile` validates the named Docker release contract independently of
+the host compiler; version the profile name when its ABI/toolchain contract
+changes. Both checks validate the stamp and SDK digest. `--fingerprint` prints
+the effective key for CI cache setup. Keep the shared SDK cache and `dist/native`
+out of git.
 
 ## Toolchains and CI
 
@@ -66,21 +76,27 @@ directory names for wildcard targets and `verify.sh` checks required symbols
 rather than architecture. Confirm the actual artifact format and run a target
 smoke test before claiming ARM/macOS/Windows qualification.
 
-A full clean build compiles zvec and Arrow/Boost and is expensive; CI caches
-`dist/native/linux-x86_64` together with `/root/.ccache` keyed by the pin,
-patches, `native/build.sh` and `native/ci-sdk.sh`:
+The canonical release profile is
+`linux-x86_64-glibc231-ubuntu20.04-gcc10-cmake3.31.6-static-openssl`. A full
+clean build compiles zvec and Arrow/Boost and is expensive. The
+`native/ci-sdk.sh linux-x64-gnu` Docker path mounts the shared cache at
+`/root/.cache/zvec-grep/native-v2`, matching the native CI path, and persists
+`CCACHE_DIR` there; worktrees using the same Ubuntu
+20.04/GCC 10/static-OpenSSL profile reuse the SDK and incremental Ninja state.
+Host and Docker CMake trees are kept separate when their compiler/sysroot or ABI
+fingerprints differ. The host must not build the release SDK against newer
+glibc: use the Ubuntu 20.04 Docker profile (GLIBC 2.31) or an explicit 2.31
+sysroot/toolchain. The Ubuntu 24.04 Rust release builder consumes that SDK; it
+is not a native SDK build profile.
 
-1. Cache `dist/native/<platform>` with the same key. Normal PRs get a cache hit;
-   patch changes rebuild.
-2. Cache the build directory and/or ccache keyed by the same hash so a patch
-   change recompiles touched translation units only.
-3. Build only the `zvec_c_api` target with Ninja; tests are skipped with
-   `ZVEC_SKIP_TESTS=ON` (patch 0002).
-4. `native/build.sh` applies the Arrow/Boost.Locale `source_group` compatibility
-   fix before configuring the pinned source. Prebuilding Arrow and Boost is
-   useful for a cold SDK cache but is not required to sidestep that error.
-5. Release builds avoid LTO and use the pinned `Release` profile. Verify the
-   resulting library with `native/verify.sh` before pointing Cargo at it.
+The reusable `native.yml` workflow caches its staged SDK and shared `ccache`
+directory under the full profile fingerprint. Patch/profile changes invalidate
+the staged SDK, while ccache can still reuse matching translation units. The
+build uses Ninja, skips native tests with `ZVEC_SKIP_TESTS=ON` (patch 0002), and
+avoids LTO in the pinned `Release` profile. The Arrow/Boost.Locale CMake
+compatibility fix is applied before configuration; prebuilding Arrow/Boost can
+help a cold cache but is not required. Always validate the SDK with
+`native/verify.sh` before pointing Cargo at it.
 
 `native.yml` is the single Linux x86_64 SDK builder; `bin.yml` and
 `rust-publish.yml` call it, and `rust-package-build.yml` downloads its artifact

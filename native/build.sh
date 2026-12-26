@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Build the pinned zvec native profile used by the GC maintenance plan.
+# Build, restore, or validate the pinned native zvec profile.
 #
-#   native/build.sh [output-dir]       build and stamp
-#   native/build.sh --check [out]      exit 0 only when the stamp matches
-#   native/build.sh --write-stamp [out]  record an existing library
-#
-# The stamp key covers the zvec pin, every patch, this script and the build
-# flags, so an unchanged native profile is reused without touching C++.
+#   native/build.sh [output-dir]          build or reuse the profile cache
+#   native/build.sh --check [output-dir]  validate a staged SDK and exact fingerprint
+#   native/build.sh --check-profile [out] validate a named release profile
+#   native/build.sh --restore [output-dir] stage a valid shared SDK cache
+#   native/build.sh --write-stamp [out]   stamp a verified existing library
+#   native/build.sh --fingerprint         print the effective profile key
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PIN=$(cat "$ROOT/native/zvec-pin.txt")
 MODE=build
-if [ "${1:-}" = "--check" ] || [ "${1:-}" = "--write-stamp" ]; then
-  MODE=$1
-  shift
-fi
+case "${1:-}" in
+  --check|--check-profile|--restore|--write-stamp|--fingerprint)
+    MODE=$1
+    shift
+    ;;
+esac
 OUT=${1:-"$ROOT/dist/native/$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"}
 JOBS=${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 CMAKE_ARGS=${CMAKE_ARGS:-""}
@@ -27,6 +29,10 @@ case "$(uname -s)" in
   *) echo "unsupported OS: $(uname -s)" >&2; exit 1 ;;
 esac
 
+CACHE_ROOT=${ZVEC_NATIVE_CACHE_ROOT:-"${XDG_CACHE_HOME:-$HOME/.cache}/zvec-grep/native-v2"}
+mkdir -p "$CACHE_ROOT"
+CACHE_ROOT=$(cd "$CACHE_ROOT" && pwd -P)
+
 hash_stdin() {
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum -
@@ -35,51 +41,274 @@ hash_stdin() {
   fi
 }
 
-key() {
-  local files
-  files=$(cd "$ROOT" && { printf '%s\n' "$PIN"; if command -v sha256sum >/dev/null 2>&1; then
-      sha256sum native/patches/*.patch native/build.sh
-    else
-      shasum -a 256 native/patches/*.patch native/build.sh
-    fi; } | hash_stdin | cut -d' ' -f1)
-  printf '%s-%s-%s\n' "$OS" "$(uname -m)" "$files"
+hash_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
 }
-KEY=$(key)
 
+first_line() {
+  "$1" --version 2>&1 | sed -n '1p'
+}
+
+ccache_signature() {
+  if command -v ccache >/dev/null 2>&1; then
+    printf 'ccache-path=%s\n' "$(command -v ccache)"
+    ccache --version 2>&1 | sed -n '1p'
+  else
+    printf 'ccache=disabled\n'
+  fi
+}
+
+tool_signature() {
+  local label=$1 value=$2 token resolved
+  printf '%s=%s\n' "$label" "$value"
+  token=${value%% *}
+  if [ "$(basename "$token")" = ccache ] || [ "$(basename "$token")" = sccache ]; then
+    value=${value#* }
+    token=${value%% *}
+  fi
+  if command -v "$token" >/dev/null 2>&1; then
+    resolved=$(command -v "$token")
+    printf '%s-path=%s\n' "$label" "$resolved"
+    first_line "$token" || true
+    "$token" -dumpmachine 2>/dev/null || true
+    "$token" -print-sysroot 2>/dev/null || true
+  else
+    printf '%s-unresolved=1\n' "$label"
+  fi
+}
+
+source_key() {
+  {
+    printf 'native-source-cache-format=2\npin=%s\n' "$PIN"
+    (cd "$ROOT" && {
+      if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum native/patches/*.patch native/build.sh native/ci-sdk.sh native/verify.sh
+      else
+        shasum -a 256 native/patches/*.patch native/build.sh native/ci-sdk.sh native/verify.sh
+      fi
+    })
+  } | hash_stdin | cut -d' ' -f1
+}
+
+SOURCE_KEY=$(source_key)
+PROFILE_LABEL=${ZVEC_NATIVE_PROFILE:-default}
+PROFILE_SOURCE_OVERRIDE=${ZVEC_SOURCE_DIR:-}
+if [ -n "$PROFILE_SOURCE_OVERRIDE" ]; then
+  PROFILE_SOURCE_OVERRIDE=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$PROFILE_SOURCE_OVERRIDE")
+fi
+CONFIG_KEY=$(
+  {
+    printf 'native-profile-config=1\nsource=%s\nsource-override=%s\nplatform=%s\narch=%s\nprofile=%s\n' \
+      "$SOURCE_KEY" "$PROFILE_SOURCE_OVERRIDE" "$OS" "$(uname -m)" "$PROFILE_LABEL"
+    printf 'cmake-args=%s\ncc=%s\ncxx=%s\ncflags=%s\ncxxflags=%s\ncppflags=%s\nldflags=%s\n' \
+      "$CMAKE_ARGS" "${CC:-cc}" "${CXX:-c++}" "${CFLAGS:-}" "${CXXFLAGS:-}" "${CPPFLAGS:-}" "${LDFLAGS:-}"
+    for name in CMAKE_GENERATOR CMAKE_C_COMPILER CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE CMAKE_SYSROOT; do
+      printf '%s=%s\n' "$name" "${!name:-}"
+    done
+  } | hash_stdin | cut -d' ' -f1
+)
+
+profile_key() {
+  {
+    printf 'native-cache-format=2\npin=%s\nsource-key=%s\nconfig-key=%s\n' "$PIN" "$SOURCE_KEY" "$CONFIG_KEY"
+    printf 'platform=%s\narch=%s\n' "$OS" "$(uname -m)"
+    printf 'requested-profile=%s\nsource-override=%s\n' "$PROFILE_LABEL" "$PROFILE_SOURCE_OVERRIDE"
+    printf 'cmake-args=%s\ncc=%s\ncxx=%s\ncflags=%s\ncxxflags=%s\ncppflags=%s\nldflags=%s\n' \
+      "$CMAKE_ARGS" "${CC:-cc}" "${CXX:-c++}" "${CFLAGS:-}" "${CXXFLAGS:-}" "${CPPFLAGS:-}" "${LDFLAGS:-}"
+    for name in CMAKE_GENERATOR CMAKE_C_COMPILER CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE CMAKE_SYSROOT \
+      VSCMD_VER VCToolsVersion MSYSTEM; do
+      printf '%s=%s\n' "$name" "${!name:-}"
+    done
+    if [ "$OS" = linux ]; then
+      sed -n -E '/^(ID|VERSION_ID)=/p' /etc/os-release 2>/dev/null || true
+      getconf GNU_LIBC_VERSION 2>/dev/null || true
+    elif [ "$OS" = darwin ]; then
+      sw_vers -productVersion 2>/dev/null || true
+    fi
+    tool_signature cc "${CC:-cc}"
+    tool_signature cxx "${CXX:-c++}"
+    cmake --version 2>&1 | sed -n '1p' || true
+    ninja --version 2>&1 || true
+    pkg-config --modversion openssl 2>/dev/null || true
+    ccache_signature
+  } | hash_stdin | cut -d' ' -f1
+}
+
+KEY=$(profile_key)
+if [ "$MODE" = build ] && [ "$OS" = linux ]; then
+  HOST_GLIBC=$(getconf GNU_LIBC_VERSION 2>/dev/null | sed -n 's/^glibc //p')
+  if [ -n "$HOST_GLIBC" ] && [[ "$CMAKE_ARGS" != *CMAKE_TOOLCHAIN_FILE* && "$CMAKE_ARGS" != *CMAKE_SYSROOT* ]]; then
+    MAX_GLIBC=$(printf '%s\n2.31\n' "$HOST_GLIBC" | sort -V | tail -n1)
+    if [ "$MAX_GLIBC" != 2.31 ]; then
+      echo "host glibc $HOST_GLIBC exceeds the native SDK target (2.31); use native/ci-sdk.sh linux-x64-gnu or supply a 2.31 sysroot/toolchain" >&2
+      exit 2
+    fi
+  fi
+fi
+PROFILE_DIR="$CACHE_ROOT/profiles/$KEY"
+ARTIFACT_DIR="$CACHE_ROOT/artifacts/$KEY"
+LOCK_DIR="$CACHE_ROOT/locks"
+OUT_ABS=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$OUT")
+OUTPUT_LOCK_ID=${ZVEC_NATIVE_OUTPUT_NAMESPACE:-$OUT_ABS}
+OUT_LOCK_KEY=$(printf '%s' "$OUTPUT_LOCK_ID" | hash_stdin | cut -d' ' -f1)
+
+artifact_digest() {
+  local dir=$1 file
+  local files=("$dir/$LIB")
+  if [ "$OS" = windows ]; then
+    [ -s "$dir/zvec_c_api.lib" ] || return 1
+    files+=("$dir/zvec_c_api.lib")
+  fi
+  for file in "${files[@]}"; do
+    [ -s "$file" ] || return 1
+    printf '%s %s\n' "$(basename "$file")" "$(hash_file "$file")"
+  done | hash_stdin | cut -d' ' -f1
+}
+
+read_stamp() {
+  local dir=$1
+  IFS= read -r STAMP_KEY < "$dir/.stamp" || true
+  IFS= read -r STAMP_DIGEST < <(sed -n '2p' "$dir/.stamp") || true
+  IFS= read -r STAMP_SOURCE < <(sed -n '3p' "$dir/.stamp") || true
+  IFS= read -r STAMP_PROFILE < <(sed -n '4p' "$dir/.stamp") || true
+  IFS= read -r STAMP_CONFIG < <(sed -n '5p' "$dir/.stamp") || true
+}
+
+valid_artifact() {
+  local dir=$1 actual_digest
+  [ -f "$dir/.stamp" ] || return 1
+  actual_digest=$(artifact_digest "$dir") || return 1
+  read_stamp "$dir"
+  [ "$STAMP_KEY" = "$KEY" ] && [ "$STAMP_DIGEST" = "$actual_digest" ] \
+    && [ "$STAMP_SOURCE" = "$SOURCE_KEY" ] && [ "$STAMP_PROFILE" = "$PROFILE_LABEL" ] \
+    && [ "$STAMP_CONFIG" = "$CONFIG_KEY" ]
+}
+
+valid_profile_artifact() {
+  local dir=$1 actual_digest
+  [ -f "$dir/.stamp" ] || return 1
+  actual_digest=$(artifact_digest "$dir") || return 1
+  read_stamp "$dir"
+  [ "$STAMP_DIGEST" = "$actual_digest" ] && [ "$STAMP_SOURCE" = "$SOURCE_KEY" ] \
+    && [ "$STAMP_PROFILE" = "$PROFILE_LABEL" ] && [ "$STAMP_CONFIG" = "$CONFIG_KEY" ]
+}
+
+write_stamp() {
+  local dir=$1 digest tmp
+  digest=$(artifact_digest "$dir") || { echo "missing or empty native library in $dir" >&2; return 1; }
+  tmp="$dir/.stamp.tmp.$$"
+  printf '%s\n%s\n%s\n%s\n%s\n' "$KEY" "$digest" "$SOURCE_KEY" "$PROFILE_LABEL" "$CONFIG_KEY" > "$tmp"
+  mv -f "$tmp" "$dir/.stamp"
+}
+
+install_file() {
+  local src=$1 dest=$2 tmp
+  tmp="$(dirname "$dest")/.$(basename "$dest").tmp.$$"
+  cp "$src" "$tmp"
+  chmod 755 "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$dest"
+}
+
+publish_to_out() {
+  local src_dir=$1
+  mkdir -p "$OUT"
+  [ -f "$src_dir/$LIB" ] || return 1
+  # Invalidate first so an interrupted copy cannot leave a success marker.
+  rm -f "$OUT/.stamp"
+  install_file "$src_dir/$LIB" "$OUT/$LIB"
+  if [ "$OS" = windows ]; then
+    install_file "$src_dir/zvec_c_api.lib" "$OUT/zvec_c_api.lib"
+  else
+    rm -f "$OUT/zvec_c_api.lib"
+  fi
+  "$ROOT/native/verify.sh" "$OUT"
+  write_stamp "$OUT"
+}
+
+if [ "$MODE" = --fingerprint ]; then
+  printf '%s\n' "$KEY"
+  exit 0
+fi
 if [ "$MODE" = --check ]; then
-  [ -f "$OUT/.stamp" ] && [ "$(cat "$OUT/.stamp")" = "$KEY" ]
+  valid_artifact "$OUT"
   exit $?
 fi
+if [ "$MODE" = --check-profile ]; then
+  if valid_profile_artifact "$OUT"; then
+    "$ROOT/native/verify.sh" "$OUT"
+    exit $?
+  fi
+  exit 1
+fi
+
+# Serialize mutable source/build state per profile. A separate output lock
+# protects the compatibility staging directory when two profiles publish to it.
+if [ "${ZVEC_NATIVE_LOCKED_KEY:-}" != "$KEY" ] || [ "${ZVEC_NATIVE_LOCKED_OUT:-}" != "$OUT_LOCK_KEY" ]; then
+  LOCKS=("$LOCK_DIR/profile-$KEY.lock" "$LOCK_DIR/output-$OUT_LOCK_KEY.lock")
+  if [ -n "${ZVEC_SOURCE_DIR:-}" ]; then
+    SOURCE_KEY=$(printf '%s' "$ZVEC_SOURCE_DIR" | hash_stdin | cut -d' ' -f1)
+    LOCKS+=("$LOCK_DIR/source-$SOURCE_KEY.lock")
+  fi
+  REEXEC_ARGS=("$@")
+  if [ "$MODE" = --restore ] || [ "$MODE" = --write-stamp ]; then
+    REEXEC_ARGS=("$MODE" "${REEXEC_ARGS[@]}")
+  fi
+  exec python3 "$ROOT/native/cache-lock.py" "${LOCKS[@]}" -- \
+    env ZVEC_NATIVE_LOCKED_KEY="$KEY" ZVEC_NATIVE_LOCKED_OUT="$OUT_LOCK_KEY" \
+    "$ROOT/native/build.sh" "${REEXEC_ARGS[@]}"
+fi
+
+if [ "$MODE" = --restore ]; then
+  if valid_artifact "$OUT"; then
+    exit 0
+  fi
+  if valid_artifact "$ARTIFACT_DIR"; then
+    publish_to_out "$ARTIFACT_DIR"
+    echo "restored native SDK profile $KEY from shared cache"
+    exit 0
+  fi
+  exit 1
+fi
+
 if [ "$MODE" = --write-stamp ]; then
-  mkdir -p "$OUT"
   [ -f "$OUT/$LIB" ] || { echo "missing $OUT/$LIB" >&2; exit 1; }
-  printf '%s\n' "$KEY" > "$OUT/.stamp"
+  "$ROOT/native/verify.sh" "$OUT"
+  write_stamp "$OUT"
   echo "stamped $OUT ($KEY)"
   exit 0
 fi
 
-SRC=${ZVEC_SOURCE_DIR:-"$ROOT/.cache/zvec-$PIN"}
-BUILD="$SRC/build-native"
+# Reuse the validated immutable SDK before configuring or compiling C++.
+if valid_artifact "$ARTIFACT_DIR"; then
+  publish_to_out "$ARTIFACT_DIR"
+  echo "reused native SDK profile $KEY"
+  echo "export ZVEC_LIB_DIR=$OUT"
+  exit 0
+fi
+
+SRC=${ZVEC_SOURCE_DIR:-"$PROFILE_DIR/source"}
+BUILD="$PROFILE_DIR/build"
+mkdir -p "$(dirname "$SRC")" "$PROFILE_DIR" "$ARTIFACT_DIR" "$CACHE_ROOT/ccache"
 if [ ! -d "$SRC/.git" ]; then
   git clone --filter=blob:none https://github.com/alibaba/zvec.git "$SRC"
 fi
 git -C "$SRC" checkout -f "$PIN"
-# Reset tracked submodule files too: native patches can touch vendored sources,
-# and submodule update alone leaves same-commit worktree edits in place.
 git -C "$SRC" submodule update --init --recursive --force
-# Remove untracked files added by a previous patch attempt while keeping the
-# incremental CMake/Ninja build directory for fast retries.
+# The CMake/Ninja tree is outside the checkout and survives source reset/patching.
 git -C "$SRC" clean -fd -e build-native
 
 # Arrow 21 bundles Boost 1.88, whose locale CMake fails with CMake >= 3.31
 # ("source_group ... is not a prefix"). Backport apache/arrow#55749.
-ARROW_CMAKE=$(find "$SRC/thirdparty/arrow" -path '*/cpp/cmake_modules/ThirdpartyToolchain.cmake' 2>/dev/null | head -1)
+ARROW_CMAKE=$(find "$SRC/thirdparty/arrow" -path '*/cpp/cmake_modules/ThirdpartyToolchain.cmake' 2>/dev/null | sed -n '1p')
 if [ -n "$ARROW_CMAKE" ] && ! grep -q 'boost-locale-source-group' "$ARROW_CMAKE"; then
   cat > "$(dirname "$ARROW_CMAKE")/boost-locale-source-group.patch" <<'BOOST_PATCH'
 --- a/libs/locale/CMakeLists.txt
 +++ b/libs/locale/CMakeLists.txt
-@@ -232,9 +232,10 @@
- list(FILTER sources_src INCLUDE REGEX "^src/")
+@@ -232,9 +232,10 @@ list(FILTER sources_src INCLUDE REGEX "^src/")
  set(sources_inc ${sources})
  list(FILTER sources_inc EXCLUDE REGEX "^src/")
 +list(REMOVE_ITEM sources_inc "${CMAKE_CURRENT_SOURCE_DIR}/include/boost/locale.hpp")
@@ -95,12 +324,12 @@ BOOST_PATCH
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-old = """  message(STATUS "Building from source")
+old = """  message(STATUS \"Building from source\")
 
   fetchcontent_declare(boost
                        ${FC_DECLARE_COMMON_OPTIONS} OVERRIDE_FIND_PACKAGE
                        URL ${BOOST_SOURCE_URL}"""
-new = """  message(STATUS "Building from source")
+new = """  message(STATUS \"Building from source\")
 
   find_program(PATCH patch)
   set(BOOST_PATCH_COMMAND)
@@ -118,9 +347,8 @@ path.write_text(text.replace(old, new))
 PATCH_CMAKE
 fi
 
-# RaBitQ 0.3.8 uses _mm512_storeu_epi32, which GCC 9 (Ubuntu 20.04) does
-# not declare. The si512 form has the same signature.
-RABITQ=$(find "$SRC/thirdparty/RaBitQ-Library" -name fastscan_avx512.cpp 2>/dev/null | head -1)
+# RaBitQ 0.3.8 uses _mm512_storeu_epi32, which GCC 9 does not declare.
+RABITQ=$(find "$SRC/thirdparty/RaBitQ-Library" -name fastscan_avx512.cpp 2>/dev/null | sed -n '1p')
 if [ -n "$RABITQ" ]; then
   sed -i 's/_mm512_storeu_epi32/_mm512_storeu_si512/g' "$RABITQ"
 fi
@@ -133,10 +361,8 @@ for patch in "$ROOT"/native/patches/*.patch; do
   git -C "$SRC" apply "$patch"
 done
 
-# ExternalProject does not track edits in its source directory. If a native
-# patch changes Arrow, invalidate its build/install stamps so the patched IPC
-# reader is compiled and installed before zvec is built. Keep this keyed by the
-# Arrow-specific patch contents to preserve incremental builds otherwise.
+# ExternalProject does not track edits in its source directory. Invalidate
+# Arrow build/install stamps when an Arrow patch profile is selected.
 ARROW_PATCHES=()
 for patch in "$ROOT"/native/patches/*.patch; do
   if grep -q '^diff --git a/thirdparty/arrow/' "$patch"; then
@@ -150,8 +376,7 @@ if [ "${#ARROW_PATCHES[@]}" -gt 0 ]; then
       hash_stdin | cut -d' ' -f1
   )
   ARROW_PATCH_STAMP="$BUILD/.zvec-arrow-patch-hash"
-  if [ ! -f "$ARROW_PATCH_STAMP" ] ||
-     [ "$(cat "$ARROW_PATCH_STAMP")" != "$ARROW_PATCH_HASH" ]; then
+  if [ ! -f "$ARROW_PATCH_STAMP" ] || [ "$(cat "$ARROW_PATCH_STAMP")" != "$ARROW_PATCH_HASH" ]; then
     rm -f "$BUILD/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-build" \
       "$BUILD/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-install" \
       "$BUILD/thirdparty/arrow/arrow/src/ARROW.BUILD-stamp/ARROW.BUILD-done" \
@@ -162,7 +387,8 @@ fi
 
 LAUNCHER=()
 if command -v ccache >/dev/null 2>&1; then
-  LAUNCHER=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+  export CCACHE_DIR=${CCACHE_DIR:-"$CACHE_ROOT/ccache"}
+  LAUNCHER=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
 fi
 
 cmake -S "$SRC" -B "$BUILD" -G Ninja \
@@ -176,34 +402,28 @@ if [ "$ARROW_PATCHES_CHANGED" -eq 1 ]; then
   printf '%s\n' "$ARROW_PATCH_HASH" > "$ARROW_PATCH_STAMP"
 fi
 
-mkdir -p "$OUT"
-# Install atomically (temp file + rename in the same directory): a plain
-# `cp` truncates the destination in place, so a test/binary process that
-# has the previous library mapped dies with SIGBUS (BUS_ADRERR at an
-# instruction fetch in libzvec_c_api.so text) when an SDK rebuild lands
-# while it is running -- the F6 flake. Rename replaces the directory entry
-# instead; running processes keep the old inode intact.
-install_lib() {
-  local src=$1
-  local tmp="$OUT/.${LIB}.tmp.$$"
-  cp "$src" "$tmp"
-  chmod 755 "$tmp" 2>/dev/null || true
-  mv -f "$tmp" "$OUT/$LIB"
-}
+BUILT_LIB=""
 if [ -f "$BUILD/lib/$LIB" ]; then
-  install_lib "$BUILD/lib/$LIB"
+  BUILT_LIB="$BUILD/lib/$LIB"
 elif [ -f "$BUILD/bin/$LIB" ]; then
-  install_lib "$BUILD/bin/$LIB"
-else
-  echo "cannot find $LIB under $BUILD" >&2
-  exit 1
+  BUILT_LIB="$BUILD/bin/$LIB"
 fi
+[ -n "$BUILT_LIB" ] || { echo "cannot find $LIB under $BUILD" >&2; exit 1; }
+
+mkdir -p "$ARTIFACT_DIR"
+rm -f "$ARTIFACT_DIR/.stamp"
+install_file "$BUILT_LIB" "$ARTIFACT_DIR/$LIB"
 if [ "$OS" = windows ]; then
   for candidate in "$BUILD/lib/zvec_c_api.lib" "$BUILD/bin/zvec_c_api.lib"; do
-    [ -f "$candidate" ] && cp "$candidate" "$OUT/"
+    if [ -f "$candidate" ]; then
+      install_file "$candidate" "$ARTIFACT_DIR/zvec_c_api.lib"
+      break
+    fi
   done
 fi
-printf '%s\n' "$KEY" > "$OUT/.stamp"
-"$ROOT/native/verify.sh" "$OUT"
+"$ROOT/native/verify.sh" "$ARTIFACT_DIR"
+write_stamp "$ARTIFACT_DIR"
+publish_to_out "$ARTIFACT_DIR"
 echo "native profile: $OUT/$LIB"
+echo "native cache profile: $PROFILE_DIR"
 echo "export ZVEC_LIB_DIR=$OUT"

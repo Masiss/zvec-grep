@@ -32,8 +32,17 @@ Bind the local Rust engine safely to native index storage and model runtime libr
 
 ### Patch/build flow
 1. Reconstruct/reset pinned upstream source (`native/zvec-pin.txt`: `8f6d600db769dcabf92f7af11a8242453b7ae5bf`; current crate pins `zvec-rust = "=0.8.1"` / `zvec-rust-build = "=0.8.1"`).
-2. Apply ordered patches in `native/patches/` (86 patch files, numbers 0001–0090 with retired numbers); build only `zvec_c_api` with tests disabled on the documented pinned toolchain profile.
-3. Atomically install shared library/stamp; `native/build.sh --check` and `native/verify.sh` validate required symbols/GLIBC baseline. CI uses the documented Ubuntu 20.04/gcc-10/static OpenSSL container/cache path (`native/ci-sdk.sh`, workflows).
+2. Apply the ordered patch stack in `native/patches/`; build only `zvec_c_api`
+   with tests disabled on the documented pinned toolchain profile. The patch
+   stack is fingerprinted, so different stacks use separate SDK/CMake profiles
+   while sharing persistent compiler-cache entries.
+3. Serialize mutations per complete build fingerprint and output path. Atomically
+   install the shared library/stamp; `native/build.sh --check` / `--check-profile`
+   and `native/verify.sh` validate the source/profile stamp, SDK digest, required
+   symbols and GLIBC baseline. CI and local Docker use the Ubuntu 20.04/GCC
+   10/CMake 3.31.6/static-OpenSSL release profile (`native/ci-sdk.sh`, workflows);
+   host and container artifacts are reused only under a verified profile
+   contract.
 
 ### Runtime/FFI flow
 1. Engine/query/storage wrapper resolves verified artifact/library path and acquires typed handle/lease.
