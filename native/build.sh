@@ -21,6 +21,22 @@ esac
 OUT=${1:-"$ROOT/dist/native/$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"}
 JOBS=${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 CMAKE_ARGS=${CMAKE_ARGS:-""}
+BUILD_ENV_VARS=(
+  PATH PATHEXT CC CXX AR RANLIB AS LD
+  CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+  CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH
+  LIBRARY_PATH LD_LIBRARY_PATH DYLD_LIBRARY_PATH INCLUDE
+  CMAKE_PREFIX_PATH CMAKE_INCLUDE_PATH CMAKE_LIBRARY_PATH CMAKE_PROGRAM_PATH
+  CMAKE_FRAMEWORK_PATH CMAKE_FIND_ROOT_PATH CMAKE_GENERATOR
+  CMAKE_C_COMPILER CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE CMAKE_SYSROOT
+  CMAKE_AR CMAKE_RANLIB CMAKE_MAKE_PROGRAM CMAKE_BUILD_TYPE CMAKE_INSTALL_PREFIX
+  CMAKE_OSX_SYSROOT CMAKE_OSX_ARCHITECTURES CMAKE_OSX_DEPLOYMENT_TARGET
+  SDKROOT ARCHFLAGS MACOSX_DEPLOYMENT_TARGET DEVELOPER_DIR SOURCE_DATE_EPOCH
+  WindowsSdkDir WindowsSDKVersion VCToolsInstallDir UniversalCRTSdkDir UCRTVersion
+  OpenSSL_ROOT OPENSSL_ROOT_DIR
+  PKG_CONFIG PKG_CONFIG_PATH PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR
+  COMPILER_PATH GCC_EXEC_PREFIX VSCMD_VER VCToolsVersion MSYSTEM
+)
 
 case "$(uname -s)" in
   Linux) OS=linux; LIB=libzvec_c_api.so ;;
@@ -55,8 +71,14 @@ first_line() {
 
 ccache_signature() {
   if command -v ccache >/dev/null 2>&1; then
-    printf 'ccache-path=%s\n' "$(command -v ccache)"
+    local path
+    path=$(command -v ccache)
+    printf 'ccache-path=%s\n' "$path"
     ccache --version 2>&1 | sed -n '1p'
+    if [ -f "$path" ]; then
+      printf 'ccache-sha256=%s\n' "$(hash_file "$path")"
+    fi
+    ccache --show-config 2>&1 | sed -E '/^(cache_dir|temporary_dir)[[:space:]]*=/d'
   else
     printf 'ccache=disabled\n'
   fi
@@ -73,6 +95,9 @@ tool_signature() {
   if command -v "$token" >/dev/null 2>&1; then
     resolved=$(command -v "$token")
     printf '%s-path=%s\n' "$label" "$resolved"
+    if [ -f "$resolved" ]; then
+      printf '%s-sha256=%s\n' "$label" "$(hash_file "$resolved")"
+    fi
     first_line "$token" || true
     "$token" -dumpmachine 2>/dev/null || true
     "$token" -print-sysroot 2>/dev/null || true
@@ -83,7 +108,7 @@ tool_signature() {
 
 source_key() {
   {
-    printf 'native-source-cache-format=2\npin=%s\n' "$PIN"
+    printf 'native-source-cache-format=3\npin=%s\n' "$PIN"
     (cd "$ROOT" && {
       if command -v sha256sum >/dev/null 2>&1; then
         sha256sum native/patches/*.patch native/build.sh native/ci-sdk.sh native/verify.sh
@@ -100,21 +125,67 @@ PROFILE_SOURCE_OVERRIDE=${ZVEC_SOURCE_DIR:-}
 if [ -n "$PROFILE_SOURCE_OVERRIDE" ]; then
   PROFILE_SOURCE_OVERRIDE=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$PROFILE_SOURCE_OVERRIDE")
 fi
+EFFECTIVE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE:-}
+for arg in $CMAKE_ARGS; do
+  case "$arg" in
+    -DCMAKE_TOOLCHAIN_FILE=*|-DCMAKE_TOOLCHAIN_FILE:*) EFFECTIVE_TOOLCHAIN_FILE=${arg#*=} ;;
+  esac
+done
+TOOLCHAIN_FILE_KEY=none
+if [ -n "$EFFECTIVE_TOOLCHAIN_FILE" ]; then
+  if [ -f "$EFFECTIVE_TOOLCHAIN_FILE" ]; then
+    TOOLCHAIN_FILE_KEY="$EFFECTIVE_TOOLCHAIN_FILE:$(hash_file "$EFFECTIVE_TOOLCHAIN_FILE")"
+  else
+    TOOLCHAIN_FILE_KEY="$EFFECTIVE_TOOLCHAIN_FILE:missing"
+  fi
+fi
+CMAKE_ARGS_FILE_KEY=$(
+  {
+    for arg in $CMAKE_ARGS; do
+      case "$arg" in
+        -D*=*)
+          value=${arg#*=}
+          if [ -f "$value" ]; then
+            printf '%s=%s\n' "$value" "$(hash_file "$value")"
+          fi
+          ;;
+      esac
+    done
+  } | hash_stdin | cut -d' ' -f1
+)
+TOOL_KEY=$(
+  {
+    tool_signature cc "${CC:-cc}"
+    tool_signature cxx "${CXX:-c++}"
+    tool_signature ar "${AR:-ar}"
+    tool_signature ranlib "${RANLIB:-ranlib}"
+    tool_signature as "${AS:-as}"
+    tool_signature ld "${LD:-ld}"
+    tool_signature pkg-config "${PKG_CONFIG:-pkg-config}"
+    pkg-config --modversion openssl 2>/dev/null || true
+    tool_signature cmake cmake
+    tool_signature ninja ninja
+    tool_signature patch patch
+    tool_signature git git
+    ccache_signature
+  } | hash_stdin | cut -d' ' -f1
+)
 CONFIG_KEY=$(
   {
-    printf 'native-profile-config=1\nsource=%s\nsource-override=%s\nplatform=%s\narch=%s\nprofile=%s\n' \
+    printf 'native-profile-config=2\nsource=%s\nsource-override=%s\nplatform=%s\narch=%s\nprofile=%s\n' \
       "$SOURCE_KEY" "$PROFILE_SOURCE_OVERRIDE" "$OS" "$(uname -m)" "$PROFILE_LABEL"
-    printf 'cmake-args=%s\ncc=%s\ncxx=%s\ncflags=%s\ncxxflags=%s\ncppflags=%s\nldflags=%s\n' \
-      "$CMAKE_ARGS" "${CC:-cc}" "${CXX:-c++}" "${CFLAGS:-}" "${CXXFLAGS:-}" "${CPPFLAGS:-}" "${LDFLAGS:-}"
-    for name in CMAKE_GENERATOR CMAKE_C_COMPILER CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE CMAKE_SYSROOT; do
+    printf 'cmake-args=%s\n' "$CMAKE_ARGS"
+    for name in "${BUILD_ENV_VARS[@]}"; do
       printf '%s=%s\n' "$name" "${!name:-}"
     done
+    printf 'toolchain-file=%s\ncmake-arg-files=%s\ntool-identity=%s\n' \
+      "$TOOLCHAIN_FILE_KEY" "$CMAKE_ARGS_FILE_KEY" "$TOOL_KEY"
   } | hash_stdin | cut -d' ' -f1
 )
 
 profile_key() {
   {
-    printf 'native-cache-format=2\npin=%s\nsource-key=%s\nconfig-key=%s\n' "$PIN" "$SOURCE_KEY" "$CONFIG_KEY"
+    printf 'native-cache-format=3\npin=%s\nsource-key=%s\nconfig-key=%s\n' "$PIN" "$SOURCE_KEY" "$CONFIG_KEY"
     printf 'platform=%s\narch=%s\n' "$OS" "$(uname -m)"
     printf 'requested-profile=%s\nsource-override=%s\n' "$PROFILE_LABEL" "$PROFILE_SOURCE_OVERRIDE"
     printf 'cmake-args=%s\ncc=%s\ncxx=%s\ncflags=%s\ncxxflags=%s\ncppflags=%s\nldflags=%s\n' \
@@ -129,12 +200,7 @@ profile_key() {
     elif [ "$OS" = darwin ]; then
       sw_vers -productVersion 2>/dev/null || true
     fi
-    tool_signature cc "${CC:-cc}"
-    tool_signature cxx "${CXX:-c++}"
-    cmake --version 2>&1 | sed -n '1p' || true
-    ninja --version 2>&1 || true
-    pkg-config --modversion openssl 2>/dev/null || true
-    ccache_signature
+    printf 'tool-identity=%s\n' "$TOOL_KEY"
   } | hash_stdin | cut -d' ' -f1
 }
 

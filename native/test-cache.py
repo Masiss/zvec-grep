@@ -12,10 +12,30 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FINGERPRINT_ENV_INPUTS = (
+    "CC", "CXX", "AR", "RANLIB", "AS", "LD",
+    "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS",
+    "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "OBJC_INCLUDE_PATH",
+    "LIBRARY_PATH", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "INCLUDE",
+    "CMAKE_PREFIX_PATH", "CMAKE_INCLUDE_PATH", "CMAKE_LIBRARY_PATH",
+    "CMAKE_PROGRAM_PATH", "CMAKE_FRAMEWORK_PATH", "CMAKE_FIND_ROOT_PATH",
+    "CMAKE_GENERATOR", "CMAKE_C_COMPILER", "CMAKE_CXX_COMPILER",
+    "CMAKE_TOOLCHAIN_FILE", "CMAKE_SYSROOT", "CMAKE_AR", "CMAKE_RANLIB",
+    "CMAKE_MAKE_PROGRAM", "CMAKE_BUILD_TYPE", "CMAKE_INSTALL_PREFIX",
+    "CMAKE_OSX_SYSROOT", "CMAKE_OSX_ARCHITECTURES", "CMAKE_OSX_DEPLOYMENT_TARGET",
+    "SDKROOT", "ARCHFLAGS", "MACOSX_DEPLOYMENT_TARGET", "DEVELOPER_DIR", "SOURCE_DATE_EPOCH",
+    "WindowsSdkDir", "WindowsSDKVersion", "VCToolsInstallDir", "UniversalCRTSdkDir", "UCRTVersion",
+    "OpenSSL_ROOT", "OPENSSL_ROOT_DIR", "CMAKE_ARGS",
+    "PKG_CONFIG", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_SYSROOT_DIR",
+    "COMPILER_PATH", "GCC_EXEC_PREFIX", "VSCMD_VER", "VCToolsVersion", "MSYSTEM",
+    "ZVEC_SOURCE_DIR",
+)
 
 
 def run_build(script: Path, args: list[str], cache: Path, **updates: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
+    for name in FINGERPRINT_ENV_INPUTS:
+        env.pop(name, None)
     env.update({"ZVEC_NATIVE_CACHE_ROOT": str(cache), **updates})
     return subprocess.run(["bash", str(script), *args], env=env, text=True, capture_output=True)
 
@@ -38,7 +58,71 @@ def test_fingerprint_and_stamps(tmp: Path) -> None:
     out.mkdir()
     (out / "libzvec_c_api.so").write_bytes(b"fake test artifact")
 
-    base = run_build(build, ["--fingerprint"], cache).stdout.strip()
+    base = run_build(build, ["--fingerprint"], cache, CMAKE_ARGS="").stdout.strip()
+    for name in FINGERPRINT_ENV_INPUTS:
+        value = f"stage3-{name.lower()}"
+        overrides = {name: value}
+        if name != "CMAKE_ARGS":
+            overrides["CMAKE_ARGS"] = ""
+        changed = run_build(build, ["--fingerprint"], cache, **overrides).stdout.strip()
+        assert changed != base, f"build input {name} did not change the cache fingerprint"
+
+    dependency_file = tmp / "dependency.a"
+    dependency_file.write_bytes(b"dependency-input-one")
+    dependency_args_key = run_build(
+        build, ["--fingerprint"], cache, CMAKE_ARGS=f"-DTEST_DEPENDENCY={dependency_file}"
+    ).stdout.strip()
+    dependency_file.write_bytes(b"dependency-input-two")
+    changed_dependency_args = run_build(
+        build, ["--fingerprint"], cache, CMAKE_ARGS=f"-DTEST_DEPENDENCY={dependency_file}"
+    ).stdout.strip()
+    assert changed_dependency_args != dependency_args_key, "CMAKE_ARGS file contents did not change the fingerprint"
+
+    toolchain = tmp / "toolchain.cmake"
+    toolchain.write_text("set(STAGE3_TOOLCHAIN_VALUE 1)\n")
+    toolchain_key = run_build(
+        build, ["--fingerprint"], cache, CMAKE_ARGS="", CMAKE_TOOLCHAIN_FILE=str(toolchain)
+    ).stdout.strip()
+    toolchain.write_text("set(STAGE3_TOOLCHAIN_VALUE 2)\n")
+    changed_toolchain = run_build(
+        build, ["--fingerprint"], cache, CMAKE_ARGS="", CMAKE_TOOLCHAIN_FILE=str(toolchain)
+    ).stdout.strip()
+    assert changed_toolchain != toolchain_key, "toolchain file contents did not change the fingerprint"
+
+    toolchain.write_text("set(STAGE3_TOOLCHAIN_VALUE 3)\n")
+    args_key = run_build(
+        build, ["--fingerprint"], cache,
+        CMAKE_ARGS=f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
+    ).stdout.strip()
+    toolchain.write_text("set(STAGE3_TOOLCHAIN_VALUE 4)\n")
+    changed_args_toolchain = run_build(
+        build, ["--fingerprint"], cache,
+        CMAKE_ARGS=f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
+    ).stdout.strip()
+    assert changed_args_toolchain != args_key, "CMAKE_ARGS toolchain file contents did not change the fingerprint"
+
+    if os.name != "nt":
+        compiler = tmp / "compiler-wrapper"
+        compiler.write_text(
+            "#!/bin/sh\n# identity-one\n"
+            "case \"$1\" in --version) echo 'stage3 compiler 1';; -dumpmachine) echo 'x86_64-test';; "
+            "-print-sysroot) echo '/stage3';; esac\n"
+        )
+        compiler.chmod(0o755)
+        compiler_key = run_build(
+            build, ["--fingerprint"], cache, CMAKE_ARGS="", CC=str(compiler)
+        ).stdout.strip()
+        compiler.write_text(
+            "#!/bin/sh\n# identity-two\n"
+            "case \"$1\" in --version) echo 'stage3 compiler 1';; -dumpmachine) echo 'x86_64-test';; "
+            "-print-sysroot) echo '/stage3';; esac\n"
+        )
+        compiler.chmod(0o755)
+        changed_compiler = run_build(
+            build, ["--fingerprint"], cache, CMAKE_ARGS="", CC=str(compiler)
+        ).stdout.strip()
+        assert changed_compiler != compiler_key, "same-path compiler replacement did not change the fingerprint"
+
     changed_flags = run_build(build, ["--fingerprint"], cache, CMAKE_ARGS="-DTEST=1").stdout.strip()
     changed_profile = run_build(build, ["--fingerprint"], cache, ZVEC_NATIVE_PROFILE="other").stdout.strip()
     fixture2 = tmp / "second-worktree"

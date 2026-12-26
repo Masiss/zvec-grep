@@ -45,8 +45,12 @@ cargo build -p zg
 
 The build script reconstructs the pinned upstream tree in a shared native cache
 (`${XDG_CACHE_HOME:-$HOME/.cache}/zvec-grep/native-v2` by default, or
-`ZVEC_NATIVE_CACHE_ROOT`). Cache entries are keyed by the complete source/patch,
-platform/ABI, compiler, CMake/Ninja and effective build-profile fingerprint.
+`ZVEC_NATIVE_CACHE_ROOT`). Cache entries are keyed by source/patch, platform/ABI,
+effective compiler/linker/archiver and include/library/package search settings,
+CMake arguments and toolchain-file contents, and executable identities for the
+compiler and native build tools. Explicit CMake file arguments are content-hashed;
+external search roots and sysroots must stay immutable under a profile label, which
+must be changed when those directory contents are replaced in place.
 Worktrees with the same fingerprint share the profile build tree and verified
 SDK; an interprocess lock serializes changes to the same profile. The lock spans
 the owned process tree: POSIX builds use a private process group and inherited lock
