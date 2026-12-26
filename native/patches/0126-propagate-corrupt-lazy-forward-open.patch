@@ -1,0 +1,327 @@
+diff --git a/src/db/index/storage/mmap_forward_store.cc b/src/db/index/storage/mmap_forward_store.cc
+--- a/src/db/index/storage/mmap_forward_store.cc
++++ b/src/db/index/storage/mmap_forward_store.cc
+@@ -196,6 +196,10 @@
+       if (!status.ok()) {
+         LOG_ERROR("Failed to open ipc file: %s : %s", file_path_.c_str(),
+                   status.ToString().c_str());
++        if (status.IsInvalid()) {
++          return Status::FailedPrecondition("corrupt forward store: ",
++                                            status.ToString());
++        }
+         return Status::InternalError(status.ToString());
+       }
+       break;
+@@ -336,6 +340,11 @@
+ bool MmapForwardStore::validate(const std::vector<std::string> &columns) const {
+   if (columns.empty()) {
+     LOG_ERROR("Empty columns");
++    return false;
++  }
++  if (!physic_schema_) {
++    LOG_ERROR("Forward store has no schema after open failure: %s",
++              file_path_.c_str());
+     return false;
+   }
+   for (auto &column : columns) {
+diff --git a/src/db/index/segment/segment.h b/src/db/index/segment/segment.h
+--- a/src/db/index/segment/segment.h
++++ b/src/db/index/segment/segment.h
+@@ -285,6 +285,12 @@
+   virtual void remove_writing_forward_block() = 0;
+ 
+   virtual Status destroy() = 0;
++
++  // Preserve the legacy scan API while allowing iterator consumers to retain
++  // typed forward-store failures across the native C API boundary.
++  virtual Status scan_with_status(
++      const std::vector<std::string> &columns,
++      RecordBatchReaderPtr *reader) const = 0;
+ };
+ 
+ }  // namespace zvec
+diff --git a/src/db/index/segment/segment.cc b/src/db/index/segment/segment.cc
+--- a/src/db/index/segment/segment.cc
++++ b/src/db/index/segment/segment.cc
+@@ -422,6 +422,8 @@
+ 
+   RecordBatchReaderPtr scan(
+       const std::vector<std::string> &columns) const override;
++  Status scan_with_status(const std::vector<std::string> &columns,
++                          RecordBatchReaderPtr *reader) const override;
+ 
+   Status add_column(FieldSchema::Ptr column_schema,
+                     const std::string &expression,
+@@ -452,7 +454,7 @@
+   void ensure_scalar_indexers_loaded() const;
+   void ensure_fts_indexers_loaded() const;
+   void ensure_doc_ids_loaded() const;
+-  void ensure_persist_store_opened(size_t index) const;
++  Status ensure_persist_store_opened(size_t index) const;
+   Status load_vector_index_blocks(const std::string &field = {}) const;
+   // Lazily loads durable vector indexers after read-only open or unload.
+   void ensure_vector_indexers_loaded(const std::string &field) const;
+@@ -557,7 +559,7 @@
+   const std::vector<uint64_t> *get_fetch_perf_chunk_offsets(
+       const std::vector<std::string> &columns) const;
+ 
+-  void fresh_persist_chunked_array();
++  Status fresh_persist_chunked_array();
+ 
+  private:
+   // Canonical vector prepared by prepare_doc_fingerprint() for the row now
+@@ -4194,7 +4196,9 @@
+     std::shared_ptr<arrow::Table> block_table;
+     if (block_index >= 0 &&
+         block_index < static_cast<int>(persist_stores_.size())) {
+-      ensure_persist_store_opened(static_cast<size_t>(block_index));
++      if (!ensure_persist_store_opened(static_cast<size_t>(block_index)).ok()) {
++        return nullptr;
++      }
+       block_table =
+           persist_stores_[block_index]->fetch(fetch_columns, fetch_block_rows);
+     } else if (block_index == -1 && memory_store_) {
+@@ -4423,7 +4427,9 @@
+     if (block_index != -1 && offset_idx > -1 &&
+         offset_idx < static_cast<int>(block_offsets.size())) {
+       int block_row = block_doc_id - block_offsets[offset_idx];
+-      ensure_persist_store_opened(static_cast<size_t>(block_index));
++      if (!ensure_persist_store_opened(static_cast<size_t>(block_index)).ok()) {
++        return nullptr;
++      }
+       return persist_stores_[block_index]->fetch(columns, block_row);
+     }
+ 
+@@ -4466,8 +4472,16 @@
+ 
+ RecordBatchReaderPtr SegmentImpl::scan(
+     const std::vector<std::string> &columns) const {
++  RecordBatchReaderPtr reader;
++  auto status = scan_with_status(columns, &reader);
++  return status.ok() ? reader : nullptr;
++}
++
++Status SegmentImpl::scan_with_status(
++    const std::vector<std::string> &columns, RecordBatchReaderPtr *reader) const {
++  *reader = nullptr;
+   if (!validate(columns)) {
+-    return nullptr;
++    return Status::InvalidArgument("invalid segment scan columns");
+   }
+ 
+   std::shared_lock<std::shared_mutex> lock(seg_mtx_);
+@@ -4500,14 +4514,18 @@
+       continue;
+     }
+ 
+-    ensure_persist_store_opened(i);
+-    auto reader = store->scan(interested_cols);
+-    if (!reader) {
+-      continue;
++    auto open_status = ensure_persist_store_opened(i);
++    if (!open_status.ok()) {
++      return open_status;
++    }
++    auto block_reader = store->scan(interested_cols);
++    if (!block_reader) {
++      return Status::FailedPrecondition(
++          "corrupt persisted scalar forward store: scan failed");
+     }
+ 
+     auto key = std::make_pair(block.min_doc_id(), block.max_doc_id());
+-    block_groups[key].push_back(std::move(reader));
++    block_groups[key].push_back(std::move(block_reader));
+   }
+ 
+   if (memory_store_ && memory_store_->num_rows() > 0) {
+@@ -4520,12 +4538,13 @@
+     if (memory_scan_columns.empty()) {
+       memory_scan_columns.push_back(GLOBAL_DOC_ID);
+     }
+-    auto reader = memory_store_->scan(memory_scan_columns);
+-    if (reader) {
+-      auto &mem_block = segment_meta_->writing_forward_block().value();
+-      auto key = std::make_pair(mem_block.min_doc_id(), mem_block.max_doc_id());
+-      block_groups[key].push_back(std::move(reader));
+-    }
++    auto memory_reader = memory_store_->scan(memory_scan_columns);
++    if (!memory_reader) {
++      return Status::InternalError("failed to scan memory forward store");
++    }
++    auto &mem_block = segment_meta_->writing_forward_block().value();
++    auto key = std::make_pair(mem_block.min_doc_id(), mem_block.max_doc_id());
++    block_groups[key].push_back(std::move(memory_reader));
+   }
+ 
+   std::vector<std::shared_ptr<arrow::Field>> fields;
+@@ -4543,7 +4562,7 @@
+       if (!s.ok()) {
+         LOG_ERROR("convert field schema: %s to arrow field failed",
+                   field->to_string().c_str());
+-        return nullptr;
++        return Status::InternalError("convert schema field failed: ", s.message());
+       }
+       fields.push_back(arrow_field);
+     }
+@@ -4560,8 +4579,9 @@
+     }
+   }
+ 
+-  return std::make_shared<CombinedRecordBatchReader>(std::move(merged_readers),
+-                                                     columns);
++  *reader = std::make_shared<CombinedRecordBatchReader>(
++      std::move(merged_readers), columns);
++  return Status::OK();
+ }
+ 
+ 
+@@ -4950,7 +4970,7 @@
+ 
+   fresh_persist_block_offset();
+ 
+-  fresh_persist_chunked_array();
++  CHECK_RETURN_STATUS(fresh_persist_chunked_array());
+ 
+   return Status::OK();
+ }
+@@ -5187,7 +5207,7 @@
+ 
+   fresh_persist_block_offset();
+ 
+-  fresh_persist_chunked_array();
++  CHECK_RETURN_STATUS(fresh_persist_chunked_array());
+ 
+   return Status::OK();
+ }
+@@ -5289,7 +5309,7 @@
+ 
+   fresh_persist_block_offset();
+ 
+-  fresh_persist_chunked_array();
++  CHECK_RETURN_STATUS(fresh_persist_chunked_array());
+ 
+   return Status::OK();
+ }
+@@ -5380,7 +5400,7 @@
+   calculate_block_offsets();
+ }
+ 
+-void SegmentImpl::fresh_persist_chunked_array() {
++Status SegmentImpl::fresh_persist_chunked_array() {
+   if (options_.enable_mmap_ && options_.read_only_) {
+     persist_chunk_arrays_.clear();
+     col_idx_map_.clear();
+@@ -5402,13 +5422,20 @@
+ 
+     auto &block_metas = get_persist_block_metas(BlockType::SCALAR);
+     if (block_metas.empty()) {
+-      return;
++      return Status::OK();
+     }
+ 
+     for (size_t i = 0; i < block_metas.size(); ++i) {
+       auto &block_meta = block_metas[i];
+-      ensure_persist_store_opened(i);
++      auto open_status = ensure_persist_store_opened(i);
++      if (!open_status.ok()) {
++        return open_status;
++      }
+       const auto table = persist_stores_[i]->get_table();
++      if (!table) {
++        return Status::InternalError(
++            "corrupt persisted scalar forward store: failed to read");
++      }
+       for (size_t j = 0; j < fields.size(); ++j) {
+         if (block_meta.contain_column(fields[j])) {
+           auto chunked_array = table->GetColumnByName(fields[j]);
+@@ -5469,6 +5496,7 @@
+         "chunk_layouts[%zu]",
+         persist_chunk_arrays_.size(), chunk_layout_offsets_.size());
+   }
++  return Status::OK();
+ }
+ 
+ void SegmentImpl::calculate_block_offsets() {
+@@ -5668,24 +5696,26 @@
+   return Status::OK();
+ }
+ 
+-void SegmentImpl::ensure_persist_store_opened(size_t index) const {
++Status SegmentImpl::ensure_persist_store_opened(size_t index) const {
+   std::lock_guard<std::mutex> lock(persist_store_open_mtx_);
+   if (index >= persist_stores_.size()) {
+-    return;
++    return Status::InternalError(
++        "persisted forward store index is out of range: ", index);
+   }
+   if (index < persist_store_opened_.size() && persist_store_opened_[index]) {
+-    return;
+-  }
+-  auto s = persist_stores_[index]->open();
+-  if (!s.ok()) {
++    return Status::OK();
++  }
++  auto status = persist_stores_[index]->open();
++  if (!status.ok()) {
+     LOG_WARN("lazy forward store open failed for segment %lld: %s",
+-             static_cast<long long>(id()), s.message().c_str());
+-    return;
++             static_cast<long long>(id()), status.message().c_str());
++    return status;
+   }
+   if (persist_store_opened_.size() < persist_stores_.size()) {
+     persist_store_opened_.resize(persist_stores_.size(), false);
+   }
+   persist_store_opened_[index] = true;
++  return Status::OK();
+ }
+ 
+ void SegmentImpl::ensure_doc_ids_loaded() const {
+@@ -5735,7 +5765,9 @@
+     if (!block.contain_column(GLOBAL_DOC_ID)) {
+       continue;
+     }
+-    ensure_persist_store_opened(index);
++    if (!ensure_persist_store_opened(index).ok()) {
++      return;
++    }
+     BaseForwardStore::Ptr forward_store;
+     if (index < persist_stores_.size()) {
+       forward_store = persist_stores_[index];
+@@ -5755,6 +5787,11 @@
+       }
+     }
+     auto rb_reader = forward_store->scan({GLOBAL_DOC_ID});
++    if (!rb_reader) {
++      LOG_WARN("lazy doc id scan failed for segment %lld: reader unavailable",
++               static_cast<long long>(id()));
++      return;
++    }
+     while (true) {
+       std::shared_ptr<arrow::RecordBatch> batch;
+       auto status = rb_reader->ReadNext(&batch);
+diff --git a/src/db/doc_iterator.cc b/src/db/doc_iterator.cc
+--- a/src/db/doc_iterator.cc
++++ b/src/db/doc_iterator.cc
+@@ -160,12 +160,17 @@
+       bool loaded = false;
+       while (impl_->current_segment_index < impl_->segments.size()) {
+         if (!impl_->current_reader) {
+-          auto scalar_reader =
+-              impl_->segments[impl_->current_segment_index]->scan(
+-                  impl_->iterator_columns);
++          RecordBatchReaderPtr scalar_reader;
++          auto scan_status =
++              impl_->segments[impl_->current_segment_index]->scan_with_status(
++                  impl_->iterator_columns, &scalar_reader);
++          if (!scan_status.ok()) {
++            impl_->error = scan_status;
++            return tl::make_unexpected(impl_->error);
++          }
+           if (!scalar_reader) {
+             impl_->error =
+-                Status::InternalError("Segment::scan failed during iteration");
++                Status::InternalError("Segment::scan returned no reader");
+             return tl::make_unexpected(impl_->error);
+           }
+           // Deleted rows are filtered only when the snapshot's delete

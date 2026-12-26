@@ -3,6 +3,7 @@
 use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
@@ -90,6 +91,59 @@ use crate::{
 };
 
 const MAX_TOP_K: usize = 100_000;
+
+/// A zero-length IPC forward block is an incomplete native write, never an
+/// empty collection representation. Check only scalar forward files here: the
+/// engine already fingerprints all immutable IPC/SST files before this probe.
+fn verify_scalar_forward_files(collection: &Path) -> EngineResult<()> {
+    let mut pending = vec![collection.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        let entries = fs::read_dir(&directory).map_err(|error| {
+            EngineError::storage_failure(format!(
+                "inspect native collection {}: {error}",
+                directory.display()
+            ))
+        })?;
+        for entry in entries {
+            let entry = entry.map_err(|error| {
+                EngineError::storage_failure(format!(
+                    "inspect native collection {}: {error}",
+                    directory.display()
+                ))
+            })?;
+            let path = entry.path();
+            let file_type = entry.file_type().map_err(|error| {
+                EngineError::storage_failure(format!(
+                    "inspect native storage {}: {error}",
+                    path.display()
+                ))
+            })?;
+            if file_type.is_dir() {
+                pending.push(path);
+            } else if file_type.is_file()
+                && path.extension().is_some_and(|extension| extension == "ipc")
+                && path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("scalar."))
+            {
+                let metadata = entry.metadata().map_err(|error| {
+                    EngineError::storage_failure(format!(
+                        "inspect native storage {}: {error}",
+                        path.display()
+                    ))
+                })?;
+                if metadata.len() == 0 {
+                    return Err(EngineError::storage_failure(format!(
+                        "corrupt persisted scalar forward store: empty IPC block {}",
+                        path.display()
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
 
 pub(super) struct Fragments {
     root: PathBuf,
@@ -189,10 +243,16 @@ impl Fragments {
         self.ensure_indexes().expect("fragment collections")
     }
 
-    /// Opens every fragment collection once, forcing native FTS/vector index
-    /// checksums to be validated. Used by diagnostics; never by a query path.
+    /// Opens every fragment collection once, validates its native indexes,
+    /// and rejects empty scalar IPC blocks before they can be used lazily.
+    /// This is an indexing/diagnostic probe, never a query path.
     pub(super) fn verify_storage(&self) -> EngineResult<()> {
-        self.ensure_indexes().map(|_| ())
+        self.ensure_indexes()?;
+        for embedding in &self.embeddings {
+            let collection = self.root.join(fragment_collection_name(embedding));
+            verify_scalar_forward_files(&collection)?;
+        }
+        Ok(())
     }
 
     pub(super) fn finish_staging(&self) -> EngineResult<()> {

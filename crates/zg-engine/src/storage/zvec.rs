@@ -94,10 +94,11 @@ pub(crate) fn is_corruption(message: &str) -> bool {
 }
 
 /// Corruption check on an already-lowercased message; classify once at the
-/// native boundary instead of re-lowering per helper. The native library has
-/// no corruption status code (every shape arrives as `InternalError`), so the
-/// wording match cannot be replaced by `ErrorCode` alone — it stays, but in
-/// exactly one place.
+/// native boundary instead of re-lowering per helper. Legacy collection-open
+/// failures still arrive as generic `InternalError` text. Lazy forward-store
+/// integrity failures use `FailedPrecondition`, which the iterator wrapper
+/// exposes only as C API error code 5; generic iterator error code 8 stays an
+/// environmental or operational failure.
 fn is_corruption_lowered(message: &str) -> bool {
     message.contains("checksum")
         || message.contains("corrupt")
@@ -113,7 +114,9 @@ fn is_corruption_lowered(message: &str) -> bool {
 /// rebuild.
 pub(crate) fn is_unusable_index(message: &str) -> bool {
     let message = message.to_ascii_lowercase();
-    if is_corruption_lowered(&message) {
+    if is_corruption_lowered(&message)
+        || message.contains("document iterator failed with error code 5")
+    {
         return true;
     }
     if message.contains("permission denied")
@@ -312,6 +315,12 @@ mod tests {
             "open collection /w/.zvec-grep/index/fragments_bf8b: zvec error InternalError: Failed to open scalar indexer"
         ));
         assert!(super::is_unusable_index("open collection: corrupt record"));
+        assert!(super::is_unusable_index(
+            "zvec error FailedPrecondition: document iterator failed with error code 5"
+        ));
+        assert!(!super::is_unusable_index(
+            "zvec error InternalError: document iterator failed with error code 8"
+        ));
         assert!(!super::is_unusable_index(
             "open collection /w: io error: permission denied"
         ));

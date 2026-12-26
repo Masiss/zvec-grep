@@ -8,7 +8,7 @@ which does not export these symbols, so the profile is built explicitly and
 selected with `ZVEC_LIB_DIR`.
 
 - Pin: `native/zvec-pin.txt` (`8f6d600db769dcabf92f7af11a8242453b7ae5bf`).
-- Patch stack: `native/patches/` (120 ordered patches, 0001–0125 with retired
+- Patch stack: `native/patches/` (121 ordered patches, 0001–0126 with retired
   numbers). The series covers maintenance-plan/WAL and integrity guards,
   fresh-staging ownership and bulk ingest, empty-IDMap preflight,
   rollover/IDMap/Arrow/FTS/scalar preparation and recovery, Flat
@@ -16,8 +16,9 @@ selected with `ZVEC_LIB_DIR`.
   bulk/prune/query changes, the code tokenizer/dictionary, lazy projected IPC
   forward-store reads, read-only mmap isolation, route-aware lazy vector open,
   read-only HNSW dirty-close suppression, metadata-only IPC batch row counts,
-  batched scalar fetch, the validated dense-doc-ID metadata fast path, and the
-  redundant default-CF flush removal (0125).
+  batched scalar fetch, the validated dense-doc-ID metadata fast path, the
+  redundant default-CF flush removal (0125), and safe propagation of lazy
+  forward-store open failures (0126).
 - Research status: 0125 is retained as source-level duplicate-call elimination
   only; no stable E2E/write-volume gain is claimed. 0105 remains an unqualified
   IPC projection candidate; 0106

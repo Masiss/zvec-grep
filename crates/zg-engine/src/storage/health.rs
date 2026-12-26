@@ -29,7 +29,7 @@ pub(crate) const TEMP_FILE_NAME: &str = "health.json.tmp";
 const MAX_AGE_SECONDS: u64 = 24 * 60 * 60;
 /// Bump when the verification contract changes (which collections are opened,
 /// which failure shapes trigger a rebuild).
-const CONTRACT: u32 = 2;
+const CONTRACT: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct TrustRecord {
@@ -208,6 +208,20 @@ mod tests {
         // A new record accepts the new state.
         write(&index).expect("rewrite record");
         assert!(trusted(&index));
+    }
+
+    #[test]
+    fn older_verification_contract_is_untrusted() {
+        let (_directory, index) = fixture();
+        write(&index).expect("write record");
+        let mut record = read(&index).expect("record");
+        record.version = CONTRACT - 1;
+        fs::write(
+            record_path(&index),
+            serde_json::to_vec(&record).expect("encode old record"),
+        )
+        .expect("write old record");
+        assert!(!trusted(&index));
     }
 
     #[test]
