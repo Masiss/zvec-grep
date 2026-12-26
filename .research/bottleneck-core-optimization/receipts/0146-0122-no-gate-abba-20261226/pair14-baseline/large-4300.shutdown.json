@@ -1,0 +1,65 @@
+{
+  "daemon_pid": 1801146,
+  "shutdown_before": {
+    "cpu_user_ticks": 498,
+    "cpu_sys_ticks": 106,
+    "io": {
+      "rchar": 101195733,
+      "wchar": 116498931,
+      "syscr": 59546,
+      "syscw": 11656,
+      "read_bytes": 35033088,
+      "write_bytes": 229187584,
+      "cancelled_write_bytes": 0
+    },
+    "smaps_kb": {
+      "Rss": 449936,
+      "Pss": 428272,
+      "Pss_Anon": 339580,
+      "Pss_File": 88692,
+      "Anonymous": 339580,
+      "Swap": 0
+    },
+    "thread_names": {
+      "zg": 1,
+      "tokio-rt-worker": 72,
+      "index-read-cach": 1,
+      "model-cache": 1,
+      "rocksdb:low": 16,
+      "rocksdb:high": 4,
+      "zg-model-comput": 12,
+      "notify-rs inoti": 1
+    },
+    "allowed_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "last_observed_process_snapshot": {
+    "exited": true
+  },
+  "sample_count": 4,
+  "client_bridge_close_wall_ms": 7.439119,
+  "server_shutdown_wall_ms": 64.66372,
+  "shutdown_total_wall_ms": 76.1516,
+  "observed_write_bytes_through_shutdown": -229187584,
+  "observed_wchar_through_shutdown": -116498931
+}

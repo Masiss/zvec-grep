@@ -210,3 +210,8 @@ No close-flush suppression patch is justified; preserve durability and error pat
 ### 0145 — forced finalize call-order audit (no patch)
 
 The forced path performs explicit flush, seal, then build-index. The later build-only stage is negligible in existing 4,300-file traces: fragment 49–153 μs and scalar 117–338 μs across ten arms; seal stages are 1.111–1.530 s and 219.5–329.0 ms respectively. Native `dump_forward()` calls the shared `flush_locked()` helper, but after a successful preflush `flush_impl()` returns early on clean state, so native component/IDMap flush work is not duplicated. Removing the preflush would move the required persistence into dump, not eliminate it; combine/remove seal/build only for a sub-ms maximum gain with lifecycle-order risk. No patch. See receipt 0145 for source references and the reproducible aggregation script.
+
+
+### 0146 — 0122 no-gate ABBA (not a clean E2E qualification)
+
+A counterbalanced four-arm run used the same pinned Rust binary and verified round66/round68 runtime maps. Query/restart canaries and matched source manifests passed. 0122 improved the `index_optimize_files` stage by 52.8–107.9 ms in each modify/delete pair, but whole reply latency reversed sign across pair order (+54.3/−10.2 ms modify; −57.6/+33.5 ms delete). PSS rose 6.1–23.6 MiB; index inventory growth and file counts were identical. I/O PSI rose during the run, so this supports component improvement only, not stable E2E latency. Keep 0122 for the directly removed 127–360 ms unselected seal span, with memory cost explicit. No watcher or PSI gate. Receipt 0146 preserves per-arm maps, model/source parity, canaries and telemetry.

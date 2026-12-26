@@ -1,0 +1,1437 @@
+{
+  "receipt": "0146-0122-no-gate-abba-20261226",
+  "execution_policy": "No host/PSI/competitor gate; resource and process state is telemetry only.",
+  "arms": [
+    {
+      "tag": "pair14-baseline",
+      "status": "0",
+      "runtime_maps": {
+        "large-4300.loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7f39cce00000-7f39ccf93000 r--p 00000000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f39ccf93000-7f39cecaf000 r-xp 00193000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f39cecaf000-7f39cf257000 r--p 01eaf000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f39cf257000-7f39cf322000 r--p 02456000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f39cf322000-7f39cf328000 rw-p 02521000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n"
+        },
+        "large-4300.post-restart-loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7fdc7ca00000-7fdc7cb93000 r--p 00000000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7fdc7cb93000-7fdc7e8af000 r-xp 00193000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7fdc7e8af000-7fdc7ee57000 r--p 01eaf000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7fdc7ee57000-7fdc7ef22000 r--p 02456000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7fdc7ef22000-7fdc7ef28000 rw-p 02521000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n"
+        }
+      },
+      "operations": [
+        {
+          "operation": "modify",
+          "mutation_to_mcp_reply_wall_ms": 729.73899,
+          "mcp_wall_ms": 619.704745,
+          "index_optimize_files_ms": 203.649,
+          "index_flush_fragments_ms": 41.288,
+          "process_write_bytes": 26857472,
+          "pss_kb": 241256,
+          "rss_kb": 262888,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 1555239,
+          "source_manifest_sha": "b4abbbf981d18e9db41a807892d3bda723560486b279c2eb37e41e31baded2b2"
+        },
+        {
+          "operation": "delete",
+          "mutation_to_mcp_reply_wall_ms": 613.639736,
+          "mcp_wall_ms": 499.78130500000003,
+          "index_optimize_files_ms": 230.471,
+          "index_flush_fragments_ms": 5.766,
+          "process_write_bytes": 18259968,
+          "pss_kb": 243296,
+          "rss_kb": 264928,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 128821,
+          "source_manifest_sha": "d158ffe2b682a739f5d0acc364c400d67e6d26606c55f11cb97429ba022c07e4"
+        }
+      ],
+      "host_telemetry": [
+        {
+          "file": "cxx-large-4300-add.host-after-write-quiescence.json",
+          "loadavg": "0.76 0.68 1.10 1/2239 1802669",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.4,
+            "memory": 0.24
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255650  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl         7 65.7 257092 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S          7 13.2 30672 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14390 11.4 472360 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9405  6.0 705952 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14382  3.7 570312 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82558  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242565  3.0 503016 pi             pi",
+            "3300622 3010890 Sl+    12854  3.0 488944 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5028  2.9 165612 pi             pi",
+            "   2004    1936 Sl+   545223  2.6 19828 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-add.host-before-mutation-and-index.json",
+          "loadavg": "0.76 0.68 1.10 1/2234 1801784",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.26,
+            "memory": 0.29
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255647  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl         4 94.2 299564 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S          5 11.8 27904 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14388 11.4 471568 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9402  6.0 705944 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14379  3.7 575524 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82555  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242562  3.0 502988 pi             pi",
+            "3300622 3010890 Sl+    12852  3.0 489316 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5026  2.9 165532 pi             pi",
+            "   2004    1936 Sl+   545221  2.6 19828 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-after-write-quiescence.json",
+          "loadavg": "0.88 0.70 1.10 3/2247 1804679",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.27,
+            "memory": 0.1
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255657  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl        15 38.7 264932 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S         15 14.3 32600 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14398 11.4 474348 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9412  6.0 706364 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14389  3.7 571380 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82565  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242572  3.0 506864 pi             pi",
+            "3300622 3010890 Sl+    12862  3.0 489348 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5036  2.9 165176 pi             pi",
+            "   2004    1936 Sl+   545231  2.6 20248 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-before-mutation-and-index.json",
+          "loadavg": "0.78 0.68 1.10 1/2245 1803885",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.41,
+            "memory": 0.16
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255654  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl        12 43.9 262888 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S         12 13.8 31940 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14395 11.4 473788 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9410  6.0 705888 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14387  3.7 574364 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82562  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242570  3.0 506740 pi             pi",
+            "3300622 3010890 Sl+    12859  3.0 488932 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5033  2.9 165176 pi             pi",
+            "   2004    1936 Sl+   545228  2.6 20248 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-after-write-quiescence.json",
+          "loadavg": "0.76 0.68 1.10 1/2234 1801783",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.26,
+            "memory": 0.29
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255647  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl         4 94.4 299564 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S          5 11.8 27904 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14388 11.4 471568 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9402  6.0 705944 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14379  3.7 575524 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82555  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242562  3.0 502988 pi             pi",
+            "3300622 3010890 Sl+    12852  3.0 489316 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5026  2.9 165532 pi             pi",
+            "   2004    1936 Sl+   545221  2.6 19828 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-before-mutation-and-index.json",
+          "loadavg": "0.82 0.69 1.11 2/2157 1801170",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.0,
+            "memory": 0.0
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255642  106 712524 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801124 1801123 R          0 85.7 32920 kaggle          /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-23",
+            "1801007 1801006 S          0 30.1 27444 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14383 11.4 474784 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9397  6.0 706964 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14374  3.7 568344 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82550  3.3 187892 pi             pi",
+            "3072301   70842 Sl+   242557  3.0 504716 pi             pi",
+            "3300622 3010890 Sl+    12847  3.0 490696 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5021  2.9 165672 pi             pi",
+            "   2004    1936 Sl+   545216  2.6 20940 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-after-write-quiescence.json",
+          "loadavg": "0.78 0.68 1.10 1/2245 1803884",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.41,
+            "memory": 0.16
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255654  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl        12 43.9 262888 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S         12 13.8 31940 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14395 11.4 473788 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9409  6.0 705888 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14387  3.7 574364 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82562  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242570  3.0 506740 pi             pi",
+            "3300622 3010890 Sl+    12859  3.0 488932 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5033  2.9 165176 pi             pi",
+            "   2004    1936 Sl+   545228  2.6 20248 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-before-mutation-and-index.json",
+          "loadavg": "0.76 0.68 1.10 3/2239 1802670",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.4,
+            "memory": 0.24
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255650  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801146 1801122 Sl         7 65.6 257092 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-baseline/home-large-4300",
+            "1801007 1801006 S          7 13.4 30672 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14390 11.4 472360 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9405  6.0 705952 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14382  3.7 570312 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82558  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242565  3.0 503016 pi             pi",
+            "3300622 3010890 Sl+    12854  3.0 488944 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5028  2.9 165612 pi             pi",
+            "   2004    1936 Sl+   545223  2.6 19828 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "host-after.json",
+          "loadavg": "0.88 0.70 1.10 1/2112 1804878",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.27,
+            "memory": 0.1
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:00:58  106  4.2 688068 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804878 1800985 S          00:00 33.3  0.0 14744 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair14-baseline/host-after.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "3010738    2004 Sl+     03:59:59 11.4  2.9 474608 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:36:53  6.0  4.3 705960 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     03:59:50  3.7  3.5 571408 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:06  3.3  1.1 185368 pi",
+            "3072301   70842 Sl+   2-19:22:53  3.0  3.1 506864 pi",
+            "3300622 3010890 Sl+     03:34:23  3.0  3.0 488948 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:23:57  2.9  1.0 165176 pi",
+            "   2004    1936 Sl+   6-07:27:12  2.6  0.1 20248 Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     02:34:44  2.5  1.8 290936 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        },
+        {
+          "file": "host-before.json",
+          "loadavg": "0.82 0.69 1.11 4/2108 1801001",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.0,
+            "memory": 0.0
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:00:41  106  4.4 712524 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1800995 1800985 S          00:00 33.3  0.0 14772 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair14-baseline/host-before.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "3010738    2004 Sl+     03:59:42 11.4  2.9 474576 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:36:37  6.0  4.4 706956 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     03:59:34  3.7  3.5 569208 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:55:50  3.3  1.1 187892 pi",
+            "3072301   70842 Sl+   2-19:22:37  3.0  3.1 504716 pi",
+            "3300622 3010890 Sl+     03:34:06  3.0  3.0 490292 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:23:40  2.9  1.0 165636 pi",
+            "   2004    1936 Sl+   6-07:26:55  2.6  0.1 20940 Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     02:34:28  2.5  1.8 290492 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        },
+        {
+          "file": "large-4300.host-after-shutdown.json",
+          "loadavg": "0.88 0.70 1.10 1/2116 1804721",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.27,
+            "memory": 0.1
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255657  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1801007 1801006 S         15 14.2 32604 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14398 11.4 474348 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9412  6.0 705960 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14390  3.7 571380 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82565  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242573  3.0 506864 pi             pi",
+            "3300622 3010890 Sl+    12862  3.0 489356 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5036  2.9 165176 pi             pi",
+            "   2004    1936 Sl+   545231  2.6 20248 Hyprland        Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     9283  2.5 291124 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        }
+      ],
+      "config": {
+        "run_label": "pair14-baseline-unprofiled",
+        "binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so",
+        "sdk_sha256": "c5f6d8ee2c129d1281b27f31b55974c2d6a0f80f9d6d46707f80928d6f95467f",
+        "model": "local/potion-code-16m-v2",
+        "device": "cpu",
+        "preserve_unselected_writer": false
+      },
+      "expected_identity": {
+        "arm": "baseline",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk_sha256": "c5f6d8ee2c129d1281b27f31b55974c2d6a0f80f9d6d46707f80928d6f95467f"
+      },
+      "binary_hash_ok": true,
+      "sdk_hash_ok": true,
+      "model_payload_sha": "f4df789f3600a59fe2a8f7a289e979855ca60f5ad10c9b9893d45241a947087d",
+      "model_payload_match": true,
+      "runtime_completion_marker": {
+        "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/.zvec-grep-artifacts-7db565dd4d3a5969b4c61568.complete": {
+          "source_bytes": 248,
+          "source_sha256": "fb291bfd71f97dc4019ff0735c473016f4eb7b09950eb679ae9f005023f2e807",
+          "copy_bytes": 248,
+          "copy_sha256": "5153a6bace79b829886e17dd8d87933af2987e856bc0bef3ce84a59716f4e43f"
+        }
+      },
+      "canaries": {
+        "large-4300.live-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        },
+        "large-4300.post-restart-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        }
+      }
+    },
+    {
+      "tag": "pair14-candidate",
+      "status": "0",
+      "runtime_maps": {
+        "large-4300.loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7f7183c00000-7f7183d93000 r--p 00000000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f7183d93000-7f7185aaf000 r-xp 00193000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f7185aaf000-7f7186057000 r--p 01eaf000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f7186057000-7f7186122000 r--p 02456000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f7186122000-7f7186128000 rw-p 02521000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n"
+        },
+        "large-4300.post-restart-loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7f15f6a00000-7f15f6b93000 r--p 00000000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f15f6b93000-7f15f88af000 r-xp 00193000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f15f88af000-7f15f8e57000 r--p 01eaf000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f15f8e57000-7f15f8f22000 r--p 02456000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7f15f8f22000-7f15f8f28000 rw-p 02521000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n"
+        }
+      },
+      "operations": [
+        {
+          "operation": "modify",
+          "mutation_to_mcp_reply_wall_ms": 784.038365,
+          "mcp_wall_ms": 663.2720290000001,
+          "index_optimize_files_ms": 150.856,
+          "index_flush_fragments_ms": 58.552,
+          "process_write_bytes": 26644480,
+          "pss_kb": 265402,
+          "rss_kb": 287540,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 1555239,
+          "source_manifest_sha": "b4abbbf981d18e9db41a807892d3bda723560486b279c2eb37e41e31baded2b2"
+        },
+        {
+          "operation": "delete",
+          "mutation_to_mcp_reply_wall_ms": 556.020425,
+          "mcp_wall_ms": 439.38106500000004,
+          "index_optimize_files_ms": 136.662,
+          "index_flush_fragments_ms": 3.912,
+          "process_write_bytes": 19537920,
+          "pss_kb": 266354,
+          "rss_kb": 288492,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 128821,
+          "source_manifest_sha": "d158ffe2b682a739f5d0acc364c400d67e6d26606c55f11cb97429ba022c07e4"
+        }
+      ],
+      "host_telemetry": [
+        {
+          "file": "cxx-large-4300-add.host-after-write-quiescence.json",
+          "loadavg": "1.13 0.76 1.12 1/2239 1806675",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.8,
+            "memory": 1.53
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255667  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl         8 64.3 271260 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S          9 12.7 30656 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14408 11.4 491144 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9422  6.0 706276 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14399  3.7 576956 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82575  3.3 135308 pi             pi",
+            "3072301   70842 Sl+   242583  3.0 497608 pi             pi",
+            "3300622 3010890 Sl+    12872  3.0 490400 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5046  2.9 161436 pi             pi",
+            "   2004    1936 Sl+   545241  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-add.host-before-mutation-and-index.json",
+          "loadavg": "0.97 0.73 1.11 1/2240 1805742",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.93,
+            "memory": 2.28
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255665  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl         5 86.9 276896 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S          6 11.4 26864 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14405 11.4 489960 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9420  6.0 705864 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14397  3.7 572636 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82573  3.3 135308 pi             pi",
+            "3072301   70842 Sl+   242580  3.0 497608 pi             pi",
+            "3300622 3010890 Sl+    12869  3.0 490044 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5043  2.9 161368 pi             pi",
+            "   2004    1936 Sl+   545238  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-after-write-quiescence.json",
+          "loadavg": "1.04 0.75 1.11 1/2246 1808512",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.86,
+            "memory": 0.83
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255674  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl        15 42.1 288492 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S         15 14.1 32584 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14414 11.4 502544 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9429  6.0 705972 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14406  3.7 577792 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82582  3.3 135312 pi             pi",
+            "3072301   70842 Sl+   242589  3.0 496900 pi             pi",
+            "3300622 3010890 Sl+    12879  3.0 489752 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5053  2.9 161660 pi             pi",
+            "   2004    1936 Sl+   545247  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-before-mutation-and-index.json",
+          "loadavg": "1.04 0.75 1.11 1/2245 1807748",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.83,
+            "memory": 1.02
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255671  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl        12 48.1 287540 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S         13 13.4 31924 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14412 11.4 501448 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9426  6.0 706380 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14403  3.7 573884 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82579  3.3 135308 pi             pi",
+            "3072301   70842 Sl+   242586  3.0 496900 pi             pi",
+            "3300622 3010890 Sl+    12876  3.0 489932 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5050  2.9 161552 pi             pi",
+            "   2004    1936 Sl+   545245  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-after-write-quiescence.json",
+          "loadavg": "0.97 0.73 1.11 1/2240 1805741",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.93,
+            "memory": 2.28
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255665  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl         5 87.2 276896 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S          6 11.5 26864 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14405 11.4 489960 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9420  6.0 705864 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14397  3.7 572636 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82573  3.3 135308 pi             pi",
+            "3072301   70842 Sl+   242580  3.0 497608 pi             pi",
+            "3300622 3010890 Sl+    12869  3.0 490044 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5043  2.9 161368 pi             pi",
+            "   2004    1936 Sl+   545238  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-before-mutation-and-index.json",
+          "loadavg": "0.88 0.70 1.10 1/2161 1805003",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.41,
+            "memory": 0.08
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255659  106 688068 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804939 1804938 S          0 25.3 27428 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14399 11.4 474904 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9414  6.0 705960 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14391  3.7 571408 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82567  3.3 185368 pi             pi",
+            "3072301   70842 Sl+   242574  3.0 506864 pi             pi",
+            "3300622 3010890 Sl+    12864  3.0 488964 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5038  2.9 165176 pi             pi",
+            "   2004    1936 Sl+   545232  2.6 20248 Hyprland        Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     9285  2.5 290936 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-after-write-quiescence.json",
+          "loadavg": "1.04 0.75 1.11 1/2245 1807747",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.83,
+            "memory": 1.02
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255671  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl        12 48.2 287540 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S         13 13.5 31924 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14412 11.4 501448 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9426  6.0 706380 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14403  3.7 573884 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82579  3.3 135308 pi             pi",
+            "3072301   70842 Sl+   242586  3.0 496900 pi             pi",
+            "3300622 3010890 Sl+    12876  3.0 489932 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5050  2.9 161552 pi             pi",
+            "   2004    1936 Sl+   545245  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-before-mutation-and-index.json",
+          "loadavg": "1.13 0.76 1.12 1/2239 1806676",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.8,
+            "memory": 1.53
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255667  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804978 1804956 Sl         8 64.2 271260 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair14-candidate/home-large-4300",
+            "1804939 1804938 S          9 12.7 30656 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14408 11.4 491144 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9422  6.0 706276 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14399  3.7 576956 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82575  3.3 135308 pi             pi",
+            "3072301   70842 Sl+   242583  3.0 497608 pi             pi",
+            "3300622 3010890 Sl+    12872  3.0 490380 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5046  2.9 161436 pi             pi",
+            "   2004    1936 Sl+   545241  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "host-after.json",
+          "loadavg": "1.04 0.75 1.11 3/2119 1808774",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.86,
+            "memory": 0.83
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:01:14  106  2.8 464812 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808767 1808766 R          00:00  100  0.1 25668 /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-37",
+            "1808774 1800985 S          00:00 66.6  0.0 14728 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair14-candidate/host-after.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "3010738    2004 Sl+     04:00:15 11.4  3.1 502760 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:37:10  6.0  4.3 705988 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     04:00:07  3.7  3.6 578724 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:23  3.3  0.8 135312 pi",
+            "3072301   70842 Sl+   2-19:23:10  3.0  3.0 496900 pi",
+            "3300622 3010890 Sl+     03:34:39  3.0  3.0 489760 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:24:13  2.9  1.0 161672 pi",
+            "   2004    1936 Sl+   6-07:27:28  2.6  0.1 20212 Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "host-before.json",
+          "loadavg": "0.88 0.70 1.10 1/2112 1804887",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.27,
+            "memory": 0.1
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:00:58  106  4.2 688068 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1804887 1800985 S          00:00 33.3  0.0 14736 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair14-candidate/host-before.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "3010738    2004 Sl+     03:59:59 11.4  2.9 474608 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:36:53  6.0  4.3 705960 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     03:59:50  3.7  3.5 571408 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:06  3.3  1.1 185368 pi",
+            "3072301   70842 Sl+   2-19:22:53  3.0  3.1 506864 pi",
+            "3300622 3010890 Sl+     03:34:23  3.0  3.0 488956 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:23:57  2.9  1.0 165176 pi",
+            "   2004    1936 Sl+   6-07:27:12  2.6  0.1 20248 Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     02:34:44  2.5  1.8 290936 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        },
+        {
+          "file": "large-4300.host-after-shutdown.json",
+          "loadavg": "1.04 0.75 1.11 2/2117 1808555",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.86,
+            "memory": 0.83
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255674  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808531 1808530 R          0 75.0 29124 kaggle          /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-23",
+            "1804939 1804938 S         15 14.0 32588 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14415 11.4 502552 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9429  6.0 705988 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14406  3.7 578724 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82582  3.3 135312 pi             pi",
+            "3072301   70842 Sl+   242589  3.0 496900 pi             pi",
+            "3300622 3010890 Sl+    12879  3.0 489760 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5053  2.9 161668 pi             pi",
+            "   2004    1936 Sl+   545248  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        }
+      ],
+      "config": {
+        "run_label": "pair14-candidate-unprofiled",
+        "binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+        "sdk_sha256": "950f21ce721b45fc9ff8a9e3823116777018d6755edf98aa44230c9af58c3cc6",
+        "model": "local/potion-code-16m-v2",
+        "device": "cpu",
+        "preserve_unselected_writer": true
+      },
+      "expected_identity": {
+        "arm": "candidate",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk_sha256": "950f21ce721b45fc9ff8a9e3823116777018d6755edf98aa44230c9af58c3cc6"
+      },
+      "binary_hash_ok": true,
+      "sdk_hash_ok": true,
+      "model_payload_sha": "f4df789f3600a59fe2a8f7a289e979855ca60f5ad10c9b9893d45241a947087d",
+      "model_payload_match": true,
+      "runtime_completion_marker": {
+        "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/.zvec-grep-artifacts-7db565dd4d3a5969b4c61568.complete": {
+          "source_bytes": 248,
+          "source_sha256": "fb291bfd71f97dc4019ff0735c473016f4eb7b09950eb679ae9f005023f2e807",
+          "copy_bytes": 249,
+          "copy_sha256": "f2605b4090be9fba5a5f4765b4f69963f25f86ff338e3bc6ee352cff89559e8d"
+        }
+      },
+      "canaries": {
+        "large-4300.live-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        },
+        "large-4300.post-restart-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        }
+      }
+    },
+    {
+      "tag": "pair15-candidate",
+      "status": "0",
+      "runtime_maps": {
+        "large-4300.loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7fd14a600000-7fd14a793000 r--p 00000000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fd14a793000-7fd14c4af000 r-xp 00193000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fd14c4af000-7fd14ca57000 r--p 01eaf000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fd14ca57000-7fd14cb22000 r--p 02456000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fd14cb22000-7fd14cb28000 rw-p 02521000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n"
+        },
+        "large-4300.post-restart-loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7fb535c00000-7fb535d93000 r--p 00000000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fb535d93000-7fb537aaf000 r-xp 00193000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fb537aaf000-7fb538057000 r--p 01eaf000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fb538057000-7fb538122000 r--p 02456000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n7fb538122000-7fb538128000 rw-p 02521000 00:26 131469538                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so\n"
+        }
+      },
+      "operations": [
+        {
+          "operation": "modify",
+          "mutation_to_mcp_reply_wall_ms": 716.061863,
+          "mcp_wall_ms": 598.3639939999999,
+          "index_optimize_files_ms": 115.03,
+          "index_flush_fragments_ms": 42.788,
+          "process_write_bytes": 26677248,
+          "pss_kb": 265483,
+          "rss_kb": 287832,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 1555239,
+          "source_manifest_sha": "b4abbbf981d18e9db41a807892d3bda723560486b279c2eb37e41e31baded2b2"
+        },
+        {
+          "operation": "delete",
+          "mutation_to_mcp_reply_wall_ms": 622.985859,
+          "mcp_wall_ms": 507.792158,
+          "index_optimize_files_ms": 131.048,
+          "index_flush_fragments_ms": 5.699,
+          "process_write_bytes": 18456576,
+          "pss_kb": 262427,
+          "rss_kb": 284776,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 128821,
+          "source_manifest_sha": "d158ffe2b682a739f5d0acc364c400d67e6d26606c55f11cb97429ba022c07e4"
+        }
+      ],
+      "host_telemetry": [
+        {
+          "file": "cxx-large-4300-add.host-after-write-quiescence.json",
+          "loadavg": "1.18 0.79 1.12 1/2250 1810458",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.51,
+            "memory": 0.97
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255684  106 263592 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl         8 63.6 277476 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "1808789 1808788 S          8 12.5 30776 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14424 11.4 504392 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9439  6.0 705952 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14416  3.7 580000 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82592  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242599  3.0 496564 pi             pi",
+            "3300622 3010890 Sl+    12888  3.0 489404 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5063  2.9 161096 pi             pi",
+            "   2004    1936 Sl+   545257  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-add.host-before-mutation-and-index.json",
+          "loadavg": "1.20 0.79 1.12 1/2249 1809500",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.4,
+            "memory": 1.18
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255681  106 263592 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl         5 87.9 290924 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "3010738    2004 Sl+    14422 11.4 503888 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "1808789 1808788 S          6 11.2 26992 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "4125262 3010890 Sl+     9436  6.0 706368 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14413  3.7 579844 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82589  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242596  3.0 496564 pi             pi",
+            "3300622 3010890 Sl+    12886  3.0 489672 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5060  2.9 161096 pi             pi",
+            "   2004    1936 Sl+   545255  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-after-write-quiescence.json",
+          "loadavg": "1.16 0.80 1.12 3/2258 1812330",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.13,
+            "memory": 0.53
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255690  106 263600 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl        14 41.9 284776 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "1808789 1808788 S         15 14.0 32708 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14431 11.4 506472 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9445  6.0 706304 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14422  3.7 580520 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82598  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242605  3.0 486472 pi             pi",
+            "3300622 3010890 Sl+    12895  3.0 489440 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5069  2.9 161212 pi             pi",
+            "   2004    1936 Sl+   545264  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-before-mutation-and-index.json",
+          "loadavg": "1.16 0.80 1.12 1/2257 1811546",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.16,
+            "memory": 0.65
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255687  106 263600 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl        12 47.7 287832 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "1808789 1808788 S         12 13.5 32048 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14428 11.4 505596 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9443  6.0 706368 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14420  3.7 583280 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82596  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242603  3.0 486472 pi             pi",
+            "3300622 3010890 Sl+    12892  3.0 489820 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5066  2.9 161128 pi             pi",
+            "   2004    1936 Sl+   545261  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-after-write-quiescence.json",
+          "loadavg": "1.20 0.79 1.12 2/2249 1809499",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.4,
+            "memory": 1.18
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255681  106 263592 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl         5 88.2 290924 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "3010738    2004 Sl+    14422 11.4 503888 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "1808789 1808788 S          6 11.3 26988 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "4125262 3010890 Sl+     9436  6.0 706368 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14413  3.7 579844 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82589  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242596  3.0 496564 pi             pi",
+            "3300622 3010890 Sl+    12886  3.0 489672 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5060  2.9 161096 pi             pi",
+            "   2004    1936 Sl+   545255  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-before-mutation-and-index.json",
+          "loadavg": "1.04 0.75 1.11 1/2165 1808960",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.71,
+            "memory": 0.68
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255675  106 464812 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808789 1808788 S          0 28.5 27556 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14416 11.4 503100 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9430  6.0 706392 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14407  3.7 578828 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82583  3.3 135312 pi             pi",
+            "3072301   70842 Sl+   242591  3.0 496900 pi             pi",
+            "3300622 3010890 Sl+    12880  3.0 489760 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5054  2.9 161700 pi             pi",
+            "1808791       2 I          0  2.7     0 kworker/u81:10- [kworker/u81:10-btrfs-endio-meta]",
+            "   2004    1936 Sl+   545249  2.6 20212 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-after-write-quiescence.json",
+          "loadavg": "1.16 0.80 1.12 1/2257 1811545",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.16,
+            "memory": 0.65
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255687  106 263600 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl        12 47.7 287832 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "1808789 1808788 S         12 13.5 32048 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14428 11.4 505596 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9443  6.0 706368 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14420  3.7 583280 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82595  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242603  3.0 486472 pi             pi",
+            "3300622 3010890 Sl+    12892  3.0 489820 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5066  2.9 161128 pi             pi",
+            "   2004    1936 Sl+   545261  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-before-mutation-and-index.json",
+          "loadavg": "1.18 0.79 1.12 1/2250 1810459",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.51,
+            "memory": 0.97
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255684  106 263592 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808936 1808914 Sl         8 63.6 277476 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-candidate/home-large-4300",
+            "1808789 1808788 S          8 12.5 30776 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14424 11.4 504392 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9439  6.0 705952 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14416  3.7 580000 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82592  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242599  3.0 496564 pi             pi",
+            "3300622 3010890 Sl+    12889  3.0 489404 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5063  2.9 161096 pi             pi",
+            "   2004    1936 Sl+   545257  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "host-after.json",
+          "loadavg": "1.16 0.80 1.12 1/2124 1812542",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.92,
+            "memory": 0.43
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:01:31  106  1.6 263600 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812542 1800985 S          00:00 33.3  0.0 14744 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair15-candidate/host-after.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "3010738    2004 Sl+     04:00:32 11.4  3.1 506736 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:37:26  6.0  4.4 706316 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     04:00:23  3.7  3.6 580520 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:39  3.3  0.6 111376 pi",
+            "3072301   70842 Sl+   2-19:23:26  3.0  3.0 490524 pi",
+            "3300622 3010890 Sl+     03:34:56  3.0  3.0 489440 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:24:30  2.9  1.0 161236 pi",
+            "   2004    1936 Sl+   6-07:27:45  2.6  0.1 20216 Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     02:35:17  2.4  1.7 283184 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        },
+        {
+          "file": "host-before.json",
+          "loadavg": "1.04 0.75 1.11 2/2117 1808783",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.86,
+            "memory": 0.83
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:01:15  106  2.8 464812 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808783 1800985 S          00:00  100  0.0 14756 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair15-candidate/host-before.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "1808767 1808766 R          00:00 90.0  0.2 40884 /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-37",
+            "3010738    2004 Sl+     04:00:15 11.4  3.1 502760 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:37:10  6.0  4.3 705988 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     04:00:07  3.7  3.6 578724 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:23  3.3  0.8 135312 pi",
+            "3072301   70842 Sl+   2-19:23:10  3.0  3.0 496900 pi",
+            "3300622 3010890 Sl+     03:34:39  3.0  3.0 489760 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:24:13  2.9  1.0 161684 pi",
+            "   2004    1936 Sl+   6-07:27:28  2.6  0.1 20212 Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "large-4300.host-after-shutdown.json",
+          "loadavg": "1.16 0.80 1.12 1/2128 1812385",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.13,
+            "memory": 0.53
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255690  106 263600 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1808789 1808788 S         15 13.9 32712 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14431 11.4 506488 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9445  6.0 706304 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14423  3.7 580520 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82598  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242606  3.0 490524 pi             pi",
+            "3300622 3010890 Sl+    12895  3.0 489440 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5069  2.9 161220 pi             pi",
+            "   2004    1936 Sl+   545264  2.6 20216 Hyprland        Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     9317  2.4 283184 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        }
+      ],
+      "config": {
+        "run_label": "pair15-candidate-unprofiled",
+        "binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round68-native-writer-preserve-clean-sdk/libzvec_c_api.so",
+        "sdk_sha256": "950f21ce721b45fc9ff8a9e3823116777018d6755edf98aa44230c9af58c3cc6",
+        "model": "local/potion-code-16m-v2",
+        "device": "cpu",
+        "preserve_unselected_writer": true
+      },
+      "expected_identity": {
+        "arm": "candidate",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk_sha256": "950f21ce721b45fc9ff8a9e3823116777018d6755edf98aa44230c9af58c3cc6"
+      },
+      "binary_hash_ok": true,
+      "sdk_hash_ok": true,
+      "model_payload_sha": "f4df789f3600a59fe2a8f7a289e979855ca60f5ad10c9b9893d45241a947087d",
+      "model_payload_match": true,
+      "runtime_completion_marker": {
+        "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/.zvec-grep-artifacts-7db565dd4d3a5969b4c61568.complete": {
+          "source_bytes": 248,
+          "source_sha256": "fb291bfd71f97dc4019ff0735c473016f4eb7b09950eb679ae9f005023f2e807",
+          "copy_bytes": 249,
+          "copy_sha256": "dcb3918ed9092aaf685be3de0895f6e3bbac414fda98caeb2989bfd5fe087763"
+        }
+      },
+      "canaries": {
+        "large-4300.live-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        },
+        "large-4300.post-restart-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        }
+      }
+    },
+    {
+      "tag": "pair15-baseline",
+      "status": "0",
+      "runtime_maps": {
+        "large-4300.loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7f4e7f200000-7f4e7f393000 r--p 00000000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f4e7f393000-7f4e810af000 r-xp 00193000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f4e810af000-7f4e81657000 r--p 01eaf000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f4e81657000-7f4e81722000 r--p 02456000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f4e81722000-7f4e81728000 rw-p 02521000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n"
+        },
+        "large-4300.post-restart-loaded-native-libraries.txt": {
+          "expected_path": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so",
+          "expected_path_seen": true,
+          "text": "7f2b3ce00000-7f2b3cf93000 r--p 00000000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f2b3cf93000-7f2b3ecaf000 r-xp 00193000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f2b3ecaf000-7f2b3f257000 r--p 01eaf000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f2b3f257000-7f2b3f322000 r--p 02456000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n7f2b3f322000-7f2b3f328000 rw-p 02521000 00:26 131429818                  /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so\n"
+        }
+      },
+      "operations": [
+        {
+          "operation": "modify",
+          "mutation_to_mcp_reply_wall_ms": 726.307011,
+          "mcp_wall_ms": 606.724618,
+          "index_optimize_files_ms": 206.015,
+          "index_flush_fragments_ms": 44.053,
+          "process_write_bytes": 26578944,
+          "pss_kb": 249249,
+          "rss_kb": 270216,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 1555239,
+          "source_manifest_sha": "b4abbbf981d18e9db41a807892d3bda723560486b279c2eb37e41e31baded2b2"
+        },
+        {
+          "operation": "delete",
+          "mutation_to_mcp_reply_wall_ms": 589.475773,
+          "mcp_wall_ms": 467.09956,
+          "index_optimize_files_ms": 238.992,
+          "index_flush_fragments_ms": 4.233,
+          "process_write_bytes": 18620416,
+          "pss_kb": 256220,
+          "rss_kb": 277248,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 128821,
+          "source_manifest_sha": "d158ffe2b682a739f5d0acc364c400d67e6d26606c55f11cb97429ba022c07e4"
+        }
+      ],
+      "host_telemetry": [
+        {
+          "file": "cxx-large-4300-add.host-after-write-quiescence.json",
+          "loadavg": "1.06 0.79 1.11 1/2241 1814405",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 2.25,
+            "memory": 0.19
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255701  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812656 1812634 Sl         9 56.8 259092 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S          9 13.2 31680 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14441 11.4 511384 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9456  6.0 706448 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14433  3.7 585632 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82609  3.3 101044 pi             pi",
+            "3072301   70842 Sl+   242616  3.0 489748 pi             pi",
+            "3300622 3010890 Sl+    12905  3.0 489452 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5080  2.9 161476 pi             pi",
+            "   2004    1936 Sl+   545274  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-add.host-before-mutation-and-index.json",
+          "loadavg": "1.06 0.79 1.11 1/2239 1813456",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 2.53,
+            "memory": 0.23
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255698  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812656 1812634 Sl         6 75.5 244852 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S          6 11.8 26864 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14439 11.4 508804 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9453  6.0 706052 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14430  3.7 581556 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82606  3.3 101036 pi             pi",
+            "3072301   70842 Sl+   242613  3.0 489748 pi             pi",
+            "3300622 3010890 Sl+    12903  3.0 489440 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5077  2.9 161400 pi             pi",
+            "   2004    1936 Sl+   545272  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-after-write-quiescence.json",
+          "loadavg": "1.20 0.83 1.12 3/2248 1816244",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.56,
+            "memory": 0.1
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255707  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1816228 1816227 S          0 82.3 50264 kaggle          /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-37",
+            "1812656 1812634 Sl        15 39.9 277248 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S         15 13.9 32572 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14447 11.4 515796 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9462  6.0 706736 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14439  3.7 587464 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82615  3.3 101044 pi             pi",
+            "3072301   70842 Sl+   242622  3.0 494408 pi             pi",
+            "3300622 3010890 Sl+    12911  3.0 489768 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5085  2.9 161044 pi             pi"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-delete.host-before-mutation-and-index.json",
+          "loadavg": "1.21 0.82 1.12 1/2246 1815447",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.69,
+            "memory": 0.13
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255704  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812656 1812634 Sl        12 45.3 270216 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S         12 13.7 32572 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14445 11.4 513564 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9459  6.0 705984 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14436  3.7 586592 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82612  3.3 101044 pi             pi",
+            "3072301   70842 Sl+   242619  3.0 494292 pi             pi",
+            "3300622 3010890 Sl+    12909  3.0 489432 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5083  2.9 161572 pi             pi",
+            "   2004    1936 Sl+   545278  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-after-write-quiescence.json",
+          "loadavg": "1.06 0.79 1.11 2/2239 1813455",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 2.53,
+            "memory": 0.23
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255698  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812656 1812634 Sl         6 75.8 244852 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S          6 11.8 26864 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14439 11.4 508804 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9453  6.0 706052 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14430  3.7 581556 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82606  3.3 101036 pi             pi",
+            "3072301   70842 Sl+   242613  3.0 489748 pi             pi",
+            "3300622 3010890 Sl+    12903  3.0 489428 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5077  2.9 161400 pi             pi",
+            "   2004    1936 Sl+   545272  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-initial.host-before-mutation-and-index.json",
+          "loadavg": "1.15 0.80 1.12 1/2170 1812681",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.92,
+            "memory": 0.43
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255692  106 263600 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812624 1812623 S          0 30.7 27428 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "1812634 1812624 Sl         0 12.5 45444 zg              /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server --stdio --listen 127.0.0.1:47321 --mcp-toolset full --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "3010738    2004 Sl+    14432 11.4 506968 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9447  6.0 706308 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14424  3.7 580572 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82600  3.3 111376 pi             pi",
+            "3072301   70842 Sl+   242607  3.0 490524 pi             pi",
+            "3300622 3010890 Sl+    12896  3.0 489440 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5070  2.9 161256 pi             pi",
+            "   2004    1936 Sl+   545265  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-after-write-quiescence.json",
+          "loadavg": "1.21 0.82 1.12 1/2246 1815446",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.69,
+            "memory": 0.13
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255704  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812656 1812634 Sl        12 45.4 270216 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S         12 13.7 32572 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14445 11.4 513564 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9459  6.0 705984 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14436  3.7 586592 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82612  3.3 101044 pi             pi",
+            "3072301   70842 Sl+   242619  3.0 494292 pi             pi",
+            "3300622 3010890 Sl+    12909  3.0 489432 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5083  2.9 161572 pi             pi",
+            "   2004    1936 Sl+   545278  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "cxx-large-4300-modify.host-before-mutation-and-index.json",
+          "loadavg": "1.06 0.79 1.11 1/2241 1814406",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 2.25,
+            "memory": 0.19
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255701  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812656 1812634 Sl         9 56.7 259092 zg             /home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg --server run --mcp-toolset full --listen 127.0.0.1:47321 --home /home/masis/src/zvec-grep-perf-open-20261220/.tmp/native-write-0146-0122-abba/pair15-baseline/home-large-4300",
+            "1812624 1812623 S          9 13.2 31680 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14441 11.4 511384 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     9456  6.0 706448 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14433  3.7 585632 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82609  3.3 101044 pi             pi",
+            "3072301   70842 Sl+   242616  3.0 489748 pi             pi",
+            "3300622 3010890 Sl+    12906  3.0 489452 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5080  2.9 161484 pi             pi",
+            "   2004    1936 Sl+   545274  2.6 20216 Hyprland        Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "host-after.json",
+          "loadavg": "1.20 0.83 1.12 1/2118 1816494",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.28,
+            "memory": 0.08
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:01:47  106  1.1 189424 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1816494 1800985 S          00:00 50.0  0.0 14732 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair15-baseline/host-after.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "1816228 1816227 S          00:01 15.0  0.3 53904 /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-37",
+            "3010738    2004 Sl+     04:00:48 11.4  3.2 516180 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:37:42  6.0  4.4 707160 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     04:00:40  3.7  3.6 588696 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:55  3.3  0.6 101120 pi",
+            "3072301   70842 Sl+   2-19:23:43  3.0  3.0 494408 pi",
+            "3300622 3010890 Sl+     03:35:12  3.0  3.0 491480 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:24:46  2.9  1.0 161044 pi",
+            "   2004    1936 Sl+   6-07:28:01  2.6  0.1 20216 Hyprland --watchdog-fd 5"
+          ]
+        },
+        {
+          "file": "host-before.json",
+          "loadavg": "1.16 0.80 1.12 1/2124 1812551",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 0.92,
+            "memory": 0.43
+          },
+          "top_processes": [
+            "    PID    PPID STAT     ELAPSED %CPU %MEM   RSS COMMAND",
+            "3992100 3991981 Sl    2-23:01:31  106  1.6 263600 /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1812551 1800985 S          00:00 66.6  0.0 14628 python3 - /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/pair15-baseline/host-before.json /home/masis/src/zvec-grep-perf-open-20261220",
+            "3010738    2004 Sl+     04:00:32 11.4  3.1 506736 /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Sl+     02:37:26  6.0  4.4 706316 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+     04:00:23  3.7  3.6 580520 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+     22:56:39  3.3  0.6 111376 pi",
+            "3072301   70842 Sl+   2-19:23:26  3.0  3.0 490524 pi",
+            "3300622 3010890 Sl+     03:34:56  3.0  3.0 489440 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     01:24:30  2.9  1.0 161236 pi",
+            "   2004    1936 Sl+   6-07:27:45  2.6  0.1 20216 Hyprland --watchdog-fd 5",
+            "4149588 3010890 Sl+     02:35:17  2.4  1.7 283184 /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab"
+          ]
+        },
+        {
+          "file": "large-4300.host-after-shutdown.json",
+          "loadavg": "1.20 0.83 1.12 2/2118 1816286",
+          "psi_avg10": {
+            "cpu": 0.0,
+            "io": 1.28,
+            "memory": 0.08
+          },
+          "top_processes": [
+            "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+            "3992100 3991981 Sl    255707  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+            "1816286 1812624 R          0  100  4156 ps              ps -eo pid,ppid,stat,etimes,pcpu,rss,comm,args --sort=-pcpu",
+            "1816228 1816227 S          0 33.3 53904 kaggle          /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-37",
+            "1812624 1812623 S         15 13.8 32576 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+            "3010738    2004 Sl+    14448 11.4 515796 zen-bin        /opt/zen-browser-bin/zen-bin",
+            "4125262 3010890 Dl+     9462  6.0 706740 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+            "3012424 3010890 Sl+    14439  3.7 587464 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+            "3042252 3528475 Sl+    82615  3.3 101044 pi             pi",
+            "3072301   70842 Sl+   242622  3.0 494408 pi             pi",
+            "3300622 3010890 Sl+    12912  3.0 490172 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+            " 822442   70845 Sl+     5086  2.9 161044 pi             pi"
+          ]
+        }
+      ],
+      "config": {
+        "run_label": "pair15-baseline-unprofiled",
+        "binary": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round75-0122-abba-current-rust/zg",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk": "/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round66-native-writer-preserve-baseline-sdk/libzvec_c_api.so",
+        "sdk_sha256": "c5f6d8ee2c129d1281b27f31b55974c2d6a0f80f9d6d46707f80928d6f95467f",
+        "model": "local/potion-code-16m-v2",
+        "device": "cpu",
+        "preserve_unselected_writer": false
+      },
+      "expected_identity": {
+        "arm": "baseline",
+        "binary_sha256": "bce022df6af92ff0db9469e50ebce3e705922456bd521ab74550c64fea739dfe",
+        "sdk_sha256": "c5f6d8ee2c129d1281b27f31b55974c2d6a0f80f9d6d46707f80928d6f95467f"
+      },
+      "binary_hash_ok": true,
+      "sdk_hash_ok": true,
+      "model_payload_sha": "f4df789f3600a59fe2a8f7a289e979855ca60f5ad10c9b9893d45241a947087d",
+      "model_payload_match": true,
+      "runtime_completion_marker": {
+        "minishlab--potion-code-16M-v2/e9d2a44ca6a05ac6685f3b23709ea57eb7352d5b/.zvec-grep-artifacts-7db565dd4d3a5969b4c61568.complete": {
+          "source_bytes": 248,
+          "source_sha256": "fb291bfd71f97dc4019ff0735c473016f4eb7b09950eb679ae9f005023f2e807",
+          "copy_bytes": 250,
+          "copy_sha256": "d7b7869f296dca677c1898f2a5f3f0efdaff847eac877897cf861048cdd60b28"
+        }
+      },
+      "canaries": {
+        "large-4300.live-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        },
+        "large-4300.post-restart-query-canaries.json": {
+          "added": true,
+          "modified_new": true,
+          "modified_old": true,
+          "deleted": true
+        }
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "pair": "pair14",
+      "order": [
+        "pair14-baseline",
+        "pair14-candidate"
+      ],
+      "candidate_minus_baseline": {
+        "modify": {
+          "mutation_to_mcp_reply_wall_ms": 54.299375000000055,
+          "mcp_wall_ms": 43.567284000000086,
+          "index_optimize_files_ms": -52.793000000000006,
+          "index_flush_fragments_ms": 17.264000000000003,
+          "process_write_bytes": -212992,
+          "pss_kb": 24146,
+          "rss_kb": 24652,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 0,
+          "same_source_manifest": true
+        },
+        "delete": {
+          "mutation_to_mcp_reply_wall_ms": -57.619310999999925,
+          "mcp_wall_ms": -60.40024,
+          "index_optimize_files_ms": -93.809,
+          "index_flush_fragments_ms": -1.854,
+          "process_write_bytes": 1277952,
+          "pss_kb": 23058,
+          "rss_kb": 23564,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 0,
+          "same_source_manifest": true
+        }
+      }
+    },
+    {
+      "pair": "pair15",
+      "order": [
+        "pair15-baseline",
+        "pair15-candidate"
+      ],
+      "candidate_minus_baseline": {
+        "modify": {
+          "mutation_to_mcp_reply_wall_ms": -10.245147999999972,
+          "mcp_wall_ms": -8.36062400000003,
+          "index_optimize_files_ms": -90.98499999999999,
+          "index_flush_fragments_ms": -1.2650000000000006,
+          "process_write_bytes": 98304,
+          "pss_kb": 16234,
+          "rss_kb": 17616,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 0,
+          "same_source_manifest": true
+        },
+        "delete": {
+          "mutation_to_mcp_reply_wall_ms": 33.510086,
+          "mcp_wall_ms": 40.692597999999975,
+          "index_optimize_files_ms": -107.94399999999999,
+          "index_flush_fragments_ms": 1.4660000000000002,
+          "process_write_bytes": -163840,
+          "pss_kb": 6207,
+          "rss_kb": 7528,
+          "swap_kb": 0,
+          "inventory_net_growth_bytes": 0,
+          "same_source_manifest": true
+        }
+      }
+    }
+  ],
+  "identity_all_ok": true,
+  "models_match": true,
+  "query_canaries_all_pass": true
+}

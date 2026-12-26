@@ -1,0 +1,50 @@
+{
+  "label": "large-4300",
+  "when": "after-shutdown",
+  "time": 1798290052.6905365,
+  "loadavg": "1.20 0.83 1.12 2/2118 1816286",
+  "pressure": {
+    "cpu": "some avg10=0.00 avg60=0.00 avg300=0.00 total=2650424055\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=1.28 avg60=0.87 avg300=0.24 total=2868446726\nfull avg10=1.22 avg60=0.84 avg300=0.24 total=2514677065",
+    "memory": "some avg10=0.08 avg60=0.34 avg300=0.11 total=412212961\nfull avg10=0.08 avg60=0.34 avg300=0.11 total=379011517"
+  },
+  "meminfo": {
+    "MemTotal": "16050336 kB",
+    "MemAvailable": "6966244 kB",
+    "SwapTotal": "24802296 kB",
+    "SwapFree": "11834200 kB"
+  },
+  "top_processes": [
+    "    PID    PPID STAT ELAPSED %CPU   RSS COMMAND         COMMAND",
+    "3992100 3991981 Sl    255707  106 189424 zg-2c93560     /home/masis/.local/bin/zg-2c93560 --server run --mcp-toolset agent --listen 127.0.0.1:7999 --home /home/masis/.zvec-grep",
+    "1816286 1812624 R          0  100  4156 ps              ps -eo pid,ppid,stat,etimes,pcpu,rss,comm,args --sort=-pcpu",
+    "1816228 1816227 S          0 33.3 53904 kaggle          /home/masis/.local/share/uv/tools/kaggle/bin/python /home/masis/.local/bin/kaggle kernels status masiss03/verdict-next-c3-4-vitaminc-probe-audit-seed-37",
+    "1812624 1812623 S         15 13.8 32576 python3         python3 /home/masis/src/zvec-grep-perf-open-20261220/.research/bottleneck-core-optimization/receipts/0146-0122-no-gate-abba-20261226/run-0146-targeted-writer-lifecycle.py",
+    "3010738    2004 Sl+    14448 11.4 515796 zen-bin        /opt/zen-browser-bin/zen-bin",
+    "4125262 3010890 Dl+     9462  6.0 706740 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7bac2554-4a98-46cc-aaff-72e0a7886962} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 19 tab",
+    "3012424 3010890 Sl+    14439  3.7 587464 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55909 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c9acd009-81cc-4cfb-9c66-76028c42b672} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 9 tab",
+    "3042252 3528475 Sl+    82615  3.3 101044 pi             pi",
+    "3072301   70842 Sl+   242622  3.0 494408 pi             pi",
+    "3300622 3010890 Sl+    12912  3.0 490172 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {ed4b16f0-e5fa-4637-a12b-0b9ab79563b7} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 16 tab",
+    " 822442   70845 Sl+     5086  2.9 161044 pi             pi",
+    "   2004    1936 Sl+   545281  2.6 20216 Hyprland        Hyprland --watchdog-fd 5",
+    "4149588 3010890 Sl+     9333  2.4 290276 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:55961 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6f7d8552-ad5c-4a97-8498-74908ff49416} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 21 tab",
+    "3009856 2905103 Sl+    34005  2.0 67868 pi              pi",
+    "3011255 3010890 Sl+    14445  1.9 371640 WebExtensions  /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:46975 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {0b2cfd5c-9cda-4d72-8810-55024f09c511} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 7 tab",
+    " 422774       1 Sl     96462  1.7 28556 eww             /home/masis/.local/bin/eww --force-wayland -c /home/masis/.config/eww daemon",
+    "3011150 3010890 Sl+    14445  1.3 305632 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:37798 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {57c51f03-cc4f-424d-a300-f512babf488b} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 5 tab",
+    " 839116    2004 SLl+    5008  1.3 103596 spotify        /home/masis/.local/share/spotify-launcher/install/usr/share/spotify/spotify --enable-features=UseOzonePlatform --ozone-platform=wayland",
+    " 840298  839424 Sl+     5003  1.0 195184 spotify        /home/masis/.local/share/spotify-launcher/install/usr/share/spotify/spotify --type=renderer --crashpad-handler-pid=839406 --enable-crash-reporter=, --change-stack-guard-on-fork=enable --user-data-dir=/home/masis/.cache/spotify --log-severity=disable --user-agent-product=Chrome/156.0.8078.80 Spotify/1.3.12.2781 --no-sandbox --autoplay-policy=no-user-gesture-required --ozone-platform=wayland --enable-blink-features=DocumentPictureInPictureCefOptions --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=454404627183 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,12334604597483229504,9100233981910820539,1572864 --field-trial-handle=3,i,6679476403077555738,14844591623240179805,262144 --enable-features=UseOzonePlatform --disable-features=AutofillActorMode,BackForwardCache,FullscreenBubbleShowOrigin,GlicActorUi,KillOnInvalidNavigationHeaders,LensOverlay,PartitionAllocDanglingPtr,PartitionAllocUnretainedDanglingPtr,StorageNotificationService --variations-seed-version --pseudonymization-salt-handle=7,i,467744545244407748,954845403497063128,4 --trace-process-track-uuid=3190708991934122588",
+    "   4801    1916 SLsl  545258  0.9 21372 pipewire-pulse  /usr/bin/pipewire-pulse",
+    "  70817       1 Ssl   544305  0.9 11972 herdr           /home/masis/.local/bin/herdr server",
+    "   2395    1916 Ssl   545278  0.8 10576 pipewire        /usr/bin/pipewire",
+    "1777715 1777705 Ssl    20046  0.7 66708 nvim            nvim --embed",
+    "3010986 3010890 Sl+    14446  0.5 18816 RDD Process     /opt/zen-browser-bin/zen-bin -contentproc -parentBuildID 20261204042412 -prefsHandle 0:46385 -prefMapHandle 1:323630 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {67d5bc31-9d10-4f93-aff6-8432bd1a7bba} -parentPid 3010738 -appDir /opt/zen-browser-bin/browser 3 rdd",
+    " 839834  839423 Sl+     5004  0.5 13804 spotify         /home/masis/.local/share/spotify-launcher/install/usr/share/spotify/spotify --type=gpu-process --gpu-recent-crash-count=0 --no-sandbox --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=839406 --enable-crash-reporter=, --change-stack-guard-on-fork=enable --user-data-dir=/home/masis/.cache/spotify --log-severity=disable --user-agent-product=Chrome/156.0.8078.80 Spotify/1.3.12.2781 --gpu-preferences=YAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAASAAAAAAAAAABAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAMAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --metrics-shmem-handle=4,i,13690756538318786354,10135338913039840382,262144 --field-trial-handle=3,i,6679476403077555738,14844591623240179805,262144 --enable-features=UseOzonePlatform --disable-features=AutofillActorMode,BackForwardCache,FullscreenBubbleShowOrigin,GlicActorUi,KillOnInvalidNavigationHeaders,LensOverlay,PartitionAllocDanglingPtr,PartitionAllocUnretainedDanglingPtr,StorageNotificationService --variations-seed-version --pseudonymization-salt-handle=7,i,467744545244407748,954845403497063128,4 --trace-process-track-uuid=3190708988185955192",
+    "    169       2 S     545300  0.4     0 kswapd0         [kswapd0]",
+    "1109910 3010890 Sl+     3581  0.3 108616 Web Content    /opt/zen-browser-bin/zen-bin -contentproc -isForBrowser -prefsHandle 0:56066 -prefMapHandle 1:323630 -jsInitHandle 2:161360 -parentBuildID 20261204042412 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {01f3d4a9-cb2e-4a9d-9d2a-8536c9db4f7e} -parentPid 3010738 -greomni /opt/zen-browser-bin/omni.ja -appomni /opt/zen-browser-bin/browser/omni.ja -appDir /opt/zen-browser-bin/browser 24 tab",
+    "1801009       2 I         65  0.3     0 kworker/u81:0-b [kworker/u81:0-btrfs-endio-meta]",
+    " 737163  737011 Sl+   536697  0.3  5804 herdr           herdr",
+    "    723       1 Ssl   545295  0.3 388312 warp-svc       /usr/bin/warp-svc"
+  ]
+}
