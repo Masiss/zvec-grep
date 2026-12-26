@@ -157,6 +157,46 @@ def test_fingerprint_and_stamps(tmp: Path) -> None:
                      CMAKE_ARGS="-DTEST=1").returncode != 0
 
 
+def test_ccache_signature_is_stable_across_config_creation(tmp: Path) -> None:
+    fake_bin = tmp / "fake-ccache-bin"
+    fake_bin.mkdir()
+    fake_ccache = fake_bin / "ccache"
+    fake_ccache.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -euo pipefail\n"
+        "case \"${1:-}\" in\n"
+        "  --version) echo 'ccache version stage3-test' ;;\n"
+        "  --show-config)\n"
+        "    if [ -f \"$STAGE3_CCACHE_CONFIG\" ]; then\n"
+        "      echo '(cache.conf) max_size = 5.0G'\n"
+        "    else\n"
+        "      : > \"$STAGE3_CCACHE_CONFIG\"\n"
+        "      echo '(default) max_size = 5.0G'\n"
+        "    fi\n"
+        "    echo \"(environment) cache_dir = ${CCACHE_DIR:-unset}\"\n"
+        "    echo '(default) temporary_dir = /tmp/ccache'\n"
+        "    ;;\n"
+        "esac\n"
+    )
+    fake_ccache.chmod(0o755)
+    cache = tmp / "shared-cache"
+    config = tmp / "ccache-config"
+    env = {
+        "CMAKE_ARGS": "",
+        "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+        "CCACHE_DIR": str(tmp / "ccache-one"),
+        "STAGE3_CCACHE_CONFIG": str(config),
+    }
+    first = run_build(ROOT / "native/build.sh", ["--fingerprint"], cache, **env).stdout.strip()
+    second = run_build(ROOT / "native/build.sh", ["--fingerprint"], cache, **env).stdout.strip()
+    assert first == second, "ccache config-source labels changed a stable native fingerprint"
+
+    env["CCACHE_DIR"] = str(tmp / "ccache-two")
+    other_cache_dir = run_build(
+        ROOT / "native/build.sh", ["--fingerprint"], cache, **env
+    ).stdout.strip()
+    assert other_cache_dir == first, "ccache cache directory changed the native fingerprint"
+
 def test_lock_serializes_processes(tmp: Path) -> None:
     lock = ROOT / "native/cache-lock.py"
     lock_file = tmp / "locks/profile.lock"
@@ -311,6 +351,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="native-cache-test-", dir=ROOT / ".tmp") as directory:
         tmp = Path(directory)
         test_fingerprint_and_stamps(tmp)
+        test_ccache_signature_is_stable_across_config_creation(tmp)
         test_lock_serializes_processes(tmp)
         test_lock_keeps_descendant_locked_on_sigterm(tmp)
         test_lock_survives_wrapper_sigkill_with_descendant(tmp)

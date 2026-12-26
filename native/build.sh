@@ -78,7 +78,9 @@ ccache_signature() {
     if [ -f "$path" ]; then
       printf 'ccache-sha256=%s\n' "$(hash_file "$path")"
     fi
-    ccache --show-config 2>&1 | sed -E '/^(cache_dir|temporary_dir)[[:space:]]*=/d'
+    ccache --show-config 2>&1 | sed -E \
+      -e 's/^\([^)]*\)[[:space:]]+//' \
+      -e '/^(cache_dir|temporary_dir)[[:space:]]*=/d'
   else
     printf 'ccache=disabled\n'
   fi
