@@ -48,8 +48,11 @@ The build script reconstructs the pinned upstream tree in a shared native cache
 `ZVEC_NATIVE_CACHE_ROOT`). Cache entries are keyed by the complete source/patch,
 platform/ABI, compiler, CMake/Ninja and effective build-profile fingerprint.
 Worktrees with the same fingerprint share the profile build tree and verified
-SDK; an interprocess lock serializes changes to the same profile. `dist/native`
-remains a per-worktree staging directory. `ZVEC_SOURCE_DIR` is supported as an
+SDK; an interprocess lock serializes changes to the same profile. The lock spans
+the owned process tree: POSIX builds use a private process group and inherited lock
+handles, while Windows builds use a kill-on-close Job Object. Cancellation and
+failed children cannot release the lock while owned descendants remain active.
+`dist/native` remains a per-worktree staging directory. `ZVEC_SOURCE_DIR` is supported as an
 explicit override and is fingerprinted and locked separately.
 
 `native/build.sh --restore [out]` stages an already verified SDK without

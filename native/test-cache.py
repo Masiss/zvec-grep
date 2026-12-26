@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import signal
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,11 +94,142 @@ def test_lock_serializes_processes(tmp: Path) -> None:
     assert not overlap.exists(), "same-profile lock allowed concurrent mutation"
 
 
+
+
+
+def start_lock_descendant(tmp: Path, lock_file: Path, ready: Path, done: Path,
+                          release: Path, child_pid: Path, descendant_pid: Path) -> subprocess.Popen[bytes]:
+    if os.name == "nt":
+        raise RuntimeError("process-group descendant regression requires POSIX")
+    grandchild_script = tmp / "grandchild.py"
+    child_script = tmp / "child.py"
+    grandchild_script.write_text(
+        "import os, signal, sys, time\n"
+        "from pathlib import Path\n"
+        "ready, done, release, pid = map(Path, sys.argv[1:])\n"
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+        "pid.write_text(str(os.getpid()))\n"
+        "ready.write_text('ready')\n"
+        "while not release.exists():\n"
+        "    time.sleep(.01)\n"
+        "done.write_text('done')\n"
+    )
+    child_script.write_text(
+        "import subprocess, sys, time\n"
+        "from pathlib import Path\n"
+        "ready, done, release, child_pid, descendant_pid, grandchild_script = map(Path, sys.argv[1:])\n"
+        "child_pid.write_text(str(__import__('os').getpid()))\n"
+        "subprocess.Popen([sys.executable, str(grandchild_script), str(ready), str(done), str(release), str(descendant_pid)], close_fds=False)\n"
+        "deadline = time.monotonic() + 5\n"
+        "while not ready.exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(.01)\n"
+        "if not ready.exists():\n"
+        "    raise SystemExit(9)\n"
+        "while not done.exists():\n"
+        "    time.sleep(.01)\n"
+    )
+    return subprocess.Popen([
+        sys.executable, str(ROOT / "native/cache-lock.py"), str(lock_file), "--",
+        sys.executable, str(child_script), str(ready), str(done), str(release),
+        str(child_pid), str(descendant_pid), str(grandchild_script),
+    ])
+
+
+def test_lock_keeps_descendant_locked_on_sigterm(tmp: Path) -> None:
+    if os.name == "nt":
+        return
+    lock_file = tmp / "locks/signal.lock"
+    ready, done, release = tmp / "ready", tmp / "done", tmp / "release"
+    child_pid, descendant_pid = tmp / "child.pid", tmp / "descendant.pid"
+    acquired = tmp / "contender-acquired"
+    wrapper = start_lock_descendant(tmp, lock_file, ready, done, release, child_pid, descendant_pid)
+    unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"])
+    contender: subprocess.Popen[bytes] | None = None
+    try:
+        deadline = time.monotonic() + 5
+        while not ready.exists() and time.monotonic() < deadline:
+            assert wrapper.poll() is None, "lock wrapper exited before descendant was ready"
+            time.sleep(.01)
+        assert ready.exists(), "descendant did not start"
+        contender = subprocess.Popen([
+            sys.executable, str(ROOT / "native/cache-lock.py"), str(lock_file), "--",
+            sys.executable, "-c", "from pathlib import Path; import sys; Path(sys.argv[1]).write_text('yes')", str(acquired),
+        ])
+        wrapper.send_signal(signal.SIGTERM)
+        time.sleep(.2)
+        assert unrelated.poll() is None, "cancelling the cache lock terminated an unrelated process"
+        assert not acquired.exists(), "cache lock was released while its descendant was still running"
+        release.write_text("finish")
+        assert wrapper.wait(timeout=5) != 0
+        assert contender.wait(timeout=5) == 0
+        assert acquired.exists(), "contender did not acquire the lock after descendant exit"
+    finally:
+        release.write_text("finish")
+        if wrapper.poll() is None:
+            wrapper.kill()
+            wrapper.wait()
+        if contender is not None and contender.poll() is None:
+            contender.kill()
+            contender.wait()
+        if unrelated.poll() is None:
+            unrelated.terminate()
+            unrelated.wait()
+        for pid_path in (child_pid, descendant_pid):
+            if pid_path.exists():
+                try:
+                    os.kill(int(pid_path.read_text()), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
+def test_lock_survives_wrapper_sigkill_with_descendant(tmp: Path) -> None:
+    if os.name == "nt":
+        return
+    lock_file = tmp / "locks/crash.lock"
+    ready, done, release = tmp / "crash-ready", tmp / "crash-done", tmp / "crash-release"
+    child_pid, descendant_pid = tmp / "crash-child.pid", tmp / "crash-descendant.pid"
+    acquired = tmp / "crash-contender-acquired"
+    wrapper = start_lock_descendant(tmp, lock_file, ready, done, release, child_pid, descendant_pid)
+    contender: subprocess.Popen[bytes] | None = None
+    try:
+        deadline = time.monotonic() + 5
+        while not ready.exists() and time.monotonic() < deadline:
+            assert wrapper.poll() is None, "lock wrapper exited before descendant was ready"
+            time.sleep(.01)
+        assert ready.exists(), "descendant did not start"
+        contender = subprocess.Popen([
+            sys.executable, str(ROOT / "native/cache-lock.py"), str(lock_file), "--",
+            sys.executable, "-c", "from pathlib import Path; import sys; Path(sys.argv[1]).write_text('yes')", str(acquired),
+        ])
+        wrapper.kill()
+        wrapper.wait(timeout=5)
+        time.sleep(.2)
+        assert not acquired.exists(), "SIGKILL of the wrapper released its lock before descendant exit"
+        release.write_text("finish")
+        assert contender.wait(timeout=5) == 0
+        assert acquired.exists(), "contender did not acquire the lock after descendant exit"
+    finally:
+        release.write_text("finish")
+        if wrapper.poll() is None:
+            wrapper.kill()
+            wrapper.wait()
+        if contender is not None and contender.poll() is None:
+            contender.kill()
+            contender.wait()
+        for pid_path in (child_pid, descendant_pid):
+            if pid_path.exists():
+                try:
+                    os.kill(int(pid_path.read_text()), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="native-cache-test-", dir=ROOT / ".tmp") as directory:
         tmp = Path(directory)
         test_fingerprint_and_stamps(tmp)
         test_lock_serializes_processes(tmp)
+        test_lock_keeps_descendant_locked_on_sigterm(tmp)
+        test_lock_survives_wrapper_sigkill_with_descendant(tmp)
     print("native cache tests passed")
     return 0
 
