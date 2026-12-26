@@ -1,6 +1,6 @@
 # Stage 2 Core Audit — Independent Review Entry Point
 
-Status: **audit has not been performed**. This document is a bounded handoff and evidence map, not a clean bill of health or an authorization to change contracts. Review current source and history independently; treat this handoff as navigation, not proof.
+Status: **independent source audit recorded** in [`stage-2-independent-core-audit-20261226.md`](stage-2-independent-core-audit-20261226.md). The report is not a release qualification or merge approval; it records unresolved product-contract and native-cache gates. This document remains a bounded scope/evidence map, not a clean bill of health or authorization to change contracts.
 
 ## 1. Authority and starting snapshot
 
@@ -8,7 +8,7 @@ Read the five canonical overviews first: [`PRODUCT.md`](../../PRODUCT.md), [`DES
 
 Before this documentation commit, the source/research checkpoint was `a4431dd0` on `research/bottleneck-core-optimization-20261223`; re-pin the actual audit baseline rather than assuming that SHA remains HEAD. Useful history anchors include the architecture reset/alignment (`3e2fb92f`), code-outline correctness fix (`7fc3b8ce`), Flat-default decision/implementation (`3d91203e`), and native write changes (`d011860d`, `86329b86`, `830ecaea`, `bbd7375a`, `636052e9`, `e36df977`) followed by convergence evidence (`28ede32d`, `a4431dd0`). Review the surrounding commits and parent source, not only this list.
 
-At entry, record `git rev-parse HEAD`, branch, `git status --short --branch`, and all worktrees. The native build/cache work may be independently modified in the worktree; inspect it and preserve it, but do not mix it into a code audit baseline or stage/revert it implicitly. Record the exact native pin/patch stack, Rust/native toolchain, executable hash, loaded native-library path/hash, model/config and test command for every claim.
+At entry, record `git rev-parse HEAD`, branch, `git status --short --branch`, and all worktrees. The current candidate includes the native build/cache commits; audit them at the pinned HEAD. Preserve the separate dirty `main` worktree and do not stage, revert, push, or merge implicitly. Record the exact native pin/patch stack, Rust/native toolchain, executable hash, loaded native-library path/hash, model/config and test command for every claim.
 
 ## 2. Scope
 
