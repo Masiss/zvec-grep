@@ -19,7 +19,7 @@ A green unit or crate test does not by itself qualify a package, native SDK, mod
 
 ZVEC-GREP is one local-first retrieval engine with multiple adapters. A user can search source text directly, or maintain a workspace index for lexical, semantic, structural and context retrieval. The CLI, local daemon, MCP transport and embedded Rust API should express the same engine semantics; they differ in input/output, process lifetime, progress and authorization, not in ranking or storage policy.
 
-Core retrieval answers **which existing workspace evidence is relevant and where it came from**. Context assembly selects and bounds that evidence. Optional RAG orchestration may expand or synthesize context using a configured model; it is not required for retrieval and must not be presented as if generated text were a source hit.
+Core retrieval answers **which existing workspace evidence is relevant and where it came from**. Context retrieval ranks and groups addressable candidates. The separate verified-evidence API checks source identity and bounds its output and acquisition. The current context response has no global content-byte/token budget. Answer generation and multi-step orchestration are external-agent responsibilities.
 
 ## 3. Interaction surfaces
 
@@ -44,9 +44,9 @@ Indexed routes operate over a workspace index and can use lexical/FTS, vector/se
 
 The CLI joins positional words into one hybrid query. Explicit `--hybrid`, `--fts` and `--vector` query groups remain distinct. Managed `--rg` retains pattern/path syntax. See the examples and compatibility note in [`README.md`](README.md) and the exact route contract in [`retrieval-context-rag.md`](docs/specifications/subsystems/retrieval-context-rag.md).
 
-### Context and RAG boundary
+### Context and external-agent boundary
 
-Context retrieval returns bounded, addressable workspace evidence with source coordinates. Retrieval mode, freshness, context budget and generation options are separate concerns. RAG generation is optional, depends on configured model/runtime and authorization, and must preserve source provenance. The retrieval-only path remains useful when generation is unavailable or disabled. Do not label context retrieval, RAG candidate expansion, and generated answers as interchangeable.
+Context retrieval returns addressable candidates with source coordinates. `limit` applies per query group; global ordering gives primary groups coverage priority but does not currently cap the returned union by bytes or items. Verified evidence assembly has separate item, content-byte and source-acquisition limits. The core has no generation operation, and generation options are not part of the current indexed-search contract.
 
 ## 5. Workspace, indexing and freshness
 
@@ -68,7 +68,7 @@ The user-visible lifecycle is:
 1. Discover/select files under the workspace's scan and ignore policy.
 2. Extract text and supported structural metadata; invoke a model only for routes requiring one.
 3. Build or update the index through the engine's single-writer coordination.
-4. Publish/recover by path: full builds and rebuilds stage a new generation and expose it atomically at manifest commit; incremental refresh holds exclusive writer admission and mutates in place with WAL recovery, without previous-generation rollback. Readers are excluded during mutation. Safe recovery may leave partial but structurally usable mutation results that a later successful refresh must converge; failed or unsafe recovery returns an error/status instead of a healthy-looking success.
+4. Publish/recover by path: full builds and rebuilds stage a new generation and expose it atomically at manifest commit; incremental refresh holds exclusive writer admission and mutates in place with WAL recovery, without previous-generation rollback. Normal read sessions are drained during mutation, while eligible `Off`/`Background` context queries may borrow the active writer session. That updating view is lifetime-safe but is not a query-wide immutable snapshot. Safe recovery may leave partial but structurally usable mutation results that a later successful refresh must converge; failed or unsafe recovery returns an error/status instead of a healthy-looking success.
 5. Serve reads under the selected freshness policy; explicit refresh/rebuild and watcher-driven updates converge through the same workspace ownership rules.
 
 A successful command means the operation returned according to its contract. It does not imply that every source file was indexable, that an index is production-qualified, or that a stale view was refreshed unless the requested freshness policy requires it. Status/readiness checks are diagnostics, not substitutes for query, recovery or integrity tests.
@@ -76,10 +76,10 @@ A successful command means the operation returned according to its contract. It 
 ## 6. Configuration, privacy and failure behavior
 
 - Effective configuration precedence is deterministic across surfaces: defaults → user config → workspace manifest settings → environment overrides → request options. Path rules, validation and invalid-value handling are defined in [`workspace-config-authorization.md`](docs/specifications/subsystems/workspace-config-authorization.md); do not invent precedence in a CLI or transport adapter.
-- Local processing is the default product posture. Direct lexical search needs no model. Remote embedding/generation requires the relevant configured capability and explicit authorization; model artifact downloads follow catalog/integrity/cache policy and do not imply permission to send source remotely. Requests must respect grant/revoke, secret-redaction and scope checks.
+- Local processing is the default product posture. Direct lexical search needs no model; persistent indexed creation currently requires an embedding model. Remote embedding requires configured capability and explicit authorization. The current core has no generation operation. Model artifact downloads follow catalog/integrity/cache policy and do not imply permission to send source remotely. Requests must respect grant/revoke, secret-redaction and scope checks.
 - Errors identify the failed operation and preserve typed causes at the engine boundary. Adapters may map errors for their interface, but should not turn authorization, incompatible format, corruption or provider failures into success-shaped empty results.
 - Compatibility is explicit for CLI/MCP schemas, configuration and persisted formats. Existing index formats are not silently migrated or rebuilt merely because a newer implementation exists.
-- Recovery guarantees are path-specific. Full rebuild publication keeps the prior generation until manifest commit. Incremental writes mutate in place, exclude readers during the pass, and rely on WAL recovery plus a later successful refresh for convergence. If storage cannot be recovered safely, return a typed error or recovery/freshness status; do not serve it as healthy or report a successful refresh. See [`indexing-storage.md`](docs/specifications/subsystems/indexing-storage.md).
+- Recovery guarantees are path-specific. Full rebuild publication keeps the prior generation until manifest commit. Incremental writes mutate in place and rely on WAL recovery plus a later successful refresh for convergence. Published readers are admitted through workspace locks; eligible `Off`/`Background` queries may borrow the active writer, and the response labels that updating read view without promising an immutable query snapshot. If storage cannot be recovered safely, return a typed error or recovery/freshness status; do not serve it as healthy or report a successful refresh. See [`indexing-storage.md`](docs/specifications/subsystems/indexing-storage.md).
 
 ## 7. Current behavior and qualification boundary
 
@@ -88,7 +88,8 @@ A successful command means the operation returned according to its contract. It 
 | Direct lexical search | **CURRENT**; model/index/daemon independent. | CLI and engine path-search tests; command behavior in `README.md`. |
 | Indexed lexical, semantic and hybrid retrieval | **CURRENT**, conditional on index contents, selected route, model availability and configured policy. | Retrieval/FTS/model specs and engine integration tests; no universal ranking or latency guarantee. |
 | Structural/code-outline evidence | **CURRENT** for supported languages and extraction contracts. | Extraction tests and `docs/code-outline-fix-e2e-baseline-20261220.md`; unsupported language behavior remains explicit. |
-| Context assembly and optional RAG expansion | **CURRENT** as separate layers; generation is not required for core retrieval. | Context/RAG subsystem spec and `docs/rag/` evidence. |
+| Context retrieval and verified evidence assembly | **CURRENT** with distinct limits; no global context byte/token budget and no core generation operation. | Context/RAG subsystem spec and `api/evidence.rs`. |
+| Answer generation and agent orchestration | **External responsibility**. | Not implemented in `zg-engine`; external agents consume verified evidence. |
 | Workspace mutation and restart recovery | Implemented path-specific contracts; validate the exact operation and native SDK. | Indexing/storage specs, crash/reopen/WAL tests, and receipts linked from [`PERFORMANCE.md`](PERFORMANCE.md). |
 | Latest native write candidate as a whole product | **NOT QUALIFIED**. Component results exist; global E2E performance qualification and a global cost floor do not. | [`PERFORMANCE.md`](PERFORMANCE.md), especially the 0121–0125 and queue-accounting evidence. |
 

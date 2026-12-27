@@ -19,6 +19,26 @@ selected with `ZVEC_LIB_DIR`.
   batched scalar fetch, the validated dense-doc-ID metadata fast path, the
   redundant default-CF flush removal (0125), and safe propagation of lazy
   forward-store open failures (0126).
+- Ownership and patch classification:
+  - **Correctness/durability:** WAL/recovery and tombstone ordering, owned fresh
+    staging, failure propagation, publication guards, and lazy-open corruption
+    reporting. These are required by engine recovery and must remain fail-closed.
+  - **Compatibility:** the Rust binding pins `zvec-rust`/`zvec-rust-sys` 0.8.1;
+    `native/verify.sh` checks the patched maintenance, WAL, fresh-staging and
+    document-string APIs. Flat is the new-collection default; existing HNSW
+    schemas remain readable.
+  - **Performance:** bounded bulk ingestion, FTS representation/build changes,
+    batched scalar/IDMap work, Flat/HNSW query/build improvements and read
+    projection changes. Each claim is limited to its cited receipt.
+  - **Unqualified:** 0105 remains an IPC projection candidate without a stable
+    end-to-end claim. No patch is removed solely to reduce patch count.
+- FFI lifecycle: Rust owns each collection handle through `Collection`; its
+  `Send`/`Sync` implementation relies on the C API thread-safety contract in
+  `zvec-rust`. Durability-sensitive paths use explicit fallible close; `Drop`
+  releases the handle and can only report close failures as a warning. Optional
+  staging symbols are resolved lazily and fail with a typed binding error when
+  unavailable. SDK identity is the pin + ordered source/patch fingerprint +
+  profile stamp + library digest, not the package version alone.
 - Research status: 0125 is retained as source-level duplicate-call elimination
   only; no stable E2E/write-volume gain is claimed. 0105 remains an unqualified
   IPC projection candidate; 0106

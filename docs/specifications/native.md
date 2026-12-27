@@ -27,6 +27,8 @@ Bind the local Rust engine safely to native index storage and model runtime libr
 - Vendored `crates/zvec-rust` is excluded from workspace members and is upstream dependency code; upstream docs inside it are dependency provenance, not product authority. `native/` owns our pin/patch/build profile.
 - Engine owns policy (when/what to open/load/close); wrappers own ABI/handle/thread-safety/lifetime mechanics.
 - Native handle ownership follows `INDEXING-STORAGE` rules: writer/read sessions own opened storage handles; model leases own backend handles; optimize/finalize locks belong inside wrappers/storage policy, not a single global native lock.
+- `Collection`'s `Send`/`Sync` boundary relies on the pinned C API's documented internal thread safety. `Drop` always releases the native handle but only warns on close failure; durability-sensitive callers use the explicit fallible close path.
+- SDK identity is the exact source pin, ordered patch fingerprint, build profile stamp and library digest. A crate version alone does not identify the patched ABI.
 
 ## Data flow and algorithms
 
@@ -52,6 +54,7 @@ Bind the local Rust engine safely to native index storage and model runtime libr
 ## Invariants
 
 - Pinned zvec stack/patch provenance is reproducible; no silent fallback to unpatched crates.io SDK on the native profile (configured default builds may resolve published 0.8.1 and lack patched symbols; profile is selected explicitly with `ZVEC_LIB_DIR`/build path per `native/README.md`).
+- Patch disposition is grouped as correctness/durability, compatibility, performance or unqualified research. Correctness and compatibility patches carry runtime contracts; performance patches carry only their cited component evidence; unqualified candidates do not become general claims.
 - Unsafe blocks are minimal, safety-documented, validate null/pointer/length/UTF-8/range preconditions, and never unwind across FFI. Native handles are not assumed `Send`/`Sync` beyond wrapper guarantees.
 - Each native resource (handle/library/context/temp file/child process) has explicit close/drop/release on normal/error/cancel/shutdown paths.
 - Native storage writes follow engine publication/recovery boundaries: build/rebuild staging/manifest commit for full path; incremental native flush/WAL recovery semantics without invented rollback; maintenance pending/generation guards.

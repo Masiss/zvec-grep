@@ -43,7 +43,7 @@ Supporting operating contexts:
 
 - A real project workspace, identified by a `.zvec-grep/` directory discovered from a working directory or an explicit root.
 - The user's home configuration under `.zvec-grep/`, containing daemon state, authorization, configuration, model caches, and logs as applicable.
-- An offline or model-free workflow for lexical search, status, indexing of non-semantic fields, symbol search, and structural retrieval.
+- An offline/model-free workflow for direct lexical search and FTS queries against an already-built index. Creating the current persistent indexed store requires an embedding model, even when later queries use FTS only.
 - A model-backed workflow when semantic indexing or semantic query capability is requested and a model artifact is available.
 
 The product does not require a hosted service, a specific editor, or an always-running daemon for basic CLI use.
@@ -77,11 +77,13 @@ The engine chooses or runs the retrieval routes required by the request. Missing
 
 ### 3.3 Context assembly
 
-Context assembly is an indexed-retrieval consumer. Starting from a query and selected workspaces, it gathers candidate fragments, applies structural and relevance selection, and packs a bounded set of evidence into an answerable context under explicit byte/token/resource limits. Selection must be deterministic for equivalent inputs and must prefer whole, addressable fragments over arbitrary byte truncation where possible. Budget exhaustion is reported as part of the result rather than silently dropping provenance.
+Context retrieval is an indexed-retrieval consumer. `ContextOptions.limit` bounds each query group's ranked search, while the engine deduplicates and globally orders the returned candidates with primary-group coverage priority. The current response also retains per-group `ContextItem` values for compatibility. It does not enforce a global content-byte or token budget, and context selection may return the complete deduplicated candidate set. Do not describe those results as a bounded evidence pack.
+
+The separate verified-evidence API validates source hashes and byte ranges and bounds returned item count and content bytes. It also caps acquisition at 256 requests, 64 source files and 64 MiB read per operation; acquisition-cap hits are explicit gaps. A future globally budgeted context contract must define selection, global output ownership and transport compatibility before it is marked CURRENT.
 
 ### 3.4 RAG
 
-RAG is an orchestration capability that combines indexed retrieval, context assembly, optional model-backed generation, and authorization/configuration checks. It does not own a second index or a separate retrieval algorithm. Product-facing RAG must retain evidence references and must not claim success when required model credentials, runtime capability, or workspace authorization are unavailable.
+ZG currently provides retrieval, structural facts, context ranking, source identity and verified evidence assembly. It does not provide a production answer-generation operation. Reasoning, query reformulation, multi-step investigation, orchestration and answer generation belong to an external coding agent. “RAG” in this repository describes a retrieval/evidence integration boundary and research history, not an implemented core generation runtime.
 
 ### 3.5 Code outline and structural metadata
 
@@ -91,11 +93,11 @@ For supported languages, the engine integrates the production `code-outline` par
 
 The same engine semantics are exposed through bounded interfaces:
 
-- **CLI (`zg`)**: direct and daemon-backed operations for lexical search, indexing, status, search, context/RAG, configuration, authorization, installation/MCP setup, and model/artifact management.
+- **CLI (`zg`)**: direct and daemon-backed operations for lexical search, indexing, status, indexed search/context retrieval, configuration, authorization, installation/MCP setup, and model/artifact management.
 - **Daemon**: a user-scoped local loopback server managing workspace runtimes, watchers, background jobs, index/session caches, and MCP streams. It exposes a versioned internal daemon protocol and loopback HTTP/MCP endpoints. It prevents duplicate ownership of mutable workspace index state across concurrent requests.
 - **MCP transport**: stdio and HTTP MCP tool exposure translating tool calls into typed engine requests. MCP preserves tool schemas, freshness and workspace coordinates, progress, and authorization semantics; it is not a separate retrieval engine.
 - **Rust engine API (`zg-engine`)**: the internal application boundary, centered on `ZvecGrep` and typed request/result/error types. Applications use this API rather than reaching into storage internals.
-- **Native boundaries**: native index storage, FP16 vector representation, ONNX Runtime/llama.cpp model execution adapters, and host-native process/file integrations stay behind owning crates/FFI modules.
+- **Native boundaries**: native index storage, FP16 vector representation, model execution adapters currently used for embeddings, and host-native process/file integrations stay behind owning crates/FFI modules. Backend availability does not imply a core answer-generation operation.
 
 Interface-specific presentation may differ, but retrieval ranking, evidence semantics, index format, authorization decisions, model defaults, and lifecycle guarantees are defined once in the engine and shared.
 
@@ -114,7 +116,8 @@ Public CLI/MCP behavior, persisted index version handling, daemon framing/protoc
 | Direct lexical search | **CURRENT** | Must remain usable without opening the index, starting a model runtime or requiring the daemon. Evidence: [`path_search/tests.rs`](crates/zg-engine/src/pipelines/path_search/tests.rs), [`rg_files.rs`](crates/zg/tests/rg_files.rs). |
 | Indexed lexical, semantic and hybrid retrieval | **CURRENT** | Semantic behavior depends on a compatible index/model route; missing optional capability is explicit, never fabricated. Evidence: [`indexed_search/pipeline/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/pipeline/tests.rs), [`fts_query.rs`](crates/zg-engine/tests/fts_query.rs). |
 | Structural/code-outline retrieval | **CURRENT** for supported languages | Unsupported or unparseable files remain text-searchable where their format permits; parser support is not universal. Evidence: [`outline/tests.rs`](crates/zg-engine/src/extraction/code/outline/tests.rs), [`csharp_coverage.rs`](crates/zg-engine/tests/csharp_coverage.rs). |
-| Context assembly and optional RAG | **CURRENT**, as separate layers | Context keeps addressable evidence and bounded budgets; generation is optional and model/authorization dependent. Evidence: [`indexed_search/context/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/context/tests.rs), [`authorization/tests.rs`](crates/zg-engine/src/authorization/tests.rs). |
+| Context retrieval and verified evidence assembly | **CURRENT**, with distinct bounds | Context search has per-group limits and deterministic global ordering but no global content-byte/token budget. `api::evidence::assemble` bounds items, content bytes, request count, unique source count and source bytes, returning explicit gaps. Evidence: [`indexed_search/context/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/context/tests.rs), [`api/evidence.rs`](crates/zg-engine/src/api/evidence.rs). |
+| Answer generation | **NOT PROVIDED by the core** | External coding agents own reasoning and answer generation. Model runtimes in the current core serve embedding operations. |
 | CLI, daemon, MCP and typed Rust API | **CURRENT** | Adapters preserve engine semantics and protocol/authorization boundaries. Evidence: [`mcp_parity.rs`](crates/zg/tests/server_lifecycle/mcp_parity.rs), [`server_lifecycle.rs`](crates/zg/tests/server_lifecycle.rs). |
 | Latest native write candidate as a complete product | **NOT QUALIFIED** | Component evidence exists, but global E2E performance qualification and a global cost floor do not. See [`PERFORMANCE.md`](PERFORMANCE.md). |
 | Any explicit target-only behavior | **TARGET only if named by a detailed contract** | This overview does not promote dated proposals or research hypotheses into product promises. Check the owning subsystem spec and the historical [`alignment-plan.md`](docs/specifications/alignment-plan.md) provenance. |
@@ -143,7 +146,7 @@ Products built from these specifications must meet the following observable qual
 
 - Results must refer to real workspace files/ranges and preserve source provenance; missing or stale files must be reported as explicit gaps/status, not fabricated matches.
 - Indexing must be lossless with respect to scan coverage: any file accepted by scan rules is either indexed, left unchanged, or reported as failed/skipped with a reason.
-- Full builds and rebuilds publish atomically from readers' perspective: readers observe the previous complete generation or the new complete generation, never a half-written index. Incremental refresh mutates the active generation in place under exclusive writer admission and excludes readers during mutation; it does not publish a replacement generation or promise rollback.
+- Full builds and rebuilds publish atomically from admitted readers' perspective: they observe the previous complete generation or the new complete generation, never a half-written directory swap. Incremental refresh mutates the active generation in place under exclusive writer admission and drains normal read sessions; indexed `Off`/`Background` queries may borrow the registered writer session and do not receive a query-wide immutable snapshot. Incremental refresh does not publish a replacement generation or promise rollback.
 - Ranking and tie-breaking must be deterministic for identical inputs and index state.
 - Authorization and scope checks must happen before remote model use or workspace mutation.
 
@@ -151,7 +154,7 @@ Products built from these specifications must meet the following observable qual
 
 - Full build/rebuild crash or cancellation before manifest commit preserves the previous published generation; interrupted publication is recovered through the durable build record or fails closed. Incremental refresh is in-place and may leave partial native/WAL state after failure or cancellation. Recover WAL before reuse; if recovery cannot establish a usable store, return a typed error or recovery/freshness status. A failed pass must not report success. After safe recovery, a subsequent successful refresh converges to current workspace state; previous-generation rollback is not required for incremental refresh.
 - A malformed, outdated, or partially written index must fail with a typed, actionable error or trigger the documented rebuild path.
-- Concurrent CLI, daemon, MCP, watcher, and direct requests must not corrupt shared workspace state. Mutable index ownership is serialized per workspace; reads use safe snapshots or engine-mediated sessions.
+- Concurrent CLI, daemon, MCP, watcher, and direct requests must not corrupt shared workspace state. Mutable index ownership is serialized per workspace. Read results report whether they used the published session, a writer-borrowed updating session, or completed after refresh; the updating view does not claim immutable logical snapshot consistency.
 - Daemon restart is safe for persisted state; in-memory prompts/jobs/caches are explicitly ephemeral.
 - File deletions, renames, and rapid watch bursts must converge to the current workspace state.
 

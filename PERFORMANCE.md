@@ -23,7 +23,7 @@ workspace scan/diff -> extraction/structure -> model embedding (when selected)
   -> storage verification, close and trust-record publication
 ```
 
-Read/query work has a different path: workspace/freshness admission -> lexical/FTS and/or vector search -> filtering/fusion/ranking -> bounded context assembly -> optional RAG expansion/generation. Direct `--rg` bypasses the index, model runtime and daemon.
+Read/query work has a different path: workspace/read-view admission -> lexical/FTS and/or vector search -> filtering/fusion/ranking -> context ordering or verified source-evidence assembly. Context ordering is not globally byte/token bounded in the current API. The core has no answer-generation operation. Direct `--rg` bypasses the index, model runtime and daemon.
 
 | Cost center | What can dominate | Evidence/interpretation |
 |---|---|---|
@@ -37,7 +37,19 @@ Read/query work has a different path: workspace/freshness admission -> lexical/F
 
 A process `write_bytes` versus traced `wchar` difference of about 12.6 MB in the native profile remains unattributed. mmap, page-cache or kernel accounting may contribute; it is not evidence of redundant application writes.
 
-## 3. Evidence ledger
+## 3. Source-confirmed work changes and measurement limits
+
+The 2026-12-27 architecture reconciliation removed work with a direct source-level cause but did not run a performance benchmark:
+
+- Discovery trace rows are now built lazily. Without `ZVEC_DISCOVERY_TRACE_FILE`, the row-building closures are not invoked. With tracing enabled, rows are built after the trace file opens. No latency, allocation or CPU delta has been measured for this change.
+- Production indexed search now has one entity-level fusion/ranking/selection route. The `ZVEC_RAG_*` environment overrides for fragment flow, alternate rankers and context selectors were removed. The supported default ranking and recall policy did not change by this removal. Historical RAG experiments remain in their receipts.
+- Adaptive recall now returns the route plan's RRF normalization to ranking instead of rebuilding route/filter objects after recall. This removes a second route-plan construction per non-empty query; no CPU/latency delta has been measured. Repeated top-k calls and candidate dedup remain unchanged.
+- Ranking uses `fetch_rank_rows` with the serialized entity `payload` field and decodes a compact rank view before top-K hydration. `rank_payload_bytes_returned` counts serialized payload bytes returned by the storage API; it is not a measure of physical disk reads, FFI cost or bytes later retained by Rust. No rank storage projection was adopted.
+- Verified evidence acquisition is capped at 256 requests, 64 source files and a 64 MiB source-byte budget, in addition to output item/content-byte limits. These caps bound work; no throughput or memory delta has been measured.
+
+Tests and native linkage for these changes remain subject to the exact SDK availability recorded in the active task report. Source inspection or added tests do not qualify performance or production readiness.
+
+## 4. Evidence ledger
 
 | Change / question | Observed result | Decision and limit | Primary evidence |
 |---|---|---|---|
@@ -60,7 +72,7 @@ The retained query-side probes below are mechanism-specific evidence, not global
 | 0119 — FlatStreamer context rebind | The live Flat path recorded 756 resets over 780 searches; the reset span was 0.565 ms total (including trace work) versus 5.258 s of nested search spans. | The reset span is an upper bound and nested totals are not wall time; context-ownership changes were rejected as low ROI. See [`findings/0119-flat-streamer-context-rebind-20261225.md`](.research/bottleneck-core-optimization/findings/0119-flat-streamer-context-rebind-20261225.md). |
 | Cold query/IPC attribution | Route traces identify 20 Proxima sub-indexes mapped to 11 native segments. | Cold IPC/physical-read attribution and uninstrumented full-query qualification remain open; do not infer physical I/O from mmap lengths or expand caches from these traces. See [`cold-query-read-amplification-20261224.md`](.research/bottleneck-core-optimization/findings/cold-query-read-amplification-20261224.md). |
 
-## 4. End-to-end and qualification context
+## 5. End-to-end and qualification context
 
 The clean HIS_EMR run after the JS/TS code-outline correctness fix is recorded in [`docs/code-outline-fix-e2e-baseline-20261220.md`](docs/code-outline-fix-e2e-baseline-20261220.md). It indexed 13,911/13,911 eligible files and 287,823 entities on a single shared-host run with the then-pinned HNSW profile: 61.45 s wall, 681.77 s process CPU, 1,830,880 kB max RSS and a 1,861,553,997-byte index footprint. It is valuable correctness/attribution evidence, but it predates the current Flat default and native writer candidate stack; it is not the missing matched global qualification. The run's query refresh comparison and detailed CPU attribution are in the linked historical report; neither is a current SLA.
 
@@ -94,7 +106,7 @@ Incremental replies in settled mode remained mixed (+29.1% and −17.0% candidat
 The owner accepts this candidate as the development baseline for local integration. The Windows native-cache lock gap remains open, and the release qualification verdict remains NOT READY; see the [release qualification backlog](docs/release/CORE-QUALIFICATION-BACKLOG.md).
 
 
-## 5. Tradeoffs, non-claims and future evidence
+## 6. Tradeoffs, non-claims and future evidence
 
 - **No universal SLA:** Product resource-efficiency objectives are not throughput/latency promises. A future claim must name workload, source manifest, model/index type, exact binaries and loaded native libraries, configuration, host/toolchain, run order, raw observations and uncertainty.
 - **Component versus total:** An 80% target applies to the measured avoidable portion only when that portion is identified. Never convert it into 80% of total work without evidence that the remainder is avoidable.

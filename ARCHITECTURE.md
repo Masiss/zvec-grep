@@ -17,7 +17,7 @@ This document distinguishes:
 
 ## 2. Architecture stance
 
-1. **Engine-centered ownership.** `ZvecGrep` is the typed application boundary. Indexing, retrieval, context/RAG, configuration, authorization, model management, ownership/admission, and lifecycle services live behind it.
+1. **Engine-centered ownership.** `ZvecGrep` is the typed application boundary. Indexing, retrieval, context results, verified evidence, configuration, authorization, embedding-model management, ownership/admission, and lifecycle services live behind it. Reasoning and generation stay with external agents.
 2. **Two distinct retrieval paths.** Direct lexical search and indexed retrieval remain separate mechanisms with distinct cost/availability properties. They may share pure primitives (file matching, path/range normalization, evidence formatting), not execution pipelines.
 3. **Real boundaries only.** Keep boundaries that carry actual value: native FFI, on-disk formats, daemon wire protocol, MCP schemas, CLI rendering, host integration. Do not add generic in-process adapter layers, duplicate DTOs, conversion layers, wrappers/getters, or common/shared modules merely to satisfy dependency or static-analysis graphs.
 4. **State follows its owner.** Workspace identity/layout, writer admission, native handles, reader leases, model runtime leases, artifact caches, configuration/authorization state, and daemon jobs are distinct resources with explicit owners and lifetimes. One unified writer *owner* coordinates workspace mutation; it does not collapse all locks, leases, or sessions into one object.
@@ -87,8 +87,9 @@ flowchart LR
     Admit --> Store[storage sessions]
     Store --> Native[native vector / FTS / RocksDB]
     Indexed --> Model[model runtime, when selected]
-    Indexed --> Context[bounded context assembly]
-    Context --> RAG[optional RAG expansion / generation]
+    Indexed --> Context[context ordering]
+    Context --> Evidence[verified evidence assembly]
+    Evidence --> Agent[external agent reasoning / generation]
 ```
 
 ```mermaid
@@ -116,7 +117,7 @@ Full rebuild publication, incremental mutation, freshness settlement and recover
 | `zg-daemon` | Loopback server, workspace runtime registry, watcher/job scheduler, MCP stream hosting, authorization UI endpoints, daemon lifecycle | duplicate retrieval/index/config semantics |
 | `zg-daemon-protocol` | Daemon request/reply/event wire types, framing/version negotiation | server lifecycle or retrieval behavior |
 | `zg-transport-mcp` | MCP tool schemas, stdio/HTTP session plumbing, translation to engine/daemon operations, progress/consent bridges | CLI command execution or direct filesystem/index access |
-| `zg-engine` | `ZvecGrep` API, domain/config/auth, indexing coordination, extraction, retrieval/context/RAG, models, storage/session recovery, shared path/rg-option policy and canonical plain-text context/search result presentation | CLI argument parsing/help/terminal diagnostics, HTTP transport, MCP schemas |
+| `zg-engine` | `ZvecGrep` API, domain/config/auth, indexing coordination, extraction, retrieval/context results, verified evidence, embedding models, storage/session recovery, shared path/rg-option policy and canonical plain-text context/search result presentation | CLI argument parsing/help/terminal diagnostics, HTTP transport, MCP schemas, answer generation and agent orchestration |
 | `zg-observability` | Shared redaction/sanitization and logging primitives | engine policy/lifecycle ownership |
 | `zg-host-native` | Host filesystem/process native primitives | retrieval semantics |
 | `zvec-rust` (vendored, outside workspace members) | Native zvec binding/storage protocol mapping | workspace policy or engine types |
@@ -180,16 +181,16 @@ Freshness sidecar is optional and settled by bracketing metadata captures; whole
 ### 4.3 Indexed retrieval
 
 1. Validate request/workspace/config; require or perform refresh through the shared engine indexing/writer path when freshness policy demands it.
-2. Reader admission holds the workspace shared read lock and checks recovery/valid published manifest before opening a read session. Resident read-handle caching is keyed by storage home + generation; a query leases an existing/new `IndexStore` read session. Native handles must close before cache residency lock release, and writer admission drains cached handles before in-place mutation or publication.
+2. Normal reader admission holds the workspace shared read lock and checks recovery/valid published manifest before opening a read session. Resident read-handle caching is keyed by storage home + generation; a query leases an existing/new `IndexStore` read session. Eligible `Off`/`Background` indexed context calls can borrow the active writer session instead. Native handles must close before cache residency lock release, and writer admission drains cached normal-reader handles before in-place mutation or publication.
 3. Query planning selects lexical/FTS, semantic/vector (when configured/available), structural/symbol, and filters. Missing optional capability is explicit; no silent model substitution.
 4. Routes execute over the read session with bounded candidate depth. Ranking/fusion scores the whole recalled candidate entity pool before limit selection using shared deterministic rule-ranking policy (normalized RRF + bounded documented symbol/path/file-diversity adjustments); trace details are built only when requested. Structural queries read persisted metadata rather than scanning source.
 5. Evidence results carry paths/ranges/scores/rank/freshness/gaps/truncation and remain addressable to source. Path/dedup/context windows happen after ranking without mutating scores implicitly.
 
-Readers never observe storage during an incompatible in-place writer pass because workspace admission excludes them; they may read the prior verified generation during rebuild staging P2 because that generation remains active/published until swap. This is admission + publication ordering, not universal MVCC snapshot semantics.
+Normal read sessions do not observe storage during an incompatible in-place writer pass because workspace admission excludes them; eligible context queries can borrow the active writer and receive an `updating` read-view label. Writer borrowing protects handle lifetime but does not promise an immutable multi-stage query snapshot. Normal readers may read the prior verified generation during rebuild staging P2 because that generation remains active/published until swap. This is admission + publication ordering, not universal MVCC semantics.
 
-### 4.4 Context assembly and RAG
+### 4.4 Context results and verified evidence
 
-Context consumes retrieved candidates (or an engine request internally) and performs bounded selection/packing: prefer addressable whole fragments/coverage, deduplicate overlapping ranges, honor explicit byte/token/item budgets, preserve order/evidence, and report omitted/truncated coverage. It does not run another ranker over raw source or duplicate ranking policy. RAG composes context + optional authorized model generation; it owns no separate index/retrieval path and returns evidence/partial failure honestly.
+Context returns per-group results plus one deduplicated global ordering. Primary-group coverage gets priority among the first six rows; remaining candidates are appended. The response is not globally byte/token bounded, and both views contain `ContextItem` content for compatibility. The separate verified-evidence API checks source hash and range and applies item, snippet-byte, request-count, source-count and source-byte limits. The core does not compose or generate answers.
 
 ### 4.5 Extraction and model execution
 
@@ -213,7 +214,7 @@ One writer *owner* means workspace mutation has a single engine-mediated admissi
 | Writer admission/registration | Engine indexing service locks (`LockWait`/`LockGuard`) + `WriterContexts` registry + `WriterSession` | One mutating pass per workspace; `WriterRegistration` ends/retires session, active `WriterLease` borrowers drain before retire | `WriterSession` holds storage handle(s), model leases, workspace snapshot, private `_home_lock`; indexed-search refresh may lease active session. Keep this shared session ownership; do not duplicate or collapse locks without proving scope equivalence |
 | Workspace/write-intent/read-cache locks | `workspace/lock.rs` OS advisory file locks under `.zvec-grep/locks/` | Released by OS when file handles close/process dies; lock file paths remain stable | Write intent (shared normally/exclusive rebuild), workspace shared/exclusive barrier, read-cache residency lock protect different transitions. Do not "clean stale locks" by deleting in-use lock files |
 | Native storage handles (`IndexStore`) | Storage wrapper opened in writer session or via read-session cache; raw native handles inside | Per opened writer/read session; closed before residency lock release/publish/shutdown | Native handle safety/threading belongs to wrapper; store object-state lock (protects in-process collection state during optimize etc.) is separate from workspace admission and must not be held across avoidable I/O |
-| Reader leases/resident cache | `ReadSessionCache` (per workspace home/instance) with `ReadSessionLease` per query; cached handle guarded by generation + workspace read guard + cache residency lock | Query lease, idle timeout/reap thread; invalidated/drained before incompatible writes | Reuses open read handles; not an MVCC snapshot or a source of writer authority. Writer barrier drains it before in-place mutation/publication; rebuild P2 admits old generation only when verified |
+| Reader leases/resident cache | `ReadSessionCache` (per workspace home/instance) with `ReadSessionLease` per normal query; cached handle guarded by generation + workspace read guard + cache residency lock | Query lease, idle timeout/reap thread; invalidated/drained before incompatible writes | Reuses open read handles; not an MVCC snapshot or a source of writer authority. Eligible `Off`/`Background` queries may instead borrow `WriterSession`; their result reports `updating` and carries no query-wide immutable-state guarantee |
 | Model runtime leases | `ModelRuntimeManager` (engine-instance scope) with `ModelRuntimeLease`/entry keyed by model config/endpoint/credential fingerprint/device/limit | Lazy create, counted lease, idle timeout/capacity eviction, active-embedding/batch admission; drop releases lease | Lease may be held by `WriterSession`/queries; idle eviction must respect active leases. Do not equate runtime cache with workspace writer/read sessions |
 | Artifact cache/download locks | Model artifact manager per-entry lock + verified cache files | Durable cache under configured model cache root, separate from workspace | Atomic verify/install/locking per artifact; never protected by workspace index lock |
 | Config/authorization state | Config/auth modules + separate authorization lock/store | Resolved snapshot per request; explicit grant/revoke writes | Not part of index lock; credentials/secrets separated from query/index records |
@@ -227,7 +228,7 @@ Concurrency invariants:
 - Do not hold synchronous locks across `.await`, filesystem I/O, network/model calls, or user interaction unless the lock is explicitly an admission/file-lock protocol with documented whole-pass scope. Release state locks before expensive native/I/O work where the implementation already does so.
 - Writer whole-pass workspace locks and store-state locks have different scopes; fragment optimize releases store-state lock while native/workspace writer exclusion remains.
 - CPU/blocking work runs on worker/blocking contexts without starving async transport tasks; cancellation is cooperative at stage/batch boundaries.
-- Reader admission/cache retirement is part of the race-free publication protocol. Removing a resident read cache, generation check, lock barrier, or writer-session borrow requires evidence that the exact visibility/lifetime invariant remains (not merely that a lock looks redundant).
+- Normal reader admission/cache retirement is part of the publication protocol. Writer borrowing is a separate availability path protected by `WriterLease` lifetime and session retirement; it does not claim a stable logical snapshot. Removing a cache, generation check, lock barrier, or writer-session borrow requires evidence that its specific lifetime/visibility contract remains.
 
 ## 6. Persistence, publication, and recovery contracts (AS-IS)
 
@@ -275,8 +276,10 @@ User-level configuration/daemon/authorization/model cache/log locations are sepa
 
 ### 6.6 Reader visibility and cached handles
 
-- A reader holds workspace shared admission, runs recovery checks, then opens/leases an `IndexStore` read session against the validated published manifest/generation. The read-session cache may reuse native handles for the same workspace home/generation up to idle timeout; generation mismatch opens a fresh session and cache eviction closes native handles before releasing residency lock.
-- Incremental/maintenance writers exclude readers for the whole mutating pass and drain cached handles before mutation. Rebuild staging P2 permits readers of the verified old published index; publication reacquires exclusive barrier so active leases drain and no reader sees partial directory swap. This is lock+generation admission, not lock-free MVCC.
+- A normal reader holds workspace shared admission, runs recovery checks, then opens/leases an `IndexStore` read session against the validated published manifest/generation. The read-session cache may reuse native handles for the same workspace home/generation up to idle timeout; generation mismatch opens a fresh session and cache eviction closes native handles before releasing residency lock.
+- Indexed context queries with `Off`/`Background` may borrow the registered writer session before normal read admission. The `WriterLease` keeps the handle alive through query completion; retirement drains borrowers before close/publication. Each query operation can still overlap writer commits, so this is not a query-wide snapshot. `Wait` refreshes first and uses normal reader admission.
+- Incremental/maintenance writers drain normal cached handles before mutation. Rebuild staging P2 permits normal readers of the verified old published index; publication reacquires the exclusive barrier so active leases drain and no normal reader sees a partial directory swap. This is lock/admission-based visibility, not MVCC.
+- `ContextWorkspaceIndex.observation` captures the selected manifest generation and labels the read view (`published`, `updating`, or `refreshed`) at the retrieval boundary. A generation does not identify each incremental in-place state; item source hashes and ranges identify content evidence.
 
 ### 6.7 Crash/process lock semantics
 
@@ -313,6 +316,7 @@ This section preserves selected hard-won rationale so structural refactoring doe
 ### 9.2 Indexing, storage, and embeddings
 - Fresh builds stream source → extraction/embedding → native micro-batches instead of retaining all corpus rows in memory; incremental passes mutate active collections and reuse existing/vector data through verified M2 reconciliation (identity + content-addressed reuse), not unconditional re-embedding.
 - Reuse FP16 scratch buffers/row projections rather than allocate per row; same-pass embedding dedup is not persisted reuse authority. Reconcile reuse only with verified fragment identity/fingerprint; content-addressed reuse under a new fragment ID is a write, not read-only reuse.
+- Indexed ranking fetches serialized entity payloads to validate rank fields and fragment ownership, then keeps compact rank views and hydrates selected full entities. The `rank_payload_bytes_returned` counter measures canonical payload bytes transferred by the storage API, not physical disk I/O. No persisted projection/schema change is approved without equivalent-ranking and write-cost evidence.
 - Bound model batches/concurrency and prepare per-model-kind routes lazily and reuse them; keep cache/reuse under explicit model lease identity (endpoint/credential fingerprint/device/limit) rather than sharing incompatible runtimes.
 - Do not add a second staging/copy-on-write path to incremental mutation; only full build/rebuild stages generations. Preserve native bulk-streaming, generation guards, and cleanup/stale-completion protection rather than rewriting them as generic atomic snapshots.
 - Read-handle caching and writer-session borrowing are intentional performance/lifetime mechanisms (avoid repeated storage open/close and allow query refresh to share an active writer pass). Do not remove/merge them as "duplicate locks" without proving the cache/admission/lifetime invariant is preserved.
@@ -325,10 +329,11 @@ This section preserves selected hard-won rationale so structural refactoring doe
 - Flat is the default for new vector collections (ADR 0010); HNSW remains optional/readable and graph remains optional/experimental. Existing persisted schemas are not silently migrated or rebuilt. Reopening native algorithm research requires separate authorization/qualification, not a refactor side effect.
 
 ### 9.4 Retrieval, ranking, context/RAG
-- Shared indexed-search policy ranks the recalled entity pool centrally: normalized RRF plus bounded documented symbol/definition/path/file-diversity factors; unknown metadata neutral; no per-surface ranking implementation. Trace/explanation strings are built conditionally, not unconditionally on every query.
-- Rule ranking/replay uses the same scorer/policy for baseline/ablations rather than a parallel ranker. Do not add a second selection/rerank layer duplicating ranker position/coverage (historical RAG selector/reranker variants were measured as no-go/inconclusive; see `docs/rag/adr/0003-no-new-selection-layer.md`, `docs/rag/SELECTOR-BOTTLENECK-AUDIT-20261201.md`, `docs/rag/RESULTS-SUMMARY-20261129.md`).
-- Preserve single shared tokenization/normalization logic (`docs/rag/adr/0005-single-tokeniser.md`), deterministic sorted-prefix admission ledgers with exact counts (`docs/rag/adr/0007-admission-ledger-shape.md`), and no guessed source anchors for ambiguous names/paths (`docs/rag/adr/0006-no-guessing-anchors.md`). Experiment flags/gates for historical research are opt-in and must not silently change production defaults (`docs/rag/adr/0004-opt-in-flags-and-byte-gates.md`).
-- Context assembly uses explicit bounded selection/coverage/whole-fragment/truncation rules; avoid constructing duplicate candidate copies/explanation payloads beyond traced/selected output. RAG delivery experiments (delivery budget/selection) remain evidence for rationale, not automatic product defaults unless separately approved.
+- One entity-level indexed path fuses route ranks and applies the shared deterministic rule ranker. Discovery JSON rows are materialized only when the trace path is set and its sink opens. No `ZVEC_RAG_*` environment variable changes production ranking, rank limit or context selection.
+- Adaptive recall can repeat saturated routes at increasing depths because storage exposes top-k, not continuation cursors. Its constructed route plan now also supplies the RRF normalization, avoiding a second route/filter construction. An underfilled route is not skipped on later rounds: writer-borrowed reads can observe concurrent in-place commits, and the API does not establish a stable snapshot that would make exhaustion permanent.
+- Context ordering deduplicates entity candidates, prioritizes up to six primary-group coverage rows, then appends the remaining global order. It does not apply a global item/byte/token cutoff. Per-group and global `ContextItem` content remain duplicated in the public response for compatibility.
+- Verified evidence assembly has separate content/item output budgets and fixed request/source acquisition caps. It verifies source hash and coordinates, returning gaps for stale or capped items. A future globally budgeted context response or reference-only group schema requires an explicit API/transport version decision.
+- Historical parser/ranking/selector research under `docs/rag/` remains evidence. The removed runtime variants are not kept as duplicate production implementations.
 
 ### 9.5 Daemon execution model and observability
 - Scheduler/lane coalescing, watch debounce bounds, and job dedupe reduce duplicate work, but engine workspace locks remain cross-process writer truth. Do not alter execution model/spawn/blocking placement speculatively without measurements (`docs/execution-model-20261210.md`).
