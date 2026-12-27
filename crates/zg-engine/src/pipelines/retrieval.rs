@@ -431,6 +431,15 @@ async fn search_and_acquire(
             });
             break;
         }
+        if direct
+            && entries
+                .iter()
+                .find(|entry| entry.subject == subject && entry.role == NeedRole::Focal)
+                .and_then(|entry| entry.anchor.as_deref())
+                .is_some_and(|anchor| !context_item_matches_anchor(&item, anchor))
+        {
+            continue;
+        }
         if !path_in_scope(&item.relative_path, &request.scope) {
             state.gaps.push(RetrievalGap {
                 subject: Some(query.to_owned()),
@@ -550,6 +559,13 @@ fn roles_for_checked_evidence(
     {
         roles.push(NeedRole::Qualification);
     }
+    if proposed_role == NeedRole::Focal
+        && entries
+            .iter()
+            .any(|entry| entry.subject == subject && entry.role == NeedRole::Alternative)
+    {
+        roles.push(NeedRole::Alternative);
+    }
     roles
 }
 
@@ -624,6 +640,32 @@ fn context_options(
         filter,
         allow_remote,
         ..ContextOptions::default()
+    }
+}
+
+fn context_item_matches_anchor(item: &ContextItem, anchor: &str) -> bool {
+    let anchor = anchor.to_ascii_lowercase();
+    let matches = |value: &str| contains_phrase(&value.to_ascii_lowercase(), &anchor);
+    if matches(&item.content) {
+        return true;
+    }
+    match item.metadata.as_ref() {
+        Some(crate::domain::EntityMetadata::Code(metadata)) => [
+            metadata.symbol_name.as_deref(),
+            metadata.scope.as_deref(),
+            metadata.signature.as_deref(),
+            metadata.documentation.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(matches),
+        Some(crate::domain::EntityMetadata::Markdown(metadata)) => {
+            [metadata.heading.as_deref(), metadata.scope.as_deref()]
+                .into_iter()
+                .flatten()
+                .any(matches)
+        }
+        None => false,
     }
 }
 

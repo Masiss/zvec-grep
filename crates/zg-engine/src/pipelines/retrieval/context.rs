@@ -129,6 +129,34 @@ pub(super) fn build_result(
         }
     }
 
+    let alternative_subjects = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::Alternative)
+        .map(|entry| entry.subject)
+        .collect::<HashSet<_>>();
+    if !alternative_subjects.is_empty() {
+        let alternative_candidates = selected_ids
+            .iter()
+            .filter(|(candidate_index, _)| {
+                candidates[*candidate_index]
+                    .roles
+                    .contains(&NeedRole::Alternative)
+            })
+            .collect::<Vec<_>>();
+        let each_subject_has_a_side = alternative_subjects.iter().all(|subject| {
+            alternative_candidates
+                .iter()
+                .any(|(candidate_index, _)| candidates[*candidate_index].subject == *subject)
+        });
+        if alternative_candidates.len() < 2 || !each_subject_has_a_side {
+            gaps.push(RetrievalGap {
+                subject: request.action.need_text().map(str::to_owned),
+                reason: RetrievalGapReason::OmittedSupport,
+                detail: "comparison requires at least two checked alternatives, one for each requested subject".into(),
+            });
+        }
+    }
+
     if passages.is_empty() && gaps.is_empty() {
         gaps.push(RetrievalGap {
             subject: request.action.need_text().map(str::to_owned),
@@ -366,7 +394,8 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
             continue;
         };
         let existing = merged.iter().position(|item| {
-            item.evidence.relative_path == candidate.evidence.relative_path
+            item.subject == candidate.subject
+                && item.evidence.relative_path == candidate.evidence.relative_path
                 && item.evidence.source_sha256 == candidate.evidence.source_sha256
                 && offsets(&item.evidence.range).is_some_and(|(left, right)| {
                     (left == start && right == end) || (left <= start && right >= end)
@@ -384,7 +413,8 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
             continue;
         }
         let contained = merged.iter().position(|item| {
-            item.evidence.relative_path == candidate.evidence.relative_path
+            item.subject == candidate.subject
+                && item.evidence.relative_path == candidate.evidence.relative_path
                 && item.evidence.source_sha256 == candidate.evidence.source_sha256
                 && offsets(&item.evidence.range)
                     .is_some_and(|(left, right)| left >= start && right <= end)
@@ -493,6 +523,64 @@ mod tests {
             test_candidate(0, NeedRole::RelatedSupport, "extra", false, 2),
         ];
         assert_eq!(select_candidates(&candidates, &entries, limits), vec![0, 1]);
+    }
+
+    #[test]
+    fn comparison_with_one_checked_side_is_explicitly_partial() {
+        let need = crate::api::retrieval::RetrievalNeed {
+            original: "Compare the current and legacy rule".into(),
+            anchors: vec!["current".into(), "legacy".into()],
+            emphasis: Vec::new(),
+        };
+        let request = RetrievalRequest {
+            root: "/workspace".into(),
+            scope: crate::api::retrieval::RetrievalScope::default(),
+            action: crate::api::retrieval::RetrievalAction::Discover { need },
+            limits: RetrievalLimits::default(),
+            routes: vec![crate::api::context::options::ContextRouteMode::Fts],
+            refresh: None,
+            allow_remote: false,
+        };
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: Some("current".into()),
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Alternative,
+                anchor: Some("current".into()),
+                priority: 60,
+            },
+            NeedEntry {
+                subject: 1,
+                role: NeedRole::Focal,
+                anchor: Some("legacy".into()),
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 1,
+                role: NeedRole::Alternative,
+                anchor: Some("legacy".into()),
+                priority: 60,
+            },
+        ];
+        let mut current = test_candidate(0, NeedRole::Focal, "current rule", true, 0);
+        current.roles.push(NeedRole::Alternative);
+        let state = super::super::RequestState {
+            candidates: vec![current],
+            ..super::super::RequestState::default()
+        };
+        let result = build_result(&request, &request.root, &entries, state);
+        assert_eq!(result.status, RetrievalStatus::Partial);
+        assert!(
+            result
+                .gaps
+                .iter()
+                .any(|gap| gap.detail.contains("at least two checked alternatives"))
+        );
     }
 
     #[test]

@@ -240,7 +240,7 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     fs::write(
         root.join("docs/release.md"),
         concat!(
-            "# Release procedure\n",
+            "# Current release procedure\n",
             "## Validation\n",
             "Publish after every required validation passes.\n",
             "## Stop conditions\n",
@@ -248,6 +248,14 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         ),
     )
     .expect("write Markdown fixture");
+    fs::write(
+        root.join("docs/legacy-release.md"),
+        concat!(
+            "# Legacy release procedure\n",
+            "A manual package signature check is required before publication.\n",
+        ),
+    )
+    .expect("write independent legacy release fixture");
 
     let engine = ZvecGrep::new();
     let indexed = engine
@@ -375,6 +383,44 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         "Markdown must use the same checked source contract: {markdown:?}"
     );
     assert!(markdown.usage.evidence.source_bytes_read > 0);
+
+    let comparison = engine
+        .retrieve(request(
+            root,
+            RetrievalAction::Discover {
+                need: RetrievalNeed {
+                    original: "Compare current release with the legacy release".into(),
+                    anchors: vec!["current release".into(), "legacy release".into()],
+                    emphasis: Vec::new(),
+                },
+            },
+        ))
+        .await
+        .expect("compare two caller-selected Markdown sources");
+    assert_eq!(
+        comparison.status,
+        crate::api::retrieval::RetrievalStatus::Complete,
+        "both independent alternative witnesses should be selected: {comparison:?}"
+    );
+    assert_eq!(comparison.groups.len(), 2);
+    assert!(
+        comparison
+            .groups
+            .iter()
+            .all(|group| group.alternatives.len() == 1)
+    );
+    assert!(
+        comparison
+            .passages
+            .iter()
+            .any(|passage| passage.evidence.relative_path == Path::new("docs/legacy-release.md"))
+    );
+    assert!(
+        comparison
+            .passages
+            .iter()
+            .any(|passage| passage.evidence.relative_path == Path::new("docs/release.md"))
+    );
 
     fs::write(
         root.join("src/TenantQuota.cs"),
