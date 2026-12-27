@@ -2,7 +2,9 @@
 
 Date: 2026-12-27
 
-Verdict: **NOT READY TO MERGE**
+Qualification verdict: **NOT READY FOR RELEASE**
+
+Owner decision (2026-12-27): **ACCEPTED DEVELOPMENT BASELINE; LOCAL MAIN MERGE AUTHORIZED**
 
 Implementation candidate: `f20d7b5502716e0d659131e400902e2ac20090a7`
 
@@ -126,11 +128,17 @@ Stage 3's cache-lock descendant and competing-admission regressions pass on Linu
 | Persisted compatibility and production corpus diversity | **PASS only for Stage 3 tested fixtures; broader coverage OPEN** | Synthetic current Flat and selected historical HNSW checks remain valid. This does not qualify every historical layout or corpus shape. |
 | Ignored-test inventory | **Unchanged from Stage 3** | No ignored tests were bulk-enabled. Existing environment-specific tests and gaps remain in the Stage 2 appendix and Stage 3 report; Stage 3.1 changed no implementation. |
 
+## Owner decision and core-scope closeout
+
+The owner accepts implementation candidate f20d7b5502716e0d659131e400902e2ac20090a7 as the development baseline and authorizes its local merge into main. This is a development integration decision, not a qualification PASS or release-readiness decision.
+
+Stage 1–3 development-core work is closed at this baseline. The actual qualification matrix above remains unchanged: performance attribution/resource trade-offs are unresolved, Windows Job Object lifecycle is unqualified, and the broader persisted-index/platform/corpus limits remain open. These items move to the [release qualification backlog](../release/CORE-QUALIFICATION-BACKLOG.md). F4/RAG remains outside this mission.
+
 ## Final decision and retained receipts
 
-Stage 3.1 remains **NOT READY TO MERGE**. Two merge-relevant qualifications remain open: the global performance evidence does not distinguish contamination from a candidate-specific incremental regression, and the Windows native-cache Job Object lifecycle has no runtime evidence. Acceptance criteria were not lowered.
+The owner authorizes merging this development baseline into main. The qualification verdict remains **NOT READY FOR RELEASE**: global performance/resource evidence is unresolved and the Windows native-cache Job Object lifecycle has no runtime evidence. Acceptance criteria were not lowered.
 
-The Stage 3 report retains the original qualification and finding evidence. Stage 3.1 raw scripts, JSON rows, command outputs, timing reports, server logs, runtime maps and model/index manifests are retained under:
+The Stage 3 report retains the original qualification and finding evidence. Stage 3.1 raw scripts, JSON rows, command outputs, timing reports, server logs, runtime maps and model/index manifests remain in the preserved research worktree at /home/masis/src/zvec-grep-perf-open-20261220 under:
 
 - `.research/bottleneck-core-optimization/receipts/stage3-1-final-qualification-20261227/`
 - `.tmp/stage3-1-cold-isolated-20261227/`
