@@ -91,8 +91,30 @@ change. The source audit's standalone primitive output is preserved in
   unknown cause. No artifact identity or reproducible case was available to
   attribute it to this candidate, so it is not classified as a candidate
   defect.
-- A previously collected `index_corruption_recovery` integration-test attempt
-  in the research worktree ended in SIGSEGV after native storage logged an
-  invalid zero-byte scalar file. It was not part of F01/F02 and was not
-  reproduced in this focused remediation; it remains unresolved rather than
-  being treated as evidence for either finding.
+
+## SIGSEGV follow-up on current `main`
+
+The prior failure receipt is
+`/home/masis/.cache/zvec-grep/stage3-core-20261227/index-corruption-0124-sdk.log`
+(SHA-256 `3f0959ff59862a48dc079f7b35a55f43d89ee0af21d2da2e2b5e54ec36bb5604`).
+It records `exit_code=-11` for
+`damaged_files_table_is_detected_before_it_is_used` after native storage
+reported the truncated `files/0/scalar.0.ipc`. That run used the research
+worktree SDK at
+`/home/masis/src/zvec-grep-perf-open-20261220/.tmp/build/round71-native-0124-sdk/libzvec_c_api.so`,
+SHA-256 `49c382f09a81b04300569d7f1d33c9b4e98bccdc47a9ac19325cebdd4e24d7fd`.
+
+At `bfb8c8254e1078cb1a3e8a5c965e562ead1813be`, the same single test passed
+1/1 with the verified candidate SDK
+`/home/masis/.cache/zvec-grep/perf-research-20261220/target/release/libzvec_c_api.so`,
+SHA-256 `e83c1438d75ba64bae4bb53755411d95a34caab1c0eba51515403db160a70152`.
+`ldd`, with the test's `LD_LIBRARY_PATH`, resolved `libzvec_c_api.so` to that
+exact path. Native storage still logged the expected invalid zero-byte IPC
+file while the recovery assertion passed; no SIGSEGV occurred.
+
+This failure does not reproduce under the current source and verified SDK.
+The old and current SDK hashes differ, so the old receipt is not comparable to
+the requested artifact. The available evidence does not establish that the
+SDK difference caused the old crash; one prior failure receipt and one
+current passing run cannot identify its exact root cause. No implementation
+change was made for this observation, and no further retries were run.
