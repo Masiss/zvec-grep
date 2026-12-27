@@ -2,7 +2,7 @@
 
 Date opened: 2026-12-27
 
-Status: **OPEN for release qualification.** The owner accepted implementation candidate f20d7b5502716e0d659131e400902e2ac20090a7 as the development baseline and authorized its local merge to main. That decision does not change any PASS, PARTIAL, OPEN, or NOT QUALIFIED result in the Stage 3 reports.
+Status: **OPEN for release qualification.** The owner accepted final candidate `7004015efa3fe5e8368526106f32f120ac8e5f29` as the development baseline; it is merged into local `main`. The integrated verification pass does not change any PASS, PARTIAL, OPEN, or NOT QUALIFIED result in the Stage 3 reports, which qualify earlier source/artifact identities.
 
 ## Release gates carried forward
 
@@ -17,8 +17,9 @@ Status: **OPEN for release qualification.** The owner accepted implementation ca
 
 ## Accepted development baseline
 
-- Source candidate: f20d7b5502716e0d659131e400902e2ac20090a7.
+- Final source candidate: `7004015efa3fe5e8368526106f32f120ac8e5f29` (local `main`, development baseline).
+- Stage 3 source candidate: `f20d7b5502716e0d659131e400902e2ac20090a7` (historical qualification identity; not the final architecture candidate).
 - Stage 3.1 qualification checkpoint before owner closeout: 4738ec77e6123aeda64a309232e6cd5d77f67af8.
-- The owner-authorized development merge does not close these release gates or alter their evidence labels.
+- The final candidate passed the canonical local integrated checks, but no performance or platform qualification was run for it. The development merge does not close these release gates or alter their evidence labels.
 
 The full evidence and finding disposition remain in [Stage 3.1 final qualification](../audits/stage-3.1-final-qualification-20261227.md), the [Stage 3 report](../audits/stage-3-core-qualification-20261227.md), and [PERFORMANCE.md](../../PERFORMANCE.md). No RAG work is part of this backlog entry.

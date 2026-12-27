@@ -6,11 +6,18 @@ Reviewed baseline: `9041db6f56c2866f66b4dedd398c4937ccf16339`
 
 This durable record condenses the supplied assessment and records source-checked dispositions. The original assessment prose remains in the owner prompt; this is the canonical findings ledger, not a second product specification.
 
+## Final development-baseline closeout (2026-12-27)
+
+- Owner-approved source candidate `7004015efa3fe5e8368526106f32f120ac8e5f29` was fast-forwarded into local `main`; this closeout adds documentation only after that source commit.
+- The core enters maintenance mode. RAG research may proceed on the existing retrieval/evidence primitives; do not reopen a core architecture campaign for deferred hypotheses without a concrete product decision.
+- Carry F02 rank-payload projection, F03 recall/candidate-economics policy, F04 global context budget/API shape, and F06 updating-view consistency to the RAG foundation work, listed below. The dated `docs/rag/` design notes remain research evidence rather than a current implementation plan. Carry broad performance attribution, Windows native-lock behavior, platform/index breadth, and long-duration resource behavior to the [release qualification backlog](../release/CORE-QUALIFICATION-BACKLOG.md).
+- This closeout is a development-baseline merge only. The candidate is **not production-qualified**.
+
 ## Assessment summary
 
 The assessment's principal recommendation is accepted: retain the engine-centered modular monolith, native zvec/Proxima, Flat default, direct lexical path, code-outline integration, typed engine boundary and current staged-rebuild/incremental-recovery split. The core work is to remove proven hot-path/research work, state actual read/evidence guarantees, and avoid a storage migration without comparative evidence.
 
-The source review confirms no core answer-generation operation, no globally byte/token-bounded context response, and no query-wide immutable snapshot guarantee on the writer-borrowing path. Verified evidence is a separate primitive with explicit output and source-acquisition limits. No benchmark, native SDK build, model load, index mutation or release qualification was performed for this reconciliation.
+The source review confirms no core answer-generation operation, no globally byte/token-bounded context response, and no query-wide immutable snapshot guarantee on the writer-borrowing path. Verified evidence is a separate primitive with explicit output and source-acquisition limits. The reconciliation did not benchmark or change a canonical index. Final verification used test-owned scratch workspaces and did not load a real model or qualify a release.
 
 ## Findings ledger
 
@@ -38,22 +45,34 @@ The source review confirms no core answer-generation operation, no globally byte
 - Left public context group contents intact. A new group-reference schema and global context byte budget require a versioning decision.
 - Left rank storage, adaptive recall depth/fusion, native patch behavior, freshness sidecars and trust records unchanged.
 
+## RAG carry-forward
+
+These are bounded research questions for the RAG foundation, not authorization to reopen a general core optimization campaign:
+
+- **F02:** establish actual bytes fetched and decode work per useful result; prototype a compact ranking projection only if measurements justify persisted-format and write-cost changes.
+- **F03:** compare repeated recall and route economics under updating-view semantics; preserve exact-anchor retrieval, filters, deterministic ranking, and candidate evidence.
+- **F04:** define a versioned global context budget and evidence ownership only when agent-facing requirements need them. Current search/context responses do not promise a global item, byte, or token cap.
+- **F06:** decide what guarantees agent-facing RAG needs while an incremental writer is active. Current provenance identifies an `updating` read view but does not claim a query-wide immutable snapshot.
+
+The core is in maintenance mode while this work proceeds. Keep these questions in the existing assessment ledger and the RAG foundation sequence in `PLAN.md`; the older `docs/rag/implementation-plan.md` is dated project knowledge, not a current task backlog.
+
 ## Verification and measurement
 
-- `cargo fmt --all --check`: passed after the final source/doc pass. `git diff --check`: passed.
-- `cargo test --offline -p zg-engine --lib`: blocked before compilation by missing local `libzvec_c_api`; SDK download/source clone failed because network DNS is unavailable. No native SDK was built or substituted.
-- `DOCS_RS=1 cargo check --offline -p zg-engine --all-targets`: blocked in the pinned `llama-cpp-sys-2` build script when it tried to write its runtime cache beneath the read-only home directory. This did not establish a source compilation result.
-- No benchmark was run. Performance/resource deltas are therefore **not measured**. New regression tests exist but are not reported as passing.
-- The checked-in pinned SDK under `native/prebuilt` supplies ONNX Runtime only, not the exact current patched zvec stack. Older cached zvec artifacts were not used for qualification.
+- `bash scripts/check.sh`: **PASS** on the final committed candidate. It ran formatting, all package checks, workspace clippy, the serial Rust workspace suite, Cargo metadata and npm tests.
+- Rust workspace: **1,678 passed, 0 failed, 39 ignored**. The ignored cases retain their documented real-model, manual-probe, or pinned-native concurrency reasons. npm suite: **156 passed, 0 failed, 2 skipped**.
+- Focused checks: `zg-engine --lib` **916 passed, 0 failed, 33 ignored**; `concurrent_queries` **8/8**; `freshness_probe` **2/2**; research switch guard **2/2**. Disabled/enabled trace behavior, update read-view provenance, evidence budgets, API/CLI/MCP serialization and research-runner refusal are covered by these suites.
+- Clippy exited successfully with the repository's existing non-blocking pedantic warning backlog. No unused-import warning remains in the changed retrieval modules.
+- Patched zvec SDK was reused at `/home/masis/.cache/zvec-grep/perf-research-20261220/target/release/libzvec_c_api.so`, SHA-256 `e83c1438d75ba64bae4bb53755411d95a34caab1c0eba51515403db160a70152`; `native/verify.sh` passed and `LD_DEBUG` confirmed that exact file was loaded by a native storage test. ORT 1.21.0, SHA-256 `3c8181b339025dd18899916357e74290029722e1d5a5778b4071a733f813420d`, was loaded from the same pinned cache path.
+- The hash-verified llama CPU `common` bundle (`zvec-0.1.154-cpu-r2`, manifest SHA-256 `c21ad7af887420e61a414d9989608287ffcaed2467e8f7242f7dd7a7033ddbc3`) was reused where feature-compatible. The featureless `zg-llama-native` build had no matching prebuilt; its CPU variant was built in the task-local `.tmp` target from the already cached pinned source revision `5f55650a78f92aff4d48d671423e888fac0469ff` with offline mode. No zvec SDK rebuild, dependency download, installed-runtime change or real-model load occurred.
+- No performance benchmark was run. Performance/resource deltas remain **not measured**; this verification does not qualify a release.
 
 ## Working tree and Git state
 
-- Task branch: `codex/core-architecture-reconciliation-20261227`, based on the stated baseline.
-- The repository's registered worktrees are the main path, now on the task branch, and the existing performance research worktree. No registered RAG worktree was present. The performance worktree was not edited.
-- Owner changes to `AGENTS.md` and untracked `AGENTS.md.bak` were preserved. The current short guidance received a concise authority/risk section; the backup remains untracked and unchanged.
-- Initial temporary-worktree removal detached its Git metadata but left a non-empty unregistered directory at `/tmp/zvec-grep-core-architecture-reconciliation`. It was not cleaned because it contained `target`/Serena state whose ownership was uncertain.
-- Commit hashes and final branch/worktree status are recorded in the mission completion report after commits.
+- Local `main` was fast-forwarded from `9041db6f56c2866f66b4dedd398c4937ccf16339` to source candidate `7004015efa3fe5e8368526106f32f120ac8e5f29`; this closeout is a documentation-only descendant. The candidate branch remains preserved. No push occurred.
+- The existing performance research worktree remains at `a90460fec94b55b00ebee70b6673d924dcadc6a4`; no registered RAG worktree exists. The performance worktree was not edited.
+- Owner changes to `AGENTS.md` and untracked `AGENTS.md.bak` remain unstaged and unchanged.
+- The pre-existing non-empty, unregistered `/tmp/zvec-grep-core-architecture-reconciliation` directory remains untouched. The task verification target and logs are kept under the ignored repository `.tmp/verify-core-architecture-6d308840-20261227/` directory.
 
 ## RAG readiness
 
-The core now presents a clearer retrieval/evidence boundary and no longer carries production selector experiments. It is ready for foundational agent-facing evidence work, but not for a claim of globally budgeted context or immutable query snapshots on the updating view. The external agent retains reasoning, query reformulation, investigation loops and generation. No graph, generation runtime or backend migration is required to begin that work.
+The core now presents a clearer retrieval/evidence boundary and no longer carries production selector experiments. It is ready for foundational agent-facing evidence work, but not for a claim of globally budgeted context or immutable query snapshots on the updating view. The external agent retains reasoning, query reformulation, investigation loops and generation. No graph, generation runtime or backend migration is required to begin that work. The core remains in maintenance mode while the RAG carry-forward questions above and release gates in the linked backlog are addressed.
