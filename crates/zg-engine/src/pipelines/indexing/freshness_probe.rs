@@ -15,7 +15,7 @@
 //! immediately walking the same tree again. The later writer-side index
 //! preflight still rechecks under its own lock.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
@@ -27,7 +27,7 @@ use crate::{
     utils::sha256_hex,
 };
 
-const SIDECAR_VERSION: u32 = 1;
+const SIDECAR_VERSION: u32 = 2;
 const SIDECAR_FILE: &str = "freshness.json";
 
 /// What one published generation knows about the tree it indexed.
@@ -100,19 +100,48 @@ fn digest_of(files: Vec<DiscoveredFile>) -> TreeDigest {
 pub(crate) fn digest_of_slice(files: &[DiscoveredFile]) -> TreeDigest {
     let mut sorted: Vec<&DiscoveredFile> = files.iter().collect();
     sorted.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
-    let mut canonical = String::with_capacity(sorted.len() * 48);
+    let mut canonical = Vec::new();
+    canonical.extend_from_slice(b"zvec-grep/freshness-digest/v2\0");
+    canonical.extend_from_slice(&(sorted.len() as u64).to_le_bytes());
     for file in sorted {
-        canonical.push_str(&file.relative_path.display().to_string());
-        canonical.push('\0');
-        canonical.push_str(&file.size_bytes.to_string());
-        canonical.push('\0');
-        canonical.push_str(&file.modified_epoch_ms.unwrap_or_default().to_string());
-        canonical.push('\n');
+        let path = path_identity_bytes(&file.relative_path);
+        canonical.extend_from_slice(&(path.len() as u64).to_le_bytes());
+        canonical.extend_from_slice(&path);
+        canonical.extend_from_slice(&file.size_bytes.to_le_bytes());
+        match file.modified_epoch_ms {
+            Some(modified_epoch_ms) => {
+                canonical.push(1);
+                canonical.extend_from_slice(&modified_epoch_ms.to_le_bytes());
+            }
+            None => canonical.push(0),
+        }
     }
     TreeDigest {
         file_count: files.len(),
-        digest: sha256_hex(canonical.as_bytes()),
+        digest: sha256_hex(&canonical),
     }
+}
+
+#[cfg(unix)]
+fn path_identity_bytes(path: &Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+
+    path.as_os_str().as_bytes().to_vec()
+}
+
+#[cfg(windows)]
+fn path_identity_bytes(path: &Path) -> Vec<u8> {
+    use std::os::windows::ffi::OsStrExt;
+
+    path.as_os_str()
+        .encode_wide()
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
+
+#[cfg(not(any(unix, windows)))]
+fn path_identity_bytes(path: &Path) -> Vec<u8> {
+    path.as_os_str().as_encoded_bytes().to_vec()
 }
 
 fn scan_fingerprint(workspace: &Workspace) -> String {
@@ -207,9 +236,13 @@ mod tests {
     use std::path::PathBuf;
 
     fn discovered(path: &str, size: u64, modified: Option<u64>) -> DiscoveredFile {
+        discovered_path(PathBuf::from(path), size, modified)
+    }
+
+    fn discovered_path(relative_path: PathBuf, size: u64, modified: Option<u64>) -> DiscoveredFile {
         DiscoveredFile {
             root: PathBuf::from("/w"),
-            relative_path: PathBuf::from(path),
+            relative_path,
             size_bytes: size,
             modified_epoch_ms: modified,
             source_fingerprint: String::new(),
@@ -251,7 +284,24 @@ mod tests {
         // one must not silently compare equal to a sidecar that has one.
         let with_none = digest_of(vec![discovered("a.rs", 10, None)]);
         let with_zero = digest_of(vec![discovered("a.rs", 10, Some(0))]);
-        assert_eq!(with_none, with_zero);
+        assert_ne!(with_none, with_zero);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn digest_preserves_non_utf8_path_identity() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let raw_path = PathBuf::from(std::ffi::OsString::from_vec(b"src/\xff.rs".to_vec()));
+        let replacement_path = PathBuf::from("src/�.rs");
+        assert_eq!(
+            raw_path.display().to_string(),
+            replacement_path.display().to_string()
+        );
+        assert_ne!(
+            digest_of(vec![discovered_path(raw_path, 10, Some(42))]),
+            digest_of(vec![discovered_path(replacement_path, 10, Some(42))])
+        );
     }
 
     #[test]
@@ -286,6 +336,23 @@ mod tests {
             digest: String::new(),
         };
         let bytes = serde_json::to_vec(&foreign).expect("encode");
+        crate::utils::atomic_write(&sidecar_path(&layout), &bytes).expect("write");
+        assert_eq!(read(&layout), None);
+    }
+
+    #[test]
+    fn a_v1_sidecar_is_invalidated() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let layout = WorkspaceLayout::new(directory.path().to_path_buf()).expect("layout");
+        let legacy = FreshnessSidecar {
+            version: 1,
+            storage_generation: Some("gen-1".to_owned()),
+            updated_time: 42,
+            scan_fingerprint: "fp".to_owned(),
+            file_count: 3,
+            digest: "abc".to_owned(),
+        };
+        let bytes = serde_json::to_vec(&legacy).expect("encode");
         crate::utils::atomic_write(&sidecar_path(&layout), &bytes).expect("write");
         assert_eq!(read(&layout), None);
     }
