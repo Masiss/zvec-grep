@@ -6,7 +6,7 @@ Change control: product-level behavior changes require updating this document. U
 
 ## 1. Product identity and purpose
 
-ZVEC-GREP is a **local-first, Rust-native workspace retrieval engine and command-line/agent interface**. It helps developers and coding agents find, inspect, and assemble relevant evidence from a local project workspace.
+ZVEC-GREP is a **lightweight, local-first, Rust-native engine for generic intelligent information retrieval and context**. It helps people, applications and agents find, connect and verify information in a workspace. Code is the first development domain. Supported text, documents, configuration and data can coexist in the same workspace. Retrieval and structural support depend on format and operation.
 
 It is an independent product, not a distribution or adaptation of the upstream `zvec-grep` project. Upstream material is provenance/context only, not current product authority. The product is implemented in Rust, runs on developer machines and CI hosts, and keeps workspace content and index storage under user control.
 
@@ -32,10 +32,10 @@ Feature availability and qualification are separate axes. A feature can be CURRE
 
 ## 2. Users and operating contexts
 
-Primary users:
+People, applications and agents work within the same workspace boundaries.
 
-- Developers searching and navigating a code workspace from a terminal.
-- Coding agents and assistant hosts retrieving workspace context through MCP or the local daemon.
+- People searching local material, including developers navigating code from a terminal.
+- Agents and assistant hosts retrieving workspace context through MCP or the local daemon.
 - Rust applications embedding `zg-engine` directly.
 - Package and CI operators building, testing, and qualifying local native artifacts.
 
@@ -52,7 +52,7 @@ The product does not require a hosted service, a specific editor, or an always-r
 
 ### 3.1 Direct lexical search
 
-The direct lexical path returns source-code matches using native lexical search behavior and does not depend on the persistent index or on embedding models. It supports:
+The direct lexical path returns text matches using native lexical search behavior and does not depend on the persistent index or on embedding models. It supports:
 
 - regex-style content search over workspace files with include/exclude and file-type rules;
 - surrounding line context, match previews, source locations, and machine-readable output;
@@ -83,11 +83,17 @@ The separate verified-evidence API validates source hashes and byte ranges and b
 
 ### 3.4 RAG
 
-ZG currently provides retrieval, structural facts, context ranking, source identity and verified evidence assembly. It does not provide a production answer-generation operation. Reasoning, query reformulation, multi-step investigation, orchestration and answer generation belong to an external coding agent. “RAG” in this repository describes a retrieval/evidence integration boundary and research history, not an implemented core generation runtime.
+**CURRENT.** Core provides the retrieval, structural facts, context ordering and separate evidence checks described above. Core is complete for this development campaign and remains in maintenance. [Release and performance qualification](PERFORMANCE.md) remain separate. ZG has no answer-generation operation.
+
+**TARGET.** For supported information needs, ZG proactively chooses and combines retrieval operations, follows relevant structure and relationships, acquires complementary material and delivers compact, bounded, source-grounded context. It distinguishes observations, supported relationships, candidates and gaps. Callers can inspect, verify, refine and extend evidence across turns. They own task planning, hypotheses, semantic judgment, final answers and actions. Ordinary supported inquiries should benefit from engine intelligence on the initial request.
+
+Judge value by better grounded task outcomes at comparable total cost or materially less total work at comparable quality. Compare with ripgrep and native reads, existing ZG and, for overlapping document workloads, a qualified Docling-based retrieval stack. Preserve low-friction exact search. Generic qualification requires demonstrated reuse beyond code. See the [retrieval contract](docs/specifications/subsystems/retrieval-context-rag.md) and [owner direction](docs/rag/RAG-PRODUCT.md).
 
 ### 3.5 Code outline and structural metadata
 
-For supported languages, the engine integrates the production `code-outline` parser frontend and persists declaration metadata (symbol type, name, scope, signature, documentation, visibility, language). Supported languages are C, C++, C#, Go, Java, JavaScript, Python, Rust, and TypeScript. Code-outline is an extraction/metadata capability; experimental parser decomposition and alternative semantic parsers are not product capabilities. Unsupported or unparseable files remain searchable as text where their file format permits it.
+**TARGET.** Code-outline and parser intelligence evolve independently, with ambitions beyond conventional LSP capabilities where useful. RAG consumes available structural facts within their stated authority.
+
+**CURRENT.** For supported languages, the engine integrates the production `code-outline` parser frontend and persists declaration metadata (symbol type, name, scope, signature, documentation, visibility, language). Supported languages are C, C++, C#, Go, Java, JavaScript, Python, Rust, and TypeScript. Code-outline is an extraction/metadata capability; experimental parser decomposition and alternative semantic parsers are not product capabilities. Unsupported or unparseable files remain searchable as text where their file format permits it.
 
 ### 3.6 Interfaces
 
@@ -117,7 +123,7 @@ Public CLI/MCP behavior, persisted index version handling, daemon framing/protoc
 | Indexed lexical, semantic and hybrid retrieval | **CURRENT** | Semantic behavior depends on a compatible index/model route; missing optional capability is explicit, never fabricated. Evidence: [`indexed_search/pipeline/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/pipeline/tests.rs), [`fts_query.rs`](crates/zg-engine/tests/fts_query.rs). |
 | Structural/code-outline retrieval | **CURRENT** for supported languages | Unsupported or unparseable files remain text-searchable where their format permits; parser support is not universal. Evidence: [`outline/tests.rs`](crates/zg-engine/src/extraction/code/outline/tests.rs), [`csharp_coverage.rs`](crates/zg-engine/tests/csharp_coverage.rs). |
 | Context retrieval and verified evidence assembly | **CURRENT**, with distinct bounds | Context search has per-group limits and deterministic global ordering but no global content-byte/token budget. `api::evidence::assemble` bounds items, content bytes, request count, unique source count and source bytes, returning explicit gaps. Evidence: [`indexed_search/context/tests.rs`](crates/zg-engine/src/pipelines/indexed_search/context/tests.rs), [`api/evidence.rs`](crates/zg-engine/src/api/evidence.rs). |
-| Answer generation | **NOT PROVIDED by the core** | External coding agents own reasoning and answer generation. Model runtimes in the current core serve embedding operations. |
+| Answer generation | **NOT PROVIDED by the core** | Callers own semantic judgment and answer generation. Model runtimes in the current core serve embedding operations. |
 | CLI, daemon, MCP and typed Rust API | **CURRENT** | Adapters preserve engine semantics and protocol/authorization boundaries. Evidence: [`mcp_parity.rs`](crates/zg/tests/server_lifecycle/mcp_parity.rs), [`server_lifecycle.rs`](crates/zg/tests/server_lifecycle.rs). |
 | Latest native write candidate as a complete product | **NOT QUALIFIED** | Component evidence exists, but global E2E performance qualification and a global cost floor do not. See [`PERFORMANCE.md`](PERFORMANCE.md). |
 | Any explicit target-only behavior | **TARGET only if named by a detailed contract** | This overview does not promote dated proposals or research hypotheses into product promises. Check the owning subsystem spec and the historical [`alignment-plan.md`](docs/specifications/alignment-plan.md) provenance. |
@@ -204,6 +210,8 @@ Current normative knowledge is in:
 5. [`PERFORMANCE.md`](PERFORMANCE.md) — measured costs, accepted/rejected hypotheses and qualification limits.
 6. `docs/specifications/` — detailed subsystem, contract, native, verification and alignment specifications.
 7. `docs/decisions/` — product-wide architecture decision records.
+
+For RAG, the [owner direction](docs/rag/RAG-PRODUCT.md) supplies the detailed product goals behind §3.4 and the [roadmap](docs/rag/RAG-ROADMAP.md) orders intended outcomes. This overview and the [subsystem specification](docs/specifications/subsystems/retrieval-context-rag.md) record the canonical TARGET. Proposals require review before adoption. Source and tests establish CURRENT behavior.
 
 Our accumulated technical design/research/benchmark/decision records are **project knowledge** (`docs/rag/`, `docs/refactor/`, `docs/release/`, `docs/archive/v1/`, `docs/archive/workspace-history/`, dated reports, `research/`, project benchmark suites/evidence, native rationale). They are inherited by and cited by canonical specifications; they are not automatically obsolete merely because dated, though individual proposals/statuses/paths may be superseded. Their rationale, constraints, measurements, and rejected approaches remain evidence.
 

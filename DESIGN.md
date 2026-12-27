@@ -19,7 +19,7 @@ A green unit or crate test does not by itself qualify a package, native SDK, mod
 
 ZVEC-GREP is one local-first retrieval engine with multiple adapters. A user can search source text directly, or maintain a workspace index for lexical, semantic, structural and context retrieval. The CLI, local daemon, MCP transport and embedded Rust API should express the same engine semantics; they differ in input/output, process lifetime, progress and authorization, not in ranking or storage policy.
 
-Core retrieval answers **which existing workspace evidence is relevant and where it came from**. Context retrieval ranks and groups addressable candidates. The separate verified-evidence API checks source identity and bounds its output and acquisition. The current context response has no global content-byte/token budget. Answer generation and multi-step orchestration are external-agent responsibilities.
+Core retrieval answers **which existing workspace evidence is relevant and where it came from**. Context retrieval ranks and groups addressable candidates. The separate verified-evidence API checks source identity and bounds its output and acquisition. The current context response has no global content-byte/token budget. Callers direct the task, interpret evidence and produce answers. The engine orchestrates retrieval within a request.
 
 ## 3. Interaction surfaces
 
@@ -46,7 +46,9 @@ The CLI joins positional words into one hybrid query. Explicit `--hybrid`, `--ft
 
 ### Context and external-agent boundary
 
-Context retrieval returns addressable candidates with source coordinates. `limit` applies per query group; global ordering gives primary groups coverage priority but does not currently cap the returned union by bytes or items. Verified evidence assembly has separate item, content-byte and source-acquisition limits. The core has no generation operation, and generation options are not part of the current indexed-search contract.
+**CURRENT.** Context retrieval returns addressable candidates with source coordinates. `limit` applies per query group; global ordering gives primary groups coverage priority but does not currently cap the returned union by bytes or items. Verified evidence assembly has separate item, content-byte and source-acquisition limits. The core has no generation operation, and generation options are not part of the current indexed-search contract.
+
+**TARGET.** A request for understanding can return a relevant definition together with its condition or exception and related source, even if the caller supplied no names. The caller sees which passages actually arrived, what connects them, how each was checked and what remains ambiguous, stale, omitted or unsupported. They can narrow scope, follow a result or recheck the original without reconstructing offsets. Changed evidence loses its prior validity. Direct lookup remains independent. See [RAG product intent](docs/rag/RAG-PRODUCT.md).
 
 ## 5. Workspace, indexing and freshness
 

@@ -1,11 +1,11 @@
 # ZVEC-GREP — RAG Product Specification
 
 **Revision:** 1.0 · 2026-12-27  
-**Status:** Owner-direction baseline for architecture reasoning; proposed repository adoption.  
+**Status:** Owner direction for TARGET behavior. Architecture pending owner review.\
 **Scope:** RAG / intelligent information retrieval, not a redesign of ZG Core or code-outline.  
 **Companion:** [RAG-ROADMAP.md](RAG-ROADMAP.md).
 
-This document defines desired product behavior, not implemented capabilities or benchmark results. MUST denotes a product obligation for the applicable released capability; SHOULD denotes a preferred outcome; MAY denotes an allowed option. Roadmap sequencing and qualification thresholds are planning decisions, not architectural invariants. On adoption, reconcile the root `PRODUCT.md` and existing subsystem specification; do not create competing normative contracts.
+This document defines desired product behavior. MUST denotes a product obligation for the applicable released capability. SHOULD denotes a preferred outcome. MAY denotes an allowed option. Roadmap sequencing and qualification thresholds are planning decisions, not architectural invariants. The canonical target is recorded in [PRODUCT §3.4](../../PRODUCT.md#34-rag) and the [retrieval specification](../specifications/subsystems/retrieval-context-rag.md).
 
 ## 1. Product identity
 
@@ -68,7 +68,7 @@ ZG is not required to beat `rg` on every regex query or Docling on every layout/
 
 The owner has declared Core complete for this development campaign. Code-outline is an independently evolving foundation with a structural-intelligence ambition beyond conventional LSP workflows where appropriate; this is a direction, not a verified claim of superiority. RAG uses available parser capabilities and must work with explicit capability gaps rather than waiting for all future features. New extraction needs belong at the parser/adapter boundary, not in a parallel RAG parser.
 
-RAG may perform bounded internal acquisition, expansion, selection and verification in response to the caller's need. These are retrieval intelligence, not autonomous reasoning or answer generation. The caller retains control of the task and can refine or stop the investigation. Existing optional generation elsewhere in ZG is not a prerequisite for RAG and is not expanded or removed by this specification.
+For supported needs, RAG proactively orchestrates bounded acquisition, expansion, selection and verification. The caller retains control of the task and can refine or stop the investigation. ZG currently has no answer-generation operation. Its model runtimes serve embeddings. Any answer generation belongs to the caller.
 
 ## 6. Required product capabilities
 
@@ -197,4 +197,4 @@ No graph, graph database, ranker, learned reranker, query planner, context compi
 
 This product direction incorporates the owner discussion of 2026-12-27: generic-first, code as the first development domain, intelligence retained in RAG, agentic interaction retained, ripgrep/Docling as competitive references, Core treated as complete and parser intelligence independently evolving. The product boundaries, release ordering and acceptance wording synthesize that discussion; they are not measured implementation claims.
 
-Architecture input: Astra, *Independent RAG Architecture & Research Assessment*, 2026-12-27, reported Core baseline `7004015efa3fe5e8368526106f32f120ac8e5f29`, especially §§4–5, 7–13. Preserve its technical findings and evaluation lessons; its preferred evidence-access-first architecture remains a candidate, not a product decision. Source and runtime claims require revalidation against the current local checkout. Existing canonical root specifications and `docs/specifications/subsystems/retrieval-context-rag.md` govern the repository until this document is explicitly reconciled and adopted.
+Architecture input: Astra, *Independent RAG Architecture & Research Assessment*, 2026-12-27, reported Core baseline `7004015efa3fe5e8368526106f32f120ac8e5f29`, especially §§4–5, 7–13. Preserve its technical findings and evaluation lessons. Its preferred evidence-access-first architecture remains a candidate for comparison. Source and runtime claims require revalidation against the current local checkout. The [authority map](../README.md) governs repository contracts. The [architecture proposal](RAG-ARCHITECTURE-PROPOSAL.md) presents a recommendation for review.

@@ -17,7 +17,7 @@ This document distinguishes:
 
 ## 2. Architecture stance
 
-1. **Engine-centered ownership.** `ZvecGrep` is the typed application boundary. Indexing, retrieval, context results, verified evidence, configuration, authorization, embedding-model management, ownership/admission, and lifecycle services live behind it. Reasoning and generation stay with external agents.
+1. **Engine-centered ownership.** `ZvecGrep` is the typed application boundary. Indexing, retrieval, context results, verified evidence, configuration, authorization, embedding-model management, ownership/admission, and lifecycle services live behind it. Task orchestration, semantic judgment and answer generation stay with callers. The RAG target extends engine-owned retrieval orchestration within a bounded request.
 2. **Two distinct retrieval paths.** Direct lexical search and indexed retrieval remain separate mechanisms with distinct cost/availability properties. They may share pure primitives (file matching, path/range normalization, evidence formatting), not execution pipelines.
 3. **Real boundaries only.** Keep boundaries that carry actual value: native FFI, on-disk formats, daemon wire protocol, MCP schemas, CLI rendering, host integration. Do not add generic in-process adapter layers, duplicate DTOs, conversion layers, wrappers/getters, or common/shared modules merely to satisfy dependency or static-analysis graphs.
 4. **State follows its owner.** Workspace identity/layout, writer admission, native handles, reader leases, model runtime leases, artifact caches, configuration/authorization state, and daemon jobs are distinct resources with explicit owners and lifetimes. One unified writer *owner* coordinates workspace mutation; it does not collapse all locks, leases, or sessions into one object.
@@ -88,8 +88,9 @@ flowchart LR
     Store --> Native[native vector / FTS / RocksDB]
     Indexed --> Model[model runtime, when selected]
     Indexed --> Context[context ordering]
-    Context --> Evidence[verified evidence assembly]
-    Evidence --> Agent[external agent reasoning / generation]
+    Context --> Caller[caller / external agent]
+    App -->|separate Rust evidence request| Evidence[verified evidence assembly]
+    Evidence --> Caller
 ```
 
 ```mermaid

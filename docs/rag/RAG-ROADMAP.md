@@ -48,6 +48,6 @@ Astra should propose the smallest integrated M1 architecture and acceptance prot
 
 The owner reviews product scope, material architecture trade-offs and changes to foundational/public contracts. Routine implementation choices belong to the implementing agent within those boundaries. Architecture and engineering plans must define concrete verification, integration, compatibility and rollback requirements. No calendar or branch assignment is implied here.
 
-## 6. Immediate next deliverable
+## 6. M0 review
 
-Astra produces a new RAG architecture proposal grounded in the product specification, not a continuation of the earlier evidence-access roadmap by default. It should contain: AS-IS inventory, alternatives, chosen architecture and rationale, capability traceability, logical and physical ownership, data flow, public/engine seams and failure semantics, resource/privacy analysis, M1 scope, parallel work packages, dependency/merge ordering, verification plan and unresolved owner decisions. Do not implement or mutate repository state during this architecture reasoning pass unless separately instructed.
+The [architecture proposal](RAG-ARCHITECTURE-PROPOSAL.md) is ready for owner review against the [canonical product target](../../PRODUCT.md#34-rag). It compares engine-driven, agent-directed and hybrid retrieval and identifies integration boundaries, qualification criteria and open decisions. Detailed execution planning follows owner review. M0 grants no implementation or runtime authorization.

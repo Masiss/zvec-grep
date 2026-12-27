@@ -44,6 +44,7 @@ Do not mechanically classify old ZVEC-GREP documents as obsolete. Prefer preserv
 
 | Area | Records |
 |---|---|
+| RAG owner direction and review | [Product goals](rag/RAG-PRODUCT.md) and [milestones](rag/RAG-ROADMAP.md) inform the canonical [product target](../PRODUCT.md#34-rag) and [retrieval spec](specifications/subsystems/retrieval-context-rag.md). The [architecture proposal](rag/RAG-ARCHITECTURE-PROPOSAL.md) awaits owner review. |
 | RAG design/constraints/rejected options | [`rag/README.md`](rag/README.md), [`rag/adr/`](rag/adr/README.md), [`rag/results`](rag/RESULTS-SUMMARY-20261129.md), selector/pipeline audits |
 | Architecture/reset discovery & decisions | [`refactor/`](refactor/), [`architecture-reset-20261219.md`](architecture-reset-20261219.md), [`post-reset-e2e-baseline-20261219.md`](post-reset-e2e-baseline-20261219.md) |
 | Release/package qualification evidence | [`release/`](release/) (dated package/readiness/benchmark records; current status is in `PLAN.md`) |
