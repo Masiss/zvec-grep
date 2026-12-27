@@ -1,12 +1,12 @@
 # ZVEC-GREP Performance and Qualification
 
-Status: **canonical evidence overview**; Stage 3 Linux qualification checkpoint recorded through 2026-12-27. This is an evidence map and interpretation, not a benchmark changelog or authorization to start an optimization campaign.
+Status: **canonical evidence overview**; Stage 3.1 qualification closure recorded through 2026-12-27. The core remains **NOT READY TO MERGE**: global performance is unresolved and Windows native-lock lifecycle is not runtime-qualified. This is an evidence map and interpretation, not authorization to start an optimization campaign.
 Authority: product resource objectives are in [`PRODUCT.md`](PRODUCT.md); measurement and verification rules are in [`ENGINEERING.md`](ENGINEERING.md); source ownership and read/write paths are in [`ARCHITECTURE.md`](ARCHITECTURE.md). Raw logs, scripts, manifests and per-run analysis remain in their receipts and are linked below.
 
 ## 1. Executive status
 
 - The native write-side has **converged at the evidence-backed component level** for the accepted 0121–0125 and queue-accounting changes.
-- **Global end-to-end performance qualification is pending.** There is no demonstrated global 80%-of-avoidable-work result and no global cost floor.
+- **Global end-to-end performance qualification remains unqualified.** Stage 3.1 added cold page-cache retrieval and repeated lifecycle evidence but did not resolve whether the observed candidate wall-time slowdown is host/I/O contamination or a candidate-specific regression. No global 80%-of-avoidable-work result or global cost floor is claimed.
 - The candidate stack is **not production-qualified** by these component receipts. A passing engine suite and lifecycle canaries do not replace a matched, representative full-workload qualification.
 - Component savings and tradeoffs are reported separately. Do not add nested profiler spans, extrapolate one pair to a stable whole-operation speedup, or describe reduced capacity/reservation as a latency win.
 
@@ -74,6 +74,19 @@ The final Linux candidate was measured against a release CLI built from the exac
 Two ABBA pairs did not yield a stable global comparison. Pair 20 candidate-minus-baseline totals were +6.9%; pair 21 was +37.2%, with a large order-sensitive incremental swing. Host I/O PSI rose during the later arms. Single-dimension Rust/SDK stage isolations also changed direction with run order. They do not establish a causal candidate regression or speedup. The large observed slowdown remains a qualification limitation; global performance is **not qualified**.
 
 Final index inventories were 310 files and 136,355,612–614 bytes. Reopen queries returned fresh results and the lifecycle canaries passed. PSS after repeated incremental operations changed direction between matched pairs. The earlier 0122 no-gate evidence still shows its observed +6–24 MiB PSS tradeoff; Stage 3 did not establish a stable additional PSS effect or long-duration retention behavior. No latency target, global cost floor, or 80%-of-avoidable-work result is claimed.
+
+### Stage 3.1 final qualification closure — 2026-12-27
+
+The [Stage 3.1 qualification addendum](docs/audits/stage-3.1-final-qualification-20261227.md) uses the same exact candidate CLI/SDK and baseline identities as Stage 3; no implementation or dependency changed. Its raw receipts are hashed by the [Stage 3.1 manifest](docs/audits/stage-3.1-final-qualification-20261227.sha256).
+
+A direct Linux cold page-cache query reached 0% residency by mincore in all four arms, incurred 722 major faults, found the expected indexed path, and left each index hash unchanged. First-query times were 366.9/322.7 ms for pair 20 baseline/candidate and 315.8/348.0 ms for pair 21 baseline/candidate. The direction flips; these single process-start-inclusive observations do not establish a latency effect. Separate MCP reopen canaries reported fresh results. Device/controller caches were not controlled.
+
+The repeated lifecycle extension applied eight additional add/modify/delete/rename cycles per Pair 23 arm in one process after reopening the persisted index. Candidate reply wall time was 29.167 s versus 19.686 s baseline (+48.2%), while process CPU was 14.24 versus 13.81 s and process write bytes were 699.6 versus 701.6 MB. Candidate operations ran with higher I/O PSI (4.44–5.98% avg10 versus baseline 0.37–3.86%). This leaves performance unresolved: host/I/O wait is plausible, but a candidate-specific incremental regression is not ruled out.
+
+At each cycle end, both arms retained 15 file descriptors; total threads stayed within 107–110 baseline and 107–112 candidate. Candidate PSS did not grow monotonically and ended below the baseline sample. Both indexes reached 598 files, 165,699,512 bytes, 283 SST files, 26 log/WAL files, and two fragment segment directories. This is repeated-operation evidence across a 12-cycle persisted synthetic history, with cycles 5–12 in one daemon process; it is not a long-duration service or maintenance-debt qualification.
+
+The Windows native-cache lock gap remains open. The package matrix includes Windows x64/ARM64 and native/README.md specifies a Job Object, but this host has no Windows runtime; Linux tests do not qualify that path. Stage 3.1 is **NOT READY TO MERGE**.
+
 
 ## 5. Tradeoffs, non-claims and future evidence
 
