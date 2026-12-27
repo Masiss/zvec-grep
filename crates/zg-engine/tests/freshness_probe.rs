@@ -58,7 +58,7 @@ async fn a_settled_publish_writes_a_sidecar_and_edits_still_refresh() -> TestRes
         "settled publish writes the probe sidecar"
     );
     let recorded: serde_json::Value = serde_json::from_slice(&fs::read(&sidecar)?)?;
-    assert_eq!(recorded["version"], 1);
+    assert_eq!(recorded["version"], 2);
     assert_eq!(recorded["file_count"], 1);
 
     // Unchanged tree: the probe answers and the query serves the indexed pass.

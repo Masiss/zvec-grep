@@ -421,7 +421,7 @@ test("CUDA fallback uses the primary Cargo source record, including cached build
   }
   await mkdir(join(project, "src"));
   await writeFile(join(project, "Cargo.toml"),
-    '[package]\nname = "llama-cpp-sys-2"\nversion = "0.0.0"\nedition = "2021"\nlinks = "llama"\n');
+    '[workspace]\n\n[package]\nname = "llama-cpp-sys-2"\nversion = "0.0.0"\nedition = "2021"\nlinks = "llama"\n');
   await writeFile(join(project, "Cargo.lock"),
     'version = 4\n[[package]]\nname = "llama-cpp-sys-2"\nversion = "0.0.0"\n');
   await writeFile(join(project, "src/lib.rs"), "");
