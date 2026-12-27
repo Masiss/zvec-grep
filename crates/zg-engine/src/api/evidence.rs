@@ -127,6 +127,178 @@ impl fmt::Display for EvidenceError {
 
 impl std::error::Error for EvidenceError {}
 
+/// Request-local accounting for source observations shared by private engine pipelines.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct EvidenceUsage {
+    pub(crate) requests: usize,
+    pub(crate) unique_sources: usize,
+    pub(crate) source_bytes_read: usize,
+    pub(crate) cached_source_reuses: usize,
+}
+
+#[derive(Clone, Copy)]
+struct SourceReadLimits {
+    max_files: usize,
+    max_bytes: usize,
+}
+
+/// A bounded reader shared by one private retrieval request.
+///
+/// Source observations remain scoped to the authorized root and this reader's
+/// lifetime. Callers must explicitly invalidate a source before asking for a
+/// fresh observation; a cached digest is never a revalidation of current bytes.
+pub(crate) struct EvidenceReader {
+    root: PathBuf,
+    root_canonical: PathBuf,
+    cache: HashMap<PathBuf, Result<CachedSource, EvidenceGapCode>>,
+    source_paths: HashSet<PathBuf>,
+    max_requests: usize,
+    max_source_files: usize,
+    max_source_bytes: usize,
+    usage: EvidenceUsage,
+}
+
+impl EvidenceReader {
+    pub(crate) fn new(root: &Path) -> Result<Self, EvidenceError> {
+        Self::with_limits(
+            root,
+            MAX_EVIDENCE_REQUESTS,
+            MAX_EVIDENCE_SOURCE_FILES,
+            MAX_EVIDENCE_SOURCE_BYTES,
+        )
+    }
+
+    pub(crate) fn with_limits(
+        root: &Path,
+        max_requests: usize,
+        max_source_files: usize,
+        max_source_bytes: usize,
+    ) -> Result<Self, EvidenceError> {
+        if max_requests == 0
+            || max_requests > MAX_EVIDENCE_REQUESTS
+            || max_source_files == 0
+            || max_source_files > MAX_EVIDENCE_SOURCE_FILES
+            || max_source_bytes == 0
+            || max_source_bytes > MAX_EVIDENCE_SOURCE_BYTES
+        {
+            return Err(EvidenceError::InvalidBudget);
+        }
+        if !root.is_dir() {
+            return Err(EvidenceError::InvalidRoot(root.to_path_buf()));
+        }
+        let root_canonical = root
+            .canonicalize()
+            .map_err(|_| EvidenceError::InvalidRoot(root.to_path_buf()))?;
+        Ok(Self {
+            root: root.to_path_buf(),
+            root_canonical,
+            cache: HashMap::new(),
+            source_paths: HashSet::new(),
+            max_requests,
+            max_source_files,
+            max_source_bytes,
+            usage: EvidenceUsage::default(),
+        })
+    }
+
+    /// Reads and verifies one source interval, reusing this request's source observation.
+    pub(crate) fn read(&mut self, request: &EvidenceRequest) -> Result<EvidenceItem, EvidenceGap> {
+        self.usage.requests = self.usage.requests.saturating_add(1);
+        if self.usage.requests > self.max_requests {
+            return Err(request_gap(
+                request,
+                EvidenceGapCode::RequestBudgetExceeded,
+                format!("request limit of {} was reached", self.max_requests),
+            ));
+        }
+        if request.project.trim().is_empty() {
+            return Err(request_gap(
+                request,
+                EvidenceGapCode::InvalidProject,
+                "project must not be empty".into(),
+            ));
+        }
+        let path = resolve_path(&self.root, &self.root_canonical, &request.relative_path).map_err(
+            |code| {
+                request_gap(
+                    request,
+                    code,
+                    format!("path rejected: {}", request.relative_path.display()),
+                )
+            },
+        )?;
+        let source = acquire_source(
+            &mut self.cache,
+            &mut self.source_paths,
+            &self.root_canonical,
+            &path,
+            SourceReadLimits {
+                max_files: self.max_source_files,
+                max_bytes: self.max_source_bytes,
+            },
+            &mut self.usage,
+        )
+        .map_err(|code| {
+            let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
+                format!("source acquisition limit reached: {}", path.display())
+            } else {
+                format!("cannot read: {}", path.display())
+            };
+            request_gap(request, code, detail)
+        })?;
+        if source.sha256 != request.expected_sha256.to_ascii_lowercase() {
+            return Err(request_gap(
+                request,
+                EvidenceGapCode::StaleHash,
+                format!(
+                    "expected {}, found {}",
+                    request.expected_sha256, source.sha256
+                ),
+            ));
+        }
+        let Some(text) = source.text.as_deref() else {
+            return Err(request_gap(
+                request,
+                EvidenceGapCode::NotUtf8,
+                "source is not valid UTF-8".into(),
+            ));
+        };
+        let range = range_for(text, request)
+            .map_err(|code| request_gap(request, code, "requested byte range is invalid".into()))?;
+        Ok(EvidenceItem {
+            project: request.project.clone(),
+            relative_path: request.relative_path.clone(),
+            source_sha256: source.sha256.clone(),
+            range,
+            content: text[request.start_byte..request.end_byte].to_owned(),
+        })
+    }
+
+    /// Drops one cached source observation without refunding work or source admission.
+    pub(crate) fn invalidate(&mut self, relative_path: &Path) -> Result<(), EvidenceGapCode> {
+        let path = resolve_path(&self.root, &self.root_canonical, relative_path)?;
+        self.cache.remove(&path);
+        Ok(())
+    }
+
+    #[must_use]
+    pub(crate) fn usage(&self) -> EvidenceUsage {
+        EvidenceUsage {
+            unique_sources: self.source_paths.len(),
+            ..self.usage
+        }
+    }
+}
+
+fn request_gap(request: &EvidenceRequest, code: EvidenceGapCode, detail: String) -> EvidenceGap {
+    EvidenceGap {
+        code,
+        project: request.project.clone(),
+        relative_path: request.relative_path.clone(),
+        detail,
+    }
+}
+
 /// Validates and assembles a bounded evidence pack.
 ///
 /// Files are read and hashed once per canonical path, up to fixed acquisition
@@ -147,35 +319,20 @@ pub fn assemble(
     if budget.max_bytes == 0 || budget.max_items == 0 {
         return Err(EvidenceError::InvalidBudget);
     }
-    if !root.is_dir() {
-        return Err(EvidenceError::InvalidRoot(root.to_path_buf()));
-    }
-    let root_canonical = root
-        .canonicalize()
-        .map_err(|_| EvidenceError::InvalidRoot(root.to_path_buf()))?;
-
-    let mut cache: HashMap<PathBuf, Result<CachedSource, EvidenceGapCode>> = HashMap::new();
+    let mut reader = EvidenceReader::new(root)?;
     let mut seen = HashSet::new();
     let mut items = Vec::new();
     let mut gaps = Vec::new();
     let mut used_bytes = 0usize;
-    let mut source_bytes_read = 0usize;
     let mut deduplicated = 0usize;
 
     for request in requests.iter().take(MAX_EVIDENCE_REQUESTS) {
-        let mut gap = |code: EvidenceGapCode, detail: String| {
-            gaps.push(EvidenceGap {
-                code,
-                project: request.project.clone(),
-                relative_path: request.relative_path.clone(),
-                detail,
-            });
-        };
         if request.project.trim().is_empty() {
-            gap(
+            gaps.push(request_gap(
+                request,
                 EvidenceGapCode::InvalidProject,
                 "project must not be empty".into(),
-            );
+            ));
             continue;
         }
         let key = (
@@ -190,71 +347,33 @@ pub fn assemble(
             continue;
         }
         if items.len() >= budget.max_items {
-            gap(
+            gaps.push(request_gap(
+                request,
                 EvidenceGapCode::ItemBudgetExceeded,
                 "item budget exhausted before source acquisition".into(),
-            );
+            ));
             continue;
         }
-        let path = match resolve_path(root, &root_canonical, &request.relative_path) {
-            Ok(path) => path,
-            Err(code) => {
-                gap(
-                    code,
-                    format!("path rejected: {}", request.relative_path.display()),
-                );
+        let item = match reader.read(request) {
+            Ok(item) => item,
+            Err(gap) => {
+                gaps.push(gap);
                 continue;
             }
         };
-        let source = match acquire_source(&mut cache, &path, &mut source_bytes_read) {
-            Ok(source) => source,
-            Err(code) => {
-                let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
-                    format!("source acquisition limit reached: {}", path.display())
-                } else {
-                    format!("cannot read: {}", path.display())
-                };
-                gap(code, detail);
-                continue;
-            }
-        };
-        if source.sha256 != request.expected_sha256.to_ascii_lowercase() {
-            gap(
-                EvidenceGapCode::StaleHash,
-                format!(
-                    "expected {}, found {}",
-                    request.expected_sha256, source.sha256
-                ),
-            );
-            continue;
-        }
-        let Some(text) = source.text.as_deref() else {
-            gap(EvidenceGapCode::NotUtf8, "source is not valid UTF-8".into());
-            continue;
-        };
-        let range = match range_for(text, request) {
-            Ok(range) => range,
-            Err(code) => {
-                gap(code, "requested byte range is invalid".into());
-                continue;
-            }
-        };
-        let content = &text[request.start_byte..request.end_byte];
-        if content.len() > budget.max_bytes.saturating_sub(used_bytes) {
-            gap(
+        if item.content.len() > budget.max_bytes.saturating_sub(used_bytes) {
+            gaps.push(request_gap(
+                request,
                 EvidenceGapCode::SnippetBudgetExceeded,
-                format!("{} bytes exceeds remaining snippet budget", content.len()),
-            );
+                format!(
+                    "{} bytes exceeds remaining snippet budget",
+                    item.content.len()
+                ),
+            ));
             continue;
         }
-        used_bytes += content.len();
-        items.push(EvidenceItem {
-            project: request.project.clone(),
-            relative_path: request.relative_path.clone(),
-            source_sha256: source.sha256.clone(),
-            range,
-            content: content.to_owned(),
-        });
+        used_bytes += item.content.len();
+        items.push(item);
     }
 
     if requests.len() > MAX_EVIDENCE_REQUESTS {
@@ -287,21 +406,28 @@ pub fn assemble(
 
 fn acquire_source<'source>(
     cache: &'source mut HashMap<PathBuf, Result<CachedSource, EvidenceGapCode>>,
+    source_paths: &mut HashSet<PathBuf>,
+    root_canonical: &Path,
     path: &Path,
-    source_bytes_read: &mut usize,
+    limits: SourceReadLimits,
+    usage: &mut EvidenceUsage,
 ) -> Result<&'source CachedSource, EvidenceGapCode> {
-    if !cache.contains_key(path) {
-        let read = if cache.len() >= MAX_EVIDENCE_SOURCE_FILES {
+    if cache.contains_key(path) {
+        usage.cached_source_reuses = usage.cached_source_reuses.saturating_add(1);
+    } else {
+        let read = if !source_paths.contains(path) && source_paths.len() >= limits.max_files {
             Err(EvidenceGapCode::SourceBudgetExceeded)
         } else {
-            let remaining = MAX_EVIDENCE_SOURCE_BYTES.saturating_sub(*source_bytes_read);
-            match CachedSource::read(path, remaining) {
+            source_paths.insert(path.to_path_buf());
+            let remaining = limits.max_bytes.saturating_sub(usage.source_bytes_read);
+            match CachedSource::read(root_canonical, path, remaining) {
                 Ok(source) => {
-                    *source_bytes_read = (*source_bytes_read).saturating_add(source.bytes_read);
+                    usage.source_bytes_read =
+                        usage.source_bytes_read.saturating_add(source.bytes_read);
                     Ok(source)
                 }
                 Err((code, bytes_read)) => {
-                    *source_bytes_read = (*source_bytes_read).saturating_add(bytes_read);
+                    usage.source_bytes_read = usage.source_bytes_read.saturating_add(bytes_read);
                     Err(code)
                 }
             }
@@ -324,15 +450,8 @@ fn acquire_source<'source>(
 ///
 /// Returns [`EvidenceError::InvalidRoot`] when the root is not a directory.
 pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<Vec<EvidenceGap>, EvidenceError> {
-    if !root.is_dir() {
-        return Err(EvidenceError::InvalidRoot(root.to_path_buf()));
-    }
-    let root_canonical = root
-        .canonicalize()
-        .map_err(|_| EvidenceError::InvalidRoot(root.to_path_buf()))?;
+    let mut reader = EvidenceReader::new(root)?;
     let mut gaps = Vec::new();
-    let mut cache = HashMap::new();
-    let mut source_bytes_read = 0usize;
     for item in pack.items.iter().take(MAX_EVIDENCE_REQUESTS) {
         if item.project.trim().is_empty() {
             gaps.push(item_gap(
@@ -342,42 +461,7 @@ pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<Vec<EvidenceGap>, 
             ));
             continue;
         }
-        let path = match resolve_path(root, &root_canonical, &item.relative_path) {
-            Ok(path) => path,
-            Err(code) => {
-                gaps.push(item_gap(code, item, "path rejected during revalidation"));
-                continue;
-            }
-        };
-        let source = match acquire_source(&mut cache, &path, &mut source_bytes_read) {
-            Ok(source) => source,
-            Err(code) => {
-                let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
-                    "source acquisition limit reached during revalidation"
-                } else {
-                    "cannot read during revalidation"
-                };
-                gaps.push(item_gap(code, item, detail));
-                continue;
-            }
-        };
-        if source.sha256 != item.source_sha256 {
-            gaps.push(item_gap(
-                EvidenceGapCode::StaleHash,
-                item,
-                "source hash changed after assembly",
-            ));
-            continue;
-        }
-        let Some(text) = source.text.as_deref() else {
-            gaps.push(item_gap(
-                EvidenceGapCode::NotUtf8,
-                item,
-                "source is no longer valid UTF-8",
-            ));
-            continue;
-        };
-        let Some((start, end)) = range_offsets(&item.range) else {
+        let Some((start_byte, end_byte)) = range_offsets(&item.range) else {
             gaps.push(item_gap(
                 EvidenceGapCode::InvalidRange,
                 item,
@@ -385,20 +469,59 @@ pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<Vec<EvidenceGap>, 
             ));
             continue;
         };
-        let Ok(expected_range) = range_for_offsets(text, start, end) else {
-            gaps.push(item_gap(
-                EvidenceGapCode::StaleCoordinates,
-                item,
-                "citation byte offsets are invalid for the current source",
-            ));
-            continue;
+        let (expected_start_line, expected_end_line) = match &item.range {
+            ContentRange::Text {
+                start_line,
+                end_line,
+                ..
+            } => (Some(*start_line), Some(*end_line)),
+            ContentRange::File | ContentRange::Byte { .. } => (None, None),
         };
-        if expected_range != item.range || text.get(start..end) != Some(item.content.as_str()) {
-            gaps.push(item_gap(
-                EvidenceGapCode::StaleCoordinates,
-                item,
-                "citation coordinates or content do not match the current source",
-            ));
+        let request = EvidenceRequest {
+            project: item.project.clone(),
+            relative_path: item.relative_path.clone(),
+            expected_sha256: item.source_sha256.clone(),
+            start_byte,
+            end_byte,
+            expected_start_line,
+            expected_end_line,
+        };
+        match reader.read(&request) {
+            Err(gap) => {
+                let detail = match gap.code {
+                    EvidenceGapCode::AbsolutePath
+                    | EvidenceGapCode::Traversal
+                    | EvidenceGapCode::OutOfRoot
+                    | EvidenceGapCode::Symlink
+                    | EvidenceGapCode::Missing => "path rejected during revalidation",
+                    EvidenceGapCode::StaleHash => "source hash changed after assembly",
+                    EvidenceGapCode::NotUtf8 => "source is no longer valid UTF-8",
+                    EvidenceGapCode::InvalidRange => "citation range is not byte-addressable",
+                    EvidenceGapCode::StaleCoordinates => {
+                        "citation coordinates are invalid for the current source"
+                    }
+                    EvidenceGapCode::SourceBudgetExceeded => {
+                        "source acquisition limit reached during revalidation"
+                    }
+                    EvidenceGapCode::InvalidProject => {
+                        "project must not be empty during revalidation"
+                    }
+                    EvidenceGapCode::SnippetBudgetExceeded
+                    | EvidenceGapCode::ItemBudgetExceeded
+                    | EvidenceGapCode::RequestBudgetExceeded => {
+                        "revalidation request limit exceeded"
+                    }
+                };
+                gaps.push(item_gap(gap.code, item, detail));
+            }
+            Ok(verified) if verified.range != item.range || verified.content != item.content => {
+                gaps.push(item_gap(
+                    EvidenceGapCode::StaleCoordinates,
+                    item,
+                    "citation coordinates or content do not match the current source",
+                ));
+            }
+            Ok(_) => {}
         }
     }
     if pack.items.len() > MAX_EVIDENCE_REQUESTS {
@@ -428,17 +551,8 @@ struct CachedSource {
 }
 
 impl CachedSource {
-    fn read(path: &Path, max_bytes: usize) -> Result<Self, (EvidenceGapCode, usize)> {
-        let file = std::fs::File::open(path).map_err(|error| {
-            (
-                if error.kind() == std::io::ErrorKind::NotFound {
-                    EvidenceGapCode::Missing
-                } else {
-                    EvidenceGapCode::OutOfRoot
-                },
-                0,
-            )
-        })?;
+    fn read(root: &Path, path: &Path, max_bytes: usize) -> Result<Self, (EvidenceGapCode, usize)> {
+        let file = open_evidence_file(root, path).map_err(|code| (code, 0))?;
         let read_limit = u64::try_from(max_bytes)
             .unwrap_or(u64::MAX - 1)
             .saturating_add(1);
@@ -458,6 +572,85 @@ impl CachedSource {
             text,
             bytes_read,
         })
+    }
+}
+
+/// Opens a resolved source path without following a replaced ancestor on Unix.
+fn open_evidence_file(root: &Path, path: &Path) -> Result<std::fs::File, EvidenceGapCode> {
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsFd;
+
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|_| EvidenceGapCode::OutOfRoot)?;
+        let components = relative.components().collect::<Vec<_>>();
+        if components.is_empty() {
+            return Err(EvidenceGapCode::OutOfRoot);
+        }
+        let directory_flags = rustix::fs::OFlags::RDONLY
+            | rustix::fs::OFlags::DIRECTORY
+            | rustix::fs::OFlags::CLOEXEC
+            | rustix::fs::OFlags::NOFOLLOW;
+        let mut directory = rustix::fs::open(root, directory_flags, rustix::fs::Mode::empty())
+            .map_err(open_errno_gap)?;
+        for component in &components[..components.len() - 1] {
+            let std::path::Component::Normal(name) = component else {
+                return Err(EvidenceGapCode::OutOfRoot);
+            };
+            directory = rustix::fs::openat(
+                &directory,
+                *name,
+                directory_flags,
+                rustix::fs::Mode::empty(),
+            )
+            .map_err(open_errno_gap)?;
+        }
+        let std::path::Component::Normal(name) = &components[components.len() - 1] else {
+            return Err(EvidenceGapCode::OutOfRoot);
+        };
+        let file_flags = rustix::fs::OFlags::RDONLY
+            | rustix::fs::OFlags::NONBLOCK
+            | rustix::fs::OFlags::CLOEXEC
+            | rustix::fs::OFlags::NOFOLLOW;
+        let descriptor = rustix::fs::openat(
+            directory.as_fd(),
+            *name,
+            file_flags,
+            rustix::fs::Mode::empty(),
+        )
+        .map_err(open_errno_gap)?;
+        let file = std::fs::File::from(descriptor);
+        if !file
+            .metadata()
+            .map_err(|_| EvidenceGapCode::OutOfRoot)?
+            .is_file()
+        {
+            return Err(EvidenceGapCode::OutOfRoot);
+        }
+        Ok(file)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = root;
+        crate::utils::open_regular_file(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                EvidenceGapCode::Missing
+            } else {
+                EvidenceGapCode::OutOfRoot
+            }
+        })
+    }
+}
+
+#[cfg(unix)]
+fn open_errno_gap(error: rustix::io::Errno) -> EvidenceGapCode {
+    if error == rustix::io::Errno::LOOP {
+        EvidenceGapCode::Symlink
+    } else if error == rustix::io::Errno::NOENT {
+        EvidenceGapCode::Missing
+    } else {
+        EvidenceGapCode::OutOfRoot
     }
 }
 
@@ -725,6 +918,36 @@ mod tests {
         assert!(codes.contains(&EvidenceGapCode::Symlink));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn safe_open_rejects_parent_symlink_replacement_after_path_resolution() {
+        let root = tempdir().expect("valid evidence test fixture");
+        let outside = tempdir().expect("valid evidence test fixture");
+        fs::create_dir(root.path().join("nested")).expect("create nested source directory");
+        fs::write(root.path().join("nested/source.cs"), "inside").expect("write inside source");
+        fs::write(outside.path().join("source.cs"), "secret").expect("write outside source");
+        let canonical_root = root.path().canonicalize().expect("canonical root");
+        let resolved = resolve_path(root.path(), &canonical_root, Path::new("nested/source.cs"))
+            .expect("resolve checked source");
+        fs::rename(
+            root.path().join("nested"),
+            root.path().join("nested-original"),
+        )
+        .expect("move original parent");
+        std::os::unix::fs::symlink(outside.path(), root.path().join("nested"))
+            .expect("replace parent with symlink");
+
+        let (code, bytes) = match CachedSource::read(&canonical_root, &resolved, 1024) {
+            Err(error) => error,
+            Ok(_) => panic!("anchored open must reject the replaced parent"),
+        };
+        assert!(matches!(
+            code,
+            EvidenceGapCode::Symlink | EvidenceGapCode::OutOfRoot
+        ));
+        assert_eq!(bytes, 0);
+    }
+
     #[test]
     fn stale_missing_and_renamed_sources_are_gaps() {
         let dir = tempdir().expect("valid evidence test fixture");
@@ -955,12 +1178,92 @@ mod tests {
     }
 
     #[test]
+    fn request_local_reader_reuses_source_observations_and_reports_cost() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        let text = "first second";
+        fs::write(dir.path().join("shared.cs"), text).expect("valid evidence test fixture");
+        let sha = digest(text.as_bytes());
+        let mut reader = EvidenceReader::new(dir.path()).expect("valid reader root");
+
+        let first = reader
+            .read(&request("p", "shared.cs", &sha, 0, 5))
+            .expect("first verified span");
+        let second = reader
+            .read(&request("p", "shared.cs", &sha, 6, 12))
+            .expect("second verified span");
+
+        assert_eq!(first.content, "first");
+        assert_eq!(second.content, "second");
+        assert_eq!(
+            reader.usage(),
+            EvidenceUsage {
+                requests: 2,
+                unique_sources: 1,
+                source_bytes_read: text.len(),
+                cached_source_reuses: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn request_local_reader_invalidation_rereads_and_keeps_cumulative_cost() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        let path = dir.path().join("mutable.cs");
+        fs::write(&path, "before").expect("valid evidence test fixture");
+        let mut reader = EvidenceReader::new(dir.path()).expect("valid reader root");
+        let before = request("p", "mutable.cs", &digest(b"before"), 0, 6);
+        reader.read(&before).expect("initial checked source");
+
+        fs::write(&path, "after!").expect("replace source contents");
+        reader
+            .invalidate(Path::new("mutable.cs"))
+            .expect("invalidate source");
+        let stale = reader
+            .read(&before)
+            .expect_err("old revision must not reuse the old observation");
+        assert_eq!(stale.code, EvidenceGapCode::StaleHash);
+        let current = reader
+            .read(&request("p", "mutable.cs", &digest(b"after!"), 0, 6))
+            .expect("new revision is observed");
+        assert_eq!(current.content, "after!");
+        assert_eq!(reader.usage().unique_sources, 1);
+        assert_eq!(
+            reader.usage().source_bytes_read,
+            b"before".len() + b"after!".len()
+        );
+        assert_eq!(reader.usage().cached_source_reuses, 1);
+    }
+
+    #[test]
+    fn request_local_reader_applies_request_limit_across_batches() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        fs::write(dir.path().join("single.cs"), "x").expect("valid evidence test fixture");
+        let request = request("p", "single.cs", &digest(b"x"), 0, 1);
+        let mut reader = EvidenceReader::new(dir.path()).expect("valid reader root");
+
+        for _ in 0..MAX_EVIDENCE_REQUESTS {
+            reader
+                .read(&request)
+                .expect("request remains within allowance");
+        }
+        assert_eq!(
+            reader
+                .read(&request)
+                .expect_err("later batches share the same request allowance")
+                .code,
+            EvidenceGapCode::RequestBudgetExceeded
+        );
+        assert_eq!(reader.usage().requests, MAX_EVIDENCE_REQUESTS + 1);
+        assert_eq!(reader.usage().source_bytes_read, 1);
+    }
+
+    #[test]
     fn source_reader_stops_at_its_byte_limit() {
         let dir = tempdir().expect("valid evidence test fixture");
         let path = dir.path().join("large.cs");
         fs::write(&path, "123456").expect("valid evidence test fixture");
 
-        let error = match CachedSource::read(&path, 3) {
+        let error = match CachedSource::read(dir.path(), &path, 3) {
             Err(error) => error,
             Ok(_) => panic!("source exceeds byte cap"),
         };

@@ -82,6 +82,15 @@ impl EngineService {
         }
     }
 
+    #[allow(dead_code)]
+    pub(crate) async fn retrieve(
+        &self,
+        request: crate::api::retrieval::RetrievalRequest,
+    ) -> Result<crate::api::retrieval::RetrievalResult, EngineError> {
+        self.ensure_open()?;
+        Box::pin(crate::pipelines::retrieval::run(self, request)).await
+    }
+
     /// Creates or refreshes the workspace index.
     ///
     /// # Errors

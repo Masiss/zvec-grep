@@ -1,0 +1,1205 @@
+//! Private intelligent retrieval orchestration over existing Core capabilities.
+
+mod acquisition;
+mod context;
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use crate::api::context::{
+    ContextOptions,
+    options::{ContextRoute, ContextRouteMode, GlobRule, QueryFilter},
+    result::{ContentRange, ContextItem},
+};
+use crate::api::evidence::{EvidenceItem, EvidenceReader, EvidenceRequest};
+use crate::api::retrieval::{
+    NeedRole, RetrievalAction, RetrievalExtent, RetrievalForm, RetrievalGap, RetrievalGapReason,
+    RetrievalGroup, RetrievalNeed, RetrievalObservationSummary, RetrievalRequest, RetrievalResult,
+    RetrievalStatus, RetrievalStopReason, RetrievalUsage, RetrievalVerification,
+    RetrievalVerificationStatus,
+};
+use crate::service::EngineService;
+
+use self::acquisition::{
+    AcquisitionProposal, AcquisitionWork, NeedEntry, choose_next, contains_phrase, interpret_need,
+};
+
+const MAX_PENDING_PROPOSALS: usize = 64;
+
+#[derive(Clone, Debug)]
+pub(super) struct Candidate {
+    pub(super) subject: usize,
+    pub(super) roles: Vec<NeedRole>,
+    pub(super) evidence: EvidenceItem,
+    pub(super) direct: bool,
+    pub(super) form: RetrievalForm,
+    pub(super) order: usize,
+    pub(super) unit_range: Option<ContentRange>,
+}
+
+#[derive(Default)]
+struct RequestState {
+    candidates: Vec<Candidate>,
+    observations: Vec<RetrievalObservationSummary>,
+    gaps: Vec<RetrievalGap>,
+    seen_queries: HashSet<String>,
+    seen_evidence: HashSet<(PathBuf, String, usize, usize)>,
+    usage: RetrievalUsage,
+    next_order: usize,
+    last_subject: Option<usize>,
+    stop: Option<RetrievalStopReason>,
+    verifications: Vec<RetrievalVerification>,
+}
+
+// This is the orchestration boundary for one request and keeps its phases in order.
+#[allow(clippy::too_many_lines)]
+pub(crate) async fn run(
+    service: &EngineService,
+    request: RetrievalRequest,
+) -> crate::EngineResult<RetrievalResult> {
+    request.validate()?;
+    let root = request
+        .root
+        .canonicalize()
+        .map_err(|error| crate::EngineError::from_io("resolve retrieval workspace root", &error))?;
+    if !root.is_dir() {
+        return Err(crate::EngineError::invalid_argument(
+            "retrieval workspace root is not a directory",
+        ));
+    }
+    let mut reader = EvidenceReader::with_limits(
+        &root,
+        request.limits.evidence_requests,
+        request.limits.source_files,
+        request.limits.source_bytes,
+    )
+    .map_err(|error| crate::EngineError::invalid_argument(error.to_string()))?;
+    let mut state = RequestState::default();
+
+    match &request.action {
+        RetrievalAction::Discover { need } => {
+            Box::pin(run_discovery(
+                service,
+                &request,
+                &root,
+                need,
+                &mut reader,
+                &mut state,
+            ))
+            .await?;
+        }
+        RetrievalAction::Follow { reference, need } => {
+            let reference = checked_reference(&request, &root, reference)?;
+            let usable = match reader.read(&reference_request(&root, &reference)) {
+                Ok(evidence) => {
+                    let order = state.next_order;
+                    retain_candidate(
+                        &request,
+                        &mut state,
+                        Candidate {
+                            subject: 0,
+                            roles: vec![NeedRole::Focal],
+                            evidence,
+                            direct: true,
+                            form: RetrievalForm::Compact,
+                            order,
+                            unit_range: None,
+                        },
+                    )
+                }
+                Err(gap) => {
+                    state.gaps.push(map_evidence_gap(None, gap.code));
+                    state.stop = Some(if is_evidence_limit(gap.code) {
+                        RetrievalStopReason::EvidenceLimit
+                    } else {
+                        RetrievalStopReason::NoUsefulAction
+                    });
+                    false
+                }
+            };
+            if usable {
+                Box::pin(run_discovery(
+                    service,
+                    &request,
+                    &root,
+                    need,
+                    &mut reader,
+                    &mut state,
+                ))
+                .await?;
+            }
+        }
+        RetrievalAction::Inspect { reference, extent } => {
+            let reference = checked_reference(&request, &root, reference)?;
+            Box::pin(inspect_reference(
+                service,
+                &request,
+                &root,
+                &reference,
+                *extent,
+                &mut reader,
+                &mut state,
+            ))
+            .await?;
+        }
+        RetrievalAction::Verify {
+            references,
+            asserted_material,
+        } => {
+            return Ok(verify_references(
+                &request,
+                &root,
+                references,
+                asserted_material,
+                &mut reader,
+                state,
+            ));
+        }
+    }
+
+    state.usage.evidence = reader.usage();
+    let entries = match &request.action {
+        RetrievalAction::Discover { need } | RetrievalAction::Follow { need, .. } => {
+            interpret_need(need)
+        }
+        RetrievalAction::Inspect { .. } | RetrievalAction::Verify { .. } => vec![NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+        }],
+    };
+    Ok(context::build_result(&request, &root, &entries, state))
+}
+
+async fn run_discovery(
+    service: &EngineService,
+    request: &RetrievalRequest,
+    root: &Path,
+    need: &RetrievalNeed,
+    reader: &mut EvidenceReader,
+    state: &mut RequestState,
+) -> crate::EngineResult<()> {
+    let entries = interpret_need(need);
+    let focal_entries = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::Focal)
+        .cloned()
+        .collect::<Vec<_>>();
+    for entry in focal_entries {
+        if state.usage.actions >= request.limits.actions {
+            state.stop = Some(RetrievalStopReason::ActionLimit);
+            break;
+        }
+        let query = query_for(need, entry.anchor.as_deref());
+        if state.seen_queries.insert(query.clone()) {
+            Box::pin(search_and_acquire(
+                service,
+                request,
+                root,
+                &entries,
+                &query,
+                entry.subject,
+                NeedRole::Focal,
+                true,
+                reader,
+                state,
+            ))
+            .await?;
+        }
+    }
+
+    loop {
+        if state.usage.actions >= request.limits.actions {
+            state.stop = Some(RetrievalStopReason::ActionLimit);
+            break;
+        }
+        let mut proposals = proposals_for(need, &entries, &state.candidates, state);
+        let Some(proposal) = choose_next(&mut proposals, state.last_subject) else {
+            state.stop = Some(RetrievalStopReason::NoUsefulAction);
+            break;
+        };
+        state.last_subject = Some(proposal.subject);
+        match proposal.work {
+            AcquisitionWork::Read(evidence_request) => {
+                state.usage.actions = state.usage.actions.saturating_add(1);
+                let key = evidence_key(&evidence_request);
+                state.seen_evidence.insert(key);
+                match reader.read(&evidence_request) {
+                    Ok(evidence) => {
+                        if !retain_candidate(
+                            request,
+                            state,
+                            Candidate {
+                                subject: proposal.subject,
+                                roles: vec![proposal.role],
+                                evidence,
+                                direct: false,
+                                form: RetrievalForm::Expanded,
+                                order: state.next_order,
+                                unit_range: None,
+                            },
+                        ) {
+                            break;
+                        }
+                    }
+                    Err(gap) => {
+                        state
+                            .gaps
+                            .push(map_evidence_gap(Some(&need.original), gap.code));
+                        if gap.code == crate::api::evidence::EvidenceGapCode::RequestBudgetExceeded
+                            || gap.code
+                                == crate::api::evidence::EvidenceGapCode::SourceBudgetExceeded
+                        {
+                            state.stop = Some(RetrievalStopReason::EvidenceLimit);
+                            break;
+                        }
+                    }
+                }
+            }
+            AcquisitionWork::Search { query } => {
+                state.seen_queries.insert(query.clone());
+                Box::pin(search_and_acquire(
+                    service,
+                    request,
+                    root,
+                    &entries,
+                    &query,
+                    proposal.subject,
+                    proposal.role,
+                    false,
+                    reader,
+                    state,
+                ))
+                .await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn proposals_for(
+    need: &RetrievalNeed,
+    entries: &[NeedEntry],
+    candidates: &[Candidate],
+    state: &RequestState,
+) -> Vec<AcquisitionProposal> {
+    let mut proposals = Vec::new();
+    let mut order = state.usage.actions;
+    let mut first_focal = HashSet::new();
+    for candidate in candidates {
+        let focal_frontier = candidate.direct
+            && candidate.roles.contains(&NeedRole::Focal)
+            && first_focal.insert(candidate.subject);
+        if candidate.direct && candidate.roles.contains(&NeedRole::Focal) && !focal_frontier {
+            continue;
+        }
+        if let Some(unit_range) = &candidate.unit_range
+            && let Some(request) = evidence_request_for_range(
+                &candidate.evidence,
+                unit_range,
+                &candidate.evidence.project,
+            )
+        {
+            let key = evidence_key(&request);
+            if !state.seen_evidence.contains(&key) {
+                let role = entries
+                    .iter()
+                    .find(|entry| {
+                        entry.subject == candidate.subject && entry.role == NeedRole::Qualification
+                    })
+                    .map_or(NeedRole::RelatedSupport, |entry| entry.role);
+                let length = request.end_byte.saturating_sub(request.start_byte);
+                proposals.push(AcquisitionProposal {
+                    subject: candidate.subject,
+                    role,
+                    work: AcquisitionWork::Read(request),
+                    explicit: entries.iter().any(|entry| {
+                        entry.subject == candidate.subject
+                            && entry.role == role
+                            && entry.priority > 80
+                    }),
+                    expected_gain: if role == NeedRole::Qualification {
+                        90
+                    } else {
+                        55
+                    },
+                    estimated_cost: 10_u8
+                        .saturating_add(u8::try_from((length / 256).min(40)).unwrap_or(40)),
+                    order,
+                });
+                order += 1;
+                if proposals.len() >= MAX_PENDING_PROPOSALS {
+                    return proposals;
+                }
+            }
+        }
+        for identifier in identifier_cues(&candidate.evidence.content)
+            .into_iter()
+            .take(2)
+        {
+            if need.anchors.iter().any(|anchor| anchor == &identifier) {
+                continue;
+            }
+            let role = entries
+                .iter()
+                .find(|entry| {
+                    entry.subject == candidate.subject
+                        && matches!(
+                            entry.role,
+                            NeedRole::Definition
+                                | NeedRole::RelatedSupport
+                                | NeedRole::Effect
+                                | NeedRole::Alternative
+                        )
+                })
+                .map_or(NeedRole::RelatedSupport, |entry| entry.role);
+            if state.seen_queries.contains(&identifier) {
+                continue;
+            }
+            proposals.push(AcquisitionProposal {
+                subject: candidate.subject,
+                role,
+                work: AcquisitionWork::Search {
+                    query: identifier.clone(),
+                },
+                explicit: entries.iter().any(|entry| {
+                    entry.subject == candidate.subject && entry.role == role && entry.priority > 80
+                }),
+                expected_gain: if role == NeedRole::RelatedSupport {
+                    55
+                } else {
+                    70
+                },
+                estimated_cost: 20,
+                order,
+            });
+            order += 1;
+            if proposals.len() >= MAX_PENDING_PROPOSALS {
+                return proposals;
+            }
+        }
+    }
+    proposals
+}
+
+// This function verifies and records each candidate before advancing the shared ledger.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+async fn search_and_acquire(
+    service: &EngineService,
+    request: &RetrievalRequest,
+    root: &Path,
+    entries: &[NeedEntry],
+    query: &str,
+    subject: usize,
+    role: NeedRole,
+    direct: bool,
+    reader: &mut EvidenceReader,
+    state: &mut RequestState,
+) -> crate::EngineResult<()> {
+    let options = context_options(
+        root,
+        query,
+        &request.scope,
+        request.limits.hits_per_action,
+        &request.routes,
+        request.refresh,
+        request.allow_remote,
+        None,
+    );
+    let result = Box::pin(service.context(options)).await?;
+    state.usage.actions = state.usage.actions.saturating_add(1);
+    state.usage.queries = state.usage.queries.saturating_add(1);
+    state.observations.push(observation_summary(&result, query));
+    let items = if result.group_results.is_empty() {
+        result.items.clone()
+    } else {
+        result
+            .group_results
+            .iter()
+            .flat_map(|group| group.items.iter().cloned())
+            .collect()
+    };
+    state.usage.candidates = state.usage.candidates.saturating_add(items.len());
+    for item in items {
+        if reader.usage().requests >= request.limits.evidence_requests {
+            state.stop = Some(RetrievalStopReason::EvidenceLimit);
+            state.gaps.push(RetrievalGap {
+                subject: Some(query.to_owned()),
+                reason: RetrievalGapReason::ResourceLimit,
+                detail: "request-local source verification allowance is exhausted".into(),
+            });
+            break;
+        }
+        if !path_in_scope(&item.relative_path, &request.scope) {
+            state.gaps.push(RetrievalGap {
+                subject: Some(query.to_owned()),
+                reason: RetrievalGapReason::OutOfScope,
+                detail: "a discovery candidate was outside the effective path scope".into(),
+            });
+            continue;
+        }
+        let Some(evidence_request) = context_item_request(root, &item) else {
+            state.gaps.push(RetrievalGap {
+                subject: Some(query.to_owned()),
+                reason: RetrievalGapReason::UnsupportedCoordinates,
+                detail: "a discovery candidate lacked a verifiable source interval".into(),
+            });
+            continue;
+        };
+        let key = evidence_key(&evidence_request);
+        if state.seen_evidence.insert(key.clone()) {
+            match reader.read(&evidence_request) {
+                Ok(evidence) if evidence.content == item.content => {
+                    let roles =
+                        roles_for_checked_evidence(entries, subject, role, &evidence.content);
+                    let roles = roles_distinct_from_focal(subject, &evidence, roles, state);
+                    if roles.is_empty() {
+                        continue;
+                    }
+                    if !retain_candidate(
+                        request,
+                        state,
+                        Candidate {
+                            subject,
+                            roles,
+                            evidence,
+                            direct,
+                            form: if offsets(&item.range) == offsets(&item.content_range) {
+                                RetrievalForm::Expanded
+                            } else {
+                                RetrievalForm::Compact
+                            },
+                            order: state.next_order,
+                            unit_range: Some(item.range.clone()),
+                        },
+                    ) {
+                        break;
+                    }
+                }
+                Ok(_) => state.gaps.push(RetrievalGap {
+                    subject: Some(query.to_owned()),
+                    reason: RetrievalGapReason::StaleSource,
+                    detail: "indexed content did not match the verified source interval".into(),
+                }),
+                Err(gap) => {
+                    state.gaps.push(map_evidence_gap(Some(query), gap.code));
+                    if is_evidence_limit(gap.code) {
+                        state.stop = Some(RetrievalStopReason::EvidenceLimit);
+                        break;
+                    }
+                }
+            }
+        } else if let Some(existing) = state.candidates.iter().find(|candidate| {
+            candidate.evidence.relative_path == evidence_request.relative_path
+                && candidate.evidence.source_sha256
+                    == evidence_request.expected_sha256.to_ascii_lowercase()
+                && offsets(&candidate.evidence.range)
+                    == Some((evidence_request.start_byte, evidence_request.end_byte))
+        }) {
+            let evidence = existing.evidence.clone();
+            let roles = roles_for_checked_evidence(entries, subject, role, &evidence.content);
+            let roles = roles_distinct_from_focal(subject, &evidence, roles, state);
+            if roles.is_empty() {
+                continue;
+            }
+            if !retain_candidate(
+                request,
+                state,
+                Candidate {
+                    subject,
+                    roles,
+                    evidence,
+                    direct,
+                    form: if offsets(&item.range) == offsets(&item.content_range) {
+                        RetrievalForm::Expanded
+                    } else {
+                        RetrievalForm::Compact
+                    },
+                    order: state.next_order,
+                    unit_range: Some(item.range.clone()),
+                },
+            ) {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn roles_for_checked_evidence(
+    entries: &[NeedEntry],
+    subject: usize,
+    proposed_role: NeedRole,
+    content: &str,
+) -> Vec<NeedRole> {
+    let normalized = content.to_ascii_lowercase();
+    let has_qualification_cue = ["if", "unless", "except", "when", "provided that"]
+        .iter()
+        .any(|cue| contains_phrase(&normalized, cue));
+    let requested_qualification = entries
+        .iter()
+        .any(|entry| entry.subject == subject && entry.role == NeedRole::Qualification);
+    let primary = if proposed_role == NeedRole::Qualification && !has_qualification_cue {
+        NeedRole::RelatedSupport
+    } else {
+        proposed_role
+    };
+    let mut roles = vec![primary];
+    if requested_qualification && has_qualification_cue && !roles.contains(&NeedRole::Qualification)
+    {
+        roles.push(NeedRole::Qualification);
+    }
+    roles
+}
+
+fn roles_distinct_from_focal(
+    subject: usize,
+    evidence: &EvidenceItem,
+    mut roles: Vec<NeedRole>,
+    state: &RequestState,
+) -> Vec<NeedRole> {
+    if roles.contains(&NeedRole::RelatedSupport)
+        && state.candidates.iter().any(|candidate| {
+            candidate.direct
+                && candidate.subject == subject
+                && candidate.roles.contains(&NeedRole::Focal)
+                && candidate.evidence.relative_path == evidence.relative_path
+                && candidate.evidence.source_sha256 == evidence.source_sha256
+                && match (offsets(&candidate.evidence.range), offsets(&evidence.range)) {
+                    (Some((left_start, left_end)), Some((right_start, right_end))) => {
+                        left_start < right_end && right_start < left_end
+                    }
+                    _ => false,
+                }
+        })
+    {
+        roles.retain(|role| *role != NeedRole::RelatedSupport);
+    }
+    roles
+}
+
+#[allow(clippy::too_many_arguments)]
+fn context_options(
+    root: &Path,
+    query: &str,
+    scope: &crate::api::retrieval::RetrievalScope,
+    limit: usize,
+    routes: &[ContextRouteMode],
+    refresh: Option<crate::api::context::options::RefreshPolicy>,
+    allow_remote: bool,
+    extra_path: Option<&Path>,
+) -> ContextOptions {
+    let mut paths = scope.paths.clone();
+    if let Some(path) = extra_path
+        && !paths.iter().any(|existing| existing == path)
+    {
+        paths.push(path.to_path_buf());
+    }
+    let filter = QueryFilter {
+        globs: scope_globs(&paths),
+        ..QueryFilter::default()
+    };
+    let hybrid = routes.len() == 2
+        && routes.contains(&ContextRouteMode::Fts)
+        && routes.contains(&ContextRouteMode::Vector);
+    let core_routes = if hybrid {
+        Vec::new()
+    } else {
+        routes
+            .iter()
+            .map(|mode| ContextRoute {
+                mode: *mode,
+                query: query.to_owned(),
+            })
+            .collect()
+    };
+    ContextOptions {
+        query: hybrid.then(|| query.to_owned()),
+        root: Some(root.to_path_buf()),
+        routes: core_routes,
+        limit: Some(limit),
+        auto_update: false,
+        refresh,
+        filter,
+        allow_remote,
+        ..ContextOptions::default()
+    }
+}
+
+fn scope_globs(paths: &[PathBuf]) -> Vec<GlobRule> {
+    let mut rules = Vec::new();
+    for path in paths {
+        let path = path.to_string_lossy().replace('\\', "/");
+        if path.is_empty() || path == "." {
+            continue;
+        }
+        let path = escape_glob_literal(&path);
+        rules.push(GlobRule::from(path.clone()));
+        rules.push(GlobRule::from(format!("{path}/**")));
+    }
+    rules
+}
+
+fn escape_glob_literal(path: &str) -> String {
+    let mut escaped = String::with_capacity(path.len());
+    for character in path.chars() {
+        if matches!(character, '*' | '?' | '[' | ']' | '{' | '}' | '!' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
+
+fn observation_summary(
+    result: &crate::api::context::ContextResult,
+    query: &str,
+) -> RetrievalObservationSummary {
+    let observation = result
+        .workspace_index
+        .as_ref()
+        .and_then(|index| index.observation.as_ref());
+    RetrievalObservationSummary {
+        query: query.to_owned(),
+        freshness: result.freshness.clone(),
+        read_view: observation.map(|value| value.read_view),
+        generation: observation.and_then(|value| value.storage_generation.clone()),
+    }
+}
+
+fn context_item_request(root: &Path, item: &ContextItem) -> Option<EvidenceRequest> {
+    let file_sha256 = item.file_sha256.as_deref()?;
+    let (start_byte, end_byte) = offsets(&item.content_range)?;
+    let (expected_start_line, expected_end_line) = match &item.content_range {
+        ContentRange::Text {
+            start_line,
+            end_line,
+            ..
+        } => (Some(*start_line), Some(*end_line)),
+        ContentRange::File | ContentRange::Byte { .. } => (None, None),
+    };
+    Some(EvidenceRequest {
+        project: root.to_string_lossy().into_owned(),
+        relative_path: item.relative_path.clone(),
+        expected_sha256: file_sha256.to_owned(),
+        start_byte,
+        end_byte,
+        expected_start_line,
+        expected_end_line,
+    })
+}
+
+fn evidence_request_for_range(
+    evidence: &EvidenceItem,
+    range: &ContentRange,
+    project: &str,
+) -> Option<EvidenceRequest> {
+    let (start_byte, end_byte) = offsets(range)?;
+    let (expected_start_line, expected_end_line) = match range {
+        ContentRange::Text {
+            start_line,
+            end_line,
+            ..
+        } => (Some(*start_line), Some(*end_line)),
+        ContentRange::File | ContentRange::Byte { .. } => (None, None),
+    };
+    Some(EvidenceRequest {
+        project: project.to_owned(),
+        relative_path: evidence.relative_path.clone(),
+        expected_sha256: evidence.source_sha256.clone(),
+        start_byte,
+        end_byte,
+        expected_start_line,
+        expected_end_line,
+    })
+}
+
+fn reference_request(
+    root: &Path,
+    reference: &crate::api::retrieval::RetrievalReference,
+) -> EvidenceRequest {
+    EvidenceRequest {
+        project: root.to_string_lossy().into_owned(),
+        relative_path: reference.relative_path.clone(),
+        expected_sha256: reference.source_sha256.clone(),
+        start_byte: reference.start_byte,
+        end_byte: reference.end_byte,
+        expected_start_line: None,
+        expected_end_line: None,
+    }
+}
+
+fn checked_reference(
+    request: &RetrievalRequest,
+    root: &Path,
+    reference: &crate::api::retrieval::RetrievalReference,
+) -> crate::EngineResult<crate::api::retrieval::RetrievalReference> {
+    if !path_in_scope(&reference.relative_path, &request.scope)
+        || !path_in_scope(&reference.relative_path, &reference.scope)
+    {
+        return Err(crate::EngineError::invalid_argument(
+            "retrieval reference is outside the current workspace scope",
+        ));
+    }
+    let reference_root = reference.workspace.canonicalize().map_err(|_| {
+        crate::EngineError::invalid_argument("retrieval reference workspace is unavailable")
+    })?;
+    if reference_root != root {
+        return Err(crate::EngineError::invalid_argument(
+            "retrieval reference is bound to another workspace",
+        ));
+    }
+    Ok(reference.clone())
+}
+
+fn path_in_scope(path: &Path, scope: &crate::api::retrieval::RetrievalScope) -> bool {
+    scope.paths.is_empty()
+        || scope
+            .paths
+            .iter()
+            .any(|prefix| path == prefix || path.starts_with(prefix))
+}
+
+fn evidence_key(request: &EvidenceRequest) -> (PathBuf, String, usize, usize) {
+    (
+        request.relative_path.clone(),
+        request.expected_sha256.to_ascii_lowercase(),
+        request.start_byte,
+        request.end_byte,
+    )
+}
+
+fn retain_candidate(
+    request: &RetrievalRequest,
+    state: &mut RequestState,
+    candidate: Candidate,
+) -> bool {
+    let bytes = candidate.evidence.content.len();
+    if bytes
+        > request
+            .limits
+            .intermediate_bytes
+            .saturating_sub(state.usage.intermediate_bytes)
+    {
+        state.gaps.push(RetrievalGap {
+            subject: request.action.need_text().map(str::to_owned),
+            reason: RetrievalGapReason::ResourceLimit,
+            detail: "cumulative intermediate evidence bytes are exhausted".into(),
+        });
+        state.stop = Some(RetrievalStopReason::EvidenceLimit);
+        return false;
+    }
+    state.usage.intermediate_bytes = state.usage.intermediate_bytes.saturating_add(bytes);
+    add_candidate(state, candidate);
+    true
+}
+
+fn add_candidate(state: &mut RequestState, candidate: Candidate) {
+    let range = offsets(&candidate.evidence.range);
+    if let Some(existing) = state.candidates.iter_mut().find(|existing| {
+        existing.subject == candidate.subject
+            && existing.evidence.relative_path == candidate.evidence.relative_path
+            && existing.evidence.source_sha256 == candidate.evidence.source_sha256
+            && offsets(&existing.evidence.range) == range
+    }) {
+        for role in candidate.roles {
+            if !existing.roles.contains(&role) {
+                existing.roles.push(role);
+            }
+        }
+        existing.direct |= candidate.direct;
+        if existing.unit_range.is_none() {
+            existing.unit_range = candidate.unit_range;
+        }
+        return;
+    }
+    state.next_order = state.next_order.saturating_add(1);
+    state.candidates.push(candidate);
+}
+
+fn identifier_cues(text: &str) -> Vec<String> {
+    const STOP: &[&str] = &[
+        "public",
+        "private",
+        "protected",
+        "internal",
+        "static",
+        "async",
+        "await",
+        "return",
+        "throw",
+        "if",
+        "else",
+        "new",
+        "this",
+        "null",
+        "true",
+        "false",
+        "string",
+        "int",
+        "void",
+        "bool",
+        "class",
+        "method",
+        "value",
+        "when",
+        "then",
+        "than",
+        "with",
+        "from",
+    ];
+    let bytes = text.as_bytes();
+    let mut cues = Vec::new();
+    let mut cursor = 0;
+    while cursor < bytes.len() {
+        if !(bytes[cursor].is_ascii_alphanumeric() || bytes[cursor] == b'_') {
+            cursor += 1;
+            continue;
+        }
+        let start = cursor;
+        cursor += 1;
+        while cursor < bytes.len()
+            && (bytes[cursor].is_ascii_alphanumeric() || bytes[cursor] == b'_')
+        {
+            cursor += 1;
+        }
+        let Some(word) = text.get(start..cursor) else {
+            continue;
+        };
+        if word.len() < 3
+            || STOP.iter().any(|stop| word.eq_ignore_ascii_case(stop))
+            || (!word.chars().any(char::is_uppercase) && !word.contains('_'))
+        {
+            continue;
+        }
+        let suffix = text[cursor..].trim_start();
+        let call_shaped = suffix.starts_with('(');
+        cues.push((!call_shaped, start, word.to_owned()));
+    }
+    cues.sort_by_key(|(call_rank, order, _)| (*call_rank, *order));
+    let mut seen = HashSet::new();
+    cues.into_iter()
+        .filter(|(_, _, word)| seen.insert(word.clone()))
+        .take(4)
+        .map(|(_, _, word)| word)
+        .collect()
+}
+
+fn query_for(need: &RetrievalNeed, anchor: Option<&str>) -> String {
+    anchor.map_or_else(
+        || need.original.clone(),
+        |anchor| format!("{} {anchor}", need.original),
+    )
+}
+
+fn offsets(range: &ContentRange) -> Option<(usize, usize)> {
+    match range {
+        ContentRange::Text {
+            start_byte_offset,
+            end_byte_offset,
+            ..
+        } => Some((*start_byte_offset, *end_byte_offset)),
+        ContentRange::Byte {
+            start_offset,
+            end_offset,
+        } => Some((
+            usize::try_from(*start_offset).ok()?,
+            usize::try_from(*end_offset).ok()?,
+        )),
+        ContentRange::File => None,
+    }
+}
+
+fn is_evidence_limit(code: crate::api::evidence::EvidenceGapCode) -> bool {
+    matches!(
+        code,
+        crate::api::evidence::EvidenceGapCode::SnippetBudgetExceeded
+            | crate::api::evidence::EvidenceGapCode::ItemBudgetExceeded
+            | crate::api::evidence::EvidenceGapCode::RequestBudgetExceeded
+            | crate::api::evidence::EvidenceGapCode::SourceBudgetExceeded
+    )
+}
+
+fn map_evidence_gap(
+    subject: Option<&str>,
+    code: crate::api::evidence::EvidenceGapCode,
+) -> RetrievalGap {
+    use crate::api::evidence::EvidenceGapCode;
+    let (reason, detail) = match code {
+        EvidenceGapCode::InvalidProject
+        | EvidenceGapCode::AbsolutePath
+        | EvidenceGapCode::Traversal
+        | EvidenceGapCode::OutOfRoot
+        | EvidenceGapCode::Symlink => (
+            RetrievalGapReason::OutOfScope,
+            "source access did not satisfy the authorized workspace boundary",
+        ),
+        EvidenceGapCode::Missing => (
+            RetrievalGapReason::MissingEvidence,
+            "the addressed source is no longer available",
+        ),
+        EvidenceGapCode::StaleHash | EvidenceGapCode::StaleCoordinates => (
+            RetrievalGapReason::StaleSource,
+            "the source revision or interval no longer matches the reference",
+        ),
+        EvidenceGapCode::InvalidRange | EvidenceGapCode::NotUtf8 => (
+            RetrievalGapReason::UnsupportedCoordinates,
+            "the source cannot be represented as the requested UTF-8 interval",
+        ),
+        EvidenceGapCode::SnippetBudgetExceeded
+        | EvidenceGapCode::ItemBudgetExceeded
+        | EvidenceGapCode::RequestBudgetExceeded
+        | EvidenceGapCode::SourceBudgetExceeded => (
+            RetrievalGapReason::ResourceLimit,
+            "the cumulative source verification allowance was reached",
+        ),
+    };
+    RetrievalGap {
+        subject: subject.map(str::to_owned),
+        reason,
+        detail: detail.into(),
+    }
+}
+
+async fn inspect_reference(
+    service: &EngineService,
+    request: &RetrievalRequest,
+    root: &Path,
+    reference: &crate::api::retrieval::RetrievalReference,
+    extent: RetrievalExtent,
+    reader: &mut EvidenceReader,
+    state: &mut RequestState,
+) -> crate::EngineResult<()> {
+    let exact = match reader.read(&reference_request(root, reference)) {
+        Ok(evidence) => evidence,
+        Err(gap) => {
+            state.gaps.push(map_evidence_gap(None, gap.code));
+            state.stop = Some(if is_evidence_limit(gap.code) {
+                RetrievalStopReason::EvidenceLimit
+            } else {
+                RetrievalStopReason::NoUsefulAction
+            });
+            return Ok(());
+        }
+    };
+    state.usage.actions = 1;
+    if !retain_candidate(
+        request,
+        state,
+        Candidate {
+            subject: 0,
+            roles: vec![NeedRole::Focal],
+            evidence: exact.clone(),
+            direct: true,
+            form: RetrievalForm::Compact,
+            order: 0,
+            unit_range: None,
+        },
+    ) {
+        return Ok(());
+    }
+    if extent == RetrievalExtent::Exact {
+        state.stop = Some(RetrievalStopReason::NoUsefulAction);
+        return Ok(());
+    }
+    let scope = crate::api::retrieval::RetrievalScope {
+        paths: vec![reference.relative_path.clone()],
+    };
+    let query = exact.content.chars().take(128).collect::<String>();
+    if query.trim().is_empty() {
+        state.gaps.push(RetrievalGap {
+            subject: None,
+            reason: RetrievalGapReason::UnsupportedCoordinates,
+            detail: "the referenced interval has no searchable text for structural expansion"
+                .into(),
+        });
+        return Ok(());
+    }
+    let options = context_options(
+        root,
+        &query,
+        &scope,
+        request.limits.hits_per_action,
+        &request.routes,
+        request.refresh,
+        request.allow_remote,
+        Some(&reference.relative_path),
+    );
+    let result = Box::pin(service.context(options)).await?;
+    state.usage.actions = state.usage.actions.saturating_add(1);
+    state.usage.queries = state.usage.queries.saturating_add(1);
+    state
+        .observations
+        .push(observation_summary(&result, &query));
+    for item in result.items {
+        if item.relative_path != reference.relative_path {
+            continue;
+        }
+        let Some(evidence_request) = context_item_request(root, &item) else {
+            continue;
+        };
+        if !extent_matches(&item.range, &exact.range, extent) {
+            continue;
+        }
+        match reader.read(&evidence_request) {
+            Ok(evidence) if evidence.content == item.content => {
+                let _ = retain_candidate(
+                    request,
+                    state,
+                    Candidate {
+                        subject: 0,
+                        roles: vec![NeedRole::RelatedSupport],
+                        evidence,
+                        direct: false,
+                        form: RetrievalForm::Expanded,
+                        order: state.next_order,
+                        unit_range: Some(item.range),
+                    },
+                );
+                return Ok(());
+            }
+            Ok(_) => {}
+            Err(gap) => state.gaps.push(map_evidence_gap(None, gap.code)),
+        }
+    }
+    state.gaps.push(RetrievalGap {
+        subject: None,
+        reason: RetrievalGapReason::UnsupportedCoordinates,
+        detail: "Core did not provide a checked enclosing unit for this reference".into(),
+    });
+    Ok(())
+}
+
+fn extent_matches(candidate: &ContentRange, exact: &ContentRange, extent: RetrievalExtent) -> bool {
+    let Some((candidate_start, candidate_end)) = offsets(candidate) else {
+        return false;
+    };
+    let Some((exact_start, exact_end)) = offsets(exact) else {
+        return false;
+    };
+    match extent {
+        RetrievalExtent::Exact => candidate_start == exact_start && candidate_end == exact_end,
+        RetrievalExtent::EnclosingUnit => {
+            candidate_start <= exact_start && candidate_end >= exact_end
+        }
+        RetrievalExtent::NeighboringSource => match (candidate, exact) {
+            (
+                ContentRange::Text {
+                    start_line: candidate_start,
+                    end_line: candidate_end,
+                    ..
+                },
+                ContentRange::Text {
+                    start_line: exact_start,
+                    end_line: exact_end,
+                    ..
+                },
+            ) => {
+                let distance = if candidate_end < exact_start {
+                    exact_start.saturating_sub(*candidate_end)
+                } else if exact_end < candidate_start {
+                    candidate_start.saturating_sub(*exact_end)
+                } else {
+                    0
+                };
+                distance <= 5
+            }
+            _ => false,
+        },
+    }
+}
+
+fn verify_references(
+    request: &RetrievalRequest,
+    root: &Path,
+    references: &[crate::api::retrieval::RetrievalReference],
+    asserted_material: &[String],
+    reader: &mut EvidenceReader,
+    mut state: RequestState,
+) -> RetrievalResult {
+    let mut refreshed_paths = HashSet::new();
+    for (index, reference) in references.iter().enumerate() {
+        let checked = checked_reference(request, root, reference);
+        let verification = match checked {
+            Err(_) => RetrievalVerification {
+                reference: reference.clone(),
+                status: RetrievalVerificationStatus::OutOfScope,
+                failure: Some(RetrievalGapReason::OutOfScope),
+            },
+            Ok(reference) => {
+                if refreshed_paths.insert(reference.relative_path.clone()) {
+                    let _ = reader.invalidate(&reference.relative_path);
+                }
+                match reader.read(&reference_request(root, &reference)) {
+                    Ok(item)
+                        if asserted_material
+                            .get(index)
+                            .is_none_or(|asserted| asserted == &item.content) =>
+                    {
+                        RetrievalVerification {
+                            reference,
+                            status: RetrievalVerificationStatus::Verified,
+                            failure: None,
+                        }
+                    }
+                    Ok(_) => RetrievalVerification {
+                        reference,
+                        status: RetrievalVerificationStatus::Invalid,
+                        failure: Some(RetrievalGapReason::StaleSource),
+                    },
+                    Err(gap) => {
+                        let mapped = map_evidence_gap(None, gap.code);
+                        RetrievalVerification {
+                            reference,
+                            status: match mapped.reason {
+                                RetrievalGapReason::StaleSource => {
+                                    RetrievalVerificationStatus::Stale
+                                }
+                                RetrievalGapReason::OutOfScope => {
+                                    RetrievalVerificationStatus::OutOfScope
+                                }
+                                _ => RetrievalVerificationStatus::Unavailable,
+                            },
+                            failure: Some(mapped.reason),
+                        }
+                    }
+                }
+            }
+        };
+        if let Some(failure) = verification.failure {
+            state.gaps.push(RetrievalGap {
+                subject: None,
+                reason: failure,
+                detail: "a referenced source interval could not be verified".into(),
+            });
+        }
+        state.verifications.push(verification);
+    }
+    state.usage.actions = references.len();
+    state.usage.evidence = reader.usage();
+    let all_verified = state
+        .verifications
+        .iter()
+        .all(|verification| verification.status == RetrievalVerificationStatus::Verified);
+    let mut result = RetrievalResult {
+        scope: request.scope.clone(),
+        status: if all_verified {
+            RetrievalStatus::Complete
+        } else {
+            RetrievalStatus::Partial
+        },
+        stop: RetrievalStopReason::NoUsefulAction,
+        observations: Vec::new(),
+        groups: Vec::<RetrievalGroup>::new(),
+        passages: Vec::new(),
+        verifications: state.verifications,
+        gaps: state.gaps,
+        usage: state.usage,
+    };
+    context::enforce_output_budget(&mut result, request.limits.output_bytes);
+    result
+}
+
+#[cfg(test)]
+mod tests;

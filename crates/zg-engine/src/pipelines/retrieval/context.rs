@@ -1,0 +1,560 @@
+//! Deterministic witness, contribution, and context selection.
+
+use std::collections::HashSet;
+
+use crate::api::retrieval::{
+    NeedRole, RetrievalGap, RetrievalGapReason, RetrievalGroup, RetrievalLimits, RetrievalPassage,
+    RetrievalReference, RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason,
+};
+
+use super::{Candidate, acquisition::NeedEntry};
+
+// Selection, omission accounting, and status are intentionally finalized together.
+#[allow(clippy::too_many_lines)]
+pub(super) fn build_result(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    entries: &[NeedEntry],
+    state: super::RequestState,
+) -> RetrievalResult {
+    let super::RequestState {
+        candidates,
+        observations,
+        mut gaps,
+        mut usage,
+        stop,
+        verifications,
+        ..
+    } = state;
+    let candidates = merge_contained_candidates(candidates);
+    let selected = select_candidates(&candidates, entries, request.limits);
+    let mut passages = Vec::new();
+    let mut selected_ids: Vec<(usize, String)> = Vec::new();
+    let mut used_bytes = 0usize;
+
+    for candidate_index in selected {
+        let candidate = &candidates[candidate_index];
+        let bytes = candidate.evidence.content.len();
+        if passages.len() >= request.limits.passages
+            || bytes > request.limits.retained_bytes.saturating_sub(used_bytes)
+        {
+            continue;
+        }
+        let id = format!("P{}", passages.len() + 1);
+        used_bytes = used_bytes.saturating_add(bytes);
+        let Some((start_byte, end_byte)) = offsets(&candidate.evidence.range) else {
+            gaps.push(RetrievalGap {
+                subject: None,
+                reason: RetrievalGapReason::UnsupportedCoordinates,
+                detail: "checked source extent is not byte-addressable".into(),
+            });
+            continue;
+        };
+        selected_ids.push((candidate_index, id.clone()));
+        passages.push(RetrievalPassage {
+            id,
+            role: primary_role(candidate),
+            form: candidate.form,
+            evidence: candidate.evidence.clone(),
+            reference: RetrievalReference {
+                version: 1,
+                workspace: root.to_path_buf(),
+                scope: request.scope.clone(),
+                relative_path: candidate.evidence.relative_path.clone(),
+                source_sha256: candidate.evidence.source_sha256.clone(),
+                start_byte,
+                end_byte,
+            },
+        });
+    }
+
+    let mut groups = Vec::new();
+    for subject in 0..entries
+        .iter()
+        .map(|entry| entry.subject)
+        .max()
+        .map_or(0, |maximum| maximum + 1)
+    {
+        let mut group = RetrievalGroup {
+            id: format!("G{}", subject + 1),
+            focal: Vec::new(),
+            supporting: Vec::new(),
+            required: Vec::new(),
+            alternatives: Vec::new(),
+        };
+        for (candidate_index, id) in &selected_ids {
+            let candidate = &candidates[*candidate_index];
+            if candidate.subject != subject {
+                continue;
+            }
+            if candidate.roles.contains(&NeedRole::Focal) {
+                group.focal.push(id.clone());
+            }
+            if candidate.roles.iter().any(|role| *role != NeedRole::Focal) {
+                group.supporting.push(id.clone());
+            }
+            if entries.iter().any(|entry| {
+                entry.subject == subject
+                    && entry.role != NeedRole::Focal
+                    && candidate.roles.contains(&entry.role)
+            }) {
+                group.required.push(id.clone());
+            }
+            if candidate.roles.contains(&NeedRole::Alternative) {
+                group.alternatives.push(id.clone());
+            }
+        }
+        if !group.focal.is_empty() || !group.supporting.is_empty() {
+            groups.push(group);
+        }
+    }
+
+    for entry in entries {
+        if entry.role == NeedRole::Focal {
+            continue;
+        }
+        let witnessed = selected_ids.iter().any(|(candidate_index, _)| {
+            candidates[*candidate_index].subject == entry.subject
+                && candidates[*candidate_index].roles.contains(&entry.role)
+        });
+        if !witnessed {
+            gaps.push(RetrievalGap {
+                subject: request.action.need_text().map(str::to_owned),
+                reason: RetrievalGapReason::OmittedSupport,
+                detail: format!(
+                    "no checked passage was selected for the requested {:?} contribution",
+                    entry.role
+                ),
+            });
+        }
+    }
+
+    if passages.is_empty() && gaps.is_empty() {
+        gaps.push(RetrievalGap {
+            subject: request.action.need_text().map(str::to_owned),
+            reason: RetrievalGapReason::MissingEvidence,
+            detail: "no source-backed passage was acquired within scope".into(),
+        });
+    }
+    usage.retained_bytes = passages
+        .iter()
+        .map(|passage| passage.evidence.content.len())
+        .sum();
+    let status = if passages.is_empty() {
+        if gaps.is_empty() {
+            RetrievalStatus::Empty
+        } else {
+            RetrievalStatus::Failed
+        }
+    } else if gaps.is_empty() {
+        RetrievalStatus::Complete
+    } else {
+        RetrievalStatus::Partial
+    };
+    let mut result = RetrievalResult {
+        scope: request.scope.clone(),
+        status,
+        stop: stop.unwrap_or(RetrievalStopReason::NoUsefulAction),
+        observations,
+        groups,
+        passages,
+        verifications,
+        gaps,
+        usage,
+    };
+    enforce_output_budget(&mut result, request.limits.output_bytes);
+    result
+}
+
+pub(super) fn enforce_output_budget(result: &mut RetrievalResult, max_bytes: usize) {
+    loop {
+        result.usage.retained_bytes = result
+            .passages
+            .iter()
+            .map(|passage| passage.evidence.content.len())
+            .sum();
+        let final_size = canonical_output_size(result);
+        if final_size <= max_bytes {
+            return;
+        }
+
+        if let Some(removed) = result.passages.pop() {
+            let id = removed.id;
+            let required = result
+                .groups
+                .iter()
+                .any(|group| group.required.contains(&id) || group.focal.contains(&id));
+            for group in &mut result.groups {
+                group.focal.retain(|passage| passage != &id);
+                group.supporting.retain(|passage| passage != &id);
+                group.required.retain(|passage| passage != &id);
+                group.alternatives.retain(|passage| passage != &id);
+            }
+            if required
+                && !result
+                    .gaps
+                    .iter()
+                    .any(|gap| gap.reason == RetrievalGapReason::OmittedSupport)
+            {
+                result.gaps.push(RetrievalGap {
+                    subject: None,
+                    reason: RetrievalGapReason::OmittedSupport,
+                    detail: "required evidence did not fit the result envelope".into(),
+                });
+            }
+            result.groups.retain(|group| {
+                !group.focal.is_empty()
+                    || !group.supporting.is_empty()
+                    || !group.alternatives.is_empty()
+            });
+            result.status = if result.passages.is_empty() {
+                RetrievalStatus::Failed
+            } else {
+                RetrievalStatus::Partial
+            };
+            continue;
+        }
+
+        result.groups.clear();
+        result.observations.clear();
+        result.verifications.clear();
+        result.gaps = vec![RetrievalGap {
+            subject: None,
+            reason: RetrievalGapReason::ResourceLimit,
+            detail: "mandatory retrieval status exceeded the result envelope".into(),
+        }];
+        result.status = RetrievalStatus::Failed;
+        result.stop = RetrievalStopReason::EvidenceLimit;
+        canonical_output_size(result);
+        return;
+    }
+}
+
+fn canonical_output_size(result: &mut RetrievalResult) -> usize {
+    let mut measured = 0;
+    loop {
+        result.usage.output_bytes = measured;
+        let next = crate::presentation::retrieval::render(result).len();
+        if next == measured {
+            return measured;
+        }
+        measured = next;
+    }
+}
+
+fn select_candidates(
+    candidates: &[Candidate],
+    entries: &[NeedEntry],
+    limits: RetrievalLimits,
+) -> Vec<usize> {
+    let mut selected = Vec::new();
+    let mut selected_roles = HashSet::new();
+    let mut used_bytes = 0usize;
+
+    // Preserve at least one directly requested focal witness for each subject before complements.
+    let subject_count = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::Focal)
+        .map(|entry| entry.subject)
+        .collect::<HashSet<_>>()
+        .len();
+    for subject in 0..subject_count {
+        let candidate = candidates
+            .iter()
+            .enumerate()
+            .find(|(_, candidate)| candidate.subject == subject && candidate.direct);
+        if let Some((index, candidate)) = candidate {
+            let bytes = candidate.evidence.content.len();
+            if selected.len() < limits.passages
+                && bytes <= limits.retained_bytes.saturating_sub(used_bytes)
+            {
+                used_bytes += bytes;
+                selected.push(index);
+                selected_roles.extend(candidate.roles.iter().map(|role| (subject, *role)));
+            }
+        }
+    }
+
+    let mut remaining = (0..candidates.len())
+        .filter(|index| !selected.contains(index))
+        .collect::<Vec<_>>();
+    while selected.len() < limits.passages {
+        let choice = remaining
+            .iter()
+            .enumerate()
+            .filter_map(|(position, index)| {
+                let candidate = &candidates[*index];
+                let bytes = candidate.evidence.content.len();
+                if bytes > limits.retained_bytes.saturating_sub(used_bytes) {
+                    return None;
+                }
+                let gain = marginal_gain(candidate, &selected_roles, entries);
+                (gain > 0).then_some((position, *index, gain, bytes))
+            })
+            .max_by_key(|(_, index, gain, bytes)| {
+                (
+                    (*gain).saturating_mul(1024) / (*bytes).max(1),
+                    *gain,
+                    std::cmp::Reverse(*bytes),
+                    std::cmp::Reverse(candidates[*index].order),
+                )
+            });
+        let Some((position, index, _, bytes)) = choice else {
+            break;
+        };
+        let candidate = &candidates[index];
+        selected_roles.extend(
+            candidate
+                .roles
+                .iter()
+                .map(|role| (candidate.subject, *role)),
+        );
+        used_bytes = used_bytes.saturating_add(bytes);
+        selected.push(index);
+        remaining.remove(position);
+    }
+    selected
+}
+
+fn marginal_gain(
+    candidate: &Candidate,
+    selected: &HashSet<(usize, NeedRole)>,
+    entries: &[NeedEntry],
+) -> usize {
+    candidate
+        .roles
+        .iter()
+        .filter(|role| {
+            entries.iter().any(|entry| {
+                entry.subject == candidate.subject
+                    && entry.role == **role
+                    && !selected.contains(&(candidate.subject, **role))
+            })
+        })
+        .map(|role| role_value(*role))
+        .sum()
+}
+
+fn role_value(role: NeedRole) -> usize {
+    match role {
+        NeedRole::Focal => 100,
+        NeedRole::Qualification => 90,
+        NeedRole::Definition => 75,
+        NeedRole::Effect => 70,
+        NeedRole::RelatedSupport => 60,
+        NeedRole::Alternative => 55,
+    }
+}
+
+fn primary_role(candidate: &Candidate) -> NeedRole {
+    if candidate.direct && candidate.roles.contains(&NeedRole::Focal) {
+        return NeedRole::Focal;
+    }
+    candidate
+        .roles
+        .iter()
+        .copied()
+        .max_by_key(|role| role_value(*role))
+        .unwrap_or(NeedRole::Focal)
+}
+
+fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
+    let mut merged: Vec<Candidate> = Vec::new();
+    for candidate in candidates {
+        let Some((start, end)) = offsets(&candidate.evidence.range) else {
+            merged.push(candidate);
+            continue;
+        };
+        let existing = merged.iter().position(|item| {
+            item.evidence.relative_path == candidate.evidence.relative_path
+                && item.evidence.source_sha256 == candidate.evidence.source_sha256
+                && offsets(&item.evidence.range).is_some_and(|(left, right)| {
+                    (left == start && right == end) || (left <= start && right >= end)
+                })
+        });
+        if let Some(index) = existing {
+            let item = &mut merged[index];
+            for role in candidate.roles {
+                if !item.roles.contains(&role) {
+                    item.roles.push(role);
+                }
+            }
+            item.direct |= candidate.direct;
+            item.order = item.order.min(candidate.order);
+            continue;
+        }
+        let contained = merged.iter().position(|item| {
+            item.evidence.relative_path == candidate.evidence.relative_path
+                && item.evidence.source_sha256 == candidate.evidence.source_sha256
+                && offsets(&item.evidence.range)
+                    .is_some_and(|(left, right)| left >= start && right <= end)
+        });
+        if let Some(index) = contained {
+            let mut expanded = candidate;
+            let old = &merged[index];
+            for role in &old.roles {
+                if !expanded.roles.contains(role) {
+                    expanded.roles.push(*role);
+                }
+            }
+            expanded.direct |= old.direct;
+            expanded.order = expanded.order.min(old.order);
+            merged[index] = expanded;
+        } else {
+            merged.push(candidate);
+        }
+    }
+    merged
+}
+
+fn offsets(range: &crate::api::context::result::ContentRange) -> Option<(usize, usize)> {
+    match range {
+        crate::api::context::result::ContentRange::Text {
+            start_byte_offset,
+            end_byte_offset,
+            ..
+        } => Some((*start_byte_offset, *end_byte_offset)),
+        crate::api::context::result::ContentRange::Byte {
+            start_offset,
+            end_offset,
+        } => Some((
+            usize::try_from(*start_offset).ok()?,
+            usize::try_from(*end_offset).ok()?,
+        )),
+        crate::api::context::result::ContentRange::File => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::retrieval::RetrievalForm;
+    #[test]
+    fn context_prioritizes_focal_and_closes_required_witnesses_before_extra_support() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Qualification,
+                anchor: None,
+                priority: 60,
+            },
+        ];
+        let limits = RetrievalLimits {
+            actions: 4,
+            hits_per_action: 4,
+            evidence_requests: 4,
+            source_files: 4,
+            source_bytes: 1024,
+            intermediate_bytes: 512,
+            passages: 2,
+            retained_bytes: 512,
+            output_bytes: 1024,
+        };
+        let selected = vec![0, 1];
+        let candidates = vec![
+            test_candidate(0, NeedRole::Focal, "focal", true, 0),
+            test_candidate(0, NeedRole::Qualification, "guard", false, 1),
+            test_candidate(0, NeedRole::RelatedSupport, "unneeded", false, 2),
+        ];
+        assert_eq!(select_candidates(&candidates, &entries, limits), selected);
+    }
+
+    #[test]
+    fn context_selection_uses_retained_source_budget_separately_from_render_budget() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 50,
+            },
+        ];
+        let limits = RetrievalLimits {
+            passages: 3,
+            retained_bytes: 10,
+            output_bytes: 1024,
+            ..RetrievalLimits::default()
+        };
+        let candidates = vec![
+            test_candidate(0, NeedRole::Focal, "focal", true, 0),
+            test_candidate(0, NeedRole::RelatedSupport, "guard", false, 1),
+            test_candidate(0, NeedRole::RelatedSupport, "extra", false, 2),
+        ];
+        assert_eq!(select_candidates(&candidates, &entries, limits), vec![0, 1]);
+    }
+
+    #[test]
+    fn context_merges_contained_focal_evidence_into_expanded_source_without_duplicate_text() {
+        let mut owner = test_candidate(0, NeedRole::Qualification, "whole owner", false, 1);
+        owner.form = RetrievalForm::Expanded;
+        owner.evidence.range = crate::api::context::result::ContentRange::Text {
+            start_line: 1,
+            end_line: 2,
+            start_byte_offset: 0,
+            end_byte_offset: 11,
+            start_byte_column: 0,
+            end_byte_column: 5,
+        };
+        let mut focal = test_candidate(0, NeedRole::Focal, "owner", true, 0);
+        owner.evidence.relative_path = focal.evidence.relative_path.clone();
+        owner.evidence.source_sha256 = focal.evidence.source_sha256.clone();
+        focal.evidence.range = crate::api::context::result::ContentRange::Text {
+            start_line: 1,
+            end_line: 1,
+            start_byte_offset: 1,
+            end_byte_offset: 6,
+            start_byte_column: 1,
+            end_byte_column: 6,
+        };
+        let merged = merge_contained_candidates(vec![focal, owner]);
+        assert_eq!(merged.len(), 1);
+        assert!(merged[0].direct);
+        assert!(merged[0].roles.contains(&NeedRole::Focal));
+        assert!(merged[0].roles.contains(&NeedRole::Qualification));
+        assert_eq!(merged[0].evidence.content, "whole owner");
+    }
+
+    fn test_candidate(
+        subject: usize,
+        role: NeedRole,
+        content: &str,
+        direct: bool,
+        order: usize,
+    ) -> Candidate {
+        use crate::api::evidence::EvidenceItem;
+        Candidate {
+            subject,
+            roles: vec![role],
+            evidence: EvidenceItem {
+                project: "workspace".into(),
+                relative_path: format!("{order}.cs").into(),
+                source_sha256: format!("{order:064x}"),
+                range: crate::api::context::result::ContentRange::Text {
+                    start_line: 1,
+                    end_line: 1,
+                    start_byte_offset: 0,
+                    end_byte_offset: content.len(),
+                    start_byte_column: 0,
+                    end_byte_column: content.len(),
+                },
+                content: content.into(),
+            },
+            direct,
+            form: RetrievalForm::Compact,
+            order,
+            unit_range: None,
+        }
+    }
+}

@@ -87,6 +87,16 @@ impl ZvecGrep {
             .map_err(|error| error.report_here())
     }
 
+    #[allow(dead_code)]
+    pub(crate) async fn retrieve(
+        &self,
+        request: api::retrieval::RetrievalRequest,
+    ) -> EngineResult<api::retrieval::RetrievalResult> {
+        Box::pin(self.service.retrieve(request))
+            .await
+            .map_err(|error| error.report_here())
+    }
+
     /// Enumerates current files without reading source contents or opening an index.
     pub async fn files(&self, options: FilesOptions) -> EngineResult<FilesResult> {
         lexical::files::list(options)

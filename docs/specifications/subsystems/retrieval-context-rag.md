@@ -1,6 +1,6 @@
 # Subsystem: Retrieval, Ranking, Context, and RAG
 
-Sources of truth: [`PRODUCT.md`](../../../PRODUCT.md), [`ARCHITECTURE.md`](../../../ARCHITECTURE.md), [`ENGINEERING.md`](../../../ENGINEERING.md). Current implementation: `zg-engine` indexed-search pipeline/service, ranking/fusion/features, symbol search, context result assembly and the verified-evidence API. There is no production generation or agent-orchestration module.
+Sources of truth: PRODUCT.md, ARCHITECTURE.md, and ENGINEERING.md. Existing public behavior is implemented by the `zg-engine` indexed-search pipeline/service, ranking/fusion/features, symbol search, context assembly and verified-evidence API. The development branch now has a crate-private adaptive retrieval pipeline backed by these capabilities; it is not exposed through public Rust, MCP, daemon or CLI contracts. The core still provides no answer generation.
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Execute the independent direct-lexical and indexed retrieval paths, combine inde
 - Both initial context and caller-directed expansion, refinement and verification must be useful. Account for actual delivered spans, gaps, freshness, truncation and work within the declared budget scope. Recheck identity on reuse. Keep domain-specific facts with extraction and preserve independent direct search.
 - Integrated behavior, global delivery limits and agent-facing evidence interaction require reviewed interface and compatibility decisions. The owner accepted the [hybrid direction](../../rag/RAG-ARCHITECTURE-PROPOSAL.md). The [pipeline specification](../../rag/RAG-TECHNICAL-SPEC.md) defines the implementation handoff for this TARGET. Its trial policies and thresholds do not change CURRENT contracts.
 
-**CURRENT.** The following sections describe the existing paths and their constraints. Context search and evidence assembly remain separate operations.
+**CURRENT CORE.** The following sections describe the existing public paths and their constraints. Public context search and evidence assembly remain separate operations; the private RAG implementation is tracked by the roadmap and does not change these current contracts.
 
 ## Responsibilities
 

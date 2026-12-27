@@ -163,3 +163,5 @@ pub fn write_context_status(mut writer: impl Write, result: &ContextResult) -> i
     writeln!(writer)?;
     Ok(())
 }
+
+pub(crate) mod retrieval;
