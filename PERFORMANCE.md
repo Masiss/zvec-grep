@@ -85,6 +85,9 @@ The repeated lifecycle extension applied eight additional add/modify/delete/rena
 
 At each cycle end, both arms retained 15 file descriptors; total threads stayed within 107–110 baseline and 107–112 candidate. Candidate PSS did not grow monotonically and ended below the baseline sample. Both indexes reached 598 files, 165,699,512 bytes, 283 SST files, 26 log/WAL files, and two fragment segment directories. This is repeated-operation evidence across a 12-cycle persisted synthetic history, with cycles 5–12 in one daemon process; it is not a long-duration service or maintenance-debt qualification.
 
+One further ABBA was run at the owner request after the pre-run I/O PSI avg10 snapshot fell to 0.66%; it rose to 4.76% by run end. Initial indexing candidate deltas were −2.1% and +36.0% across the two pairs (mean +18.2%). Incremental add/modify/delete/rename reply sums were −42.4% and −47.3% candidate-minus-baseline (mean −44.5%). Thus the earlier +48.2% extension slowdown did not recur for incremental replies, but full indexing remains mixed and pressure rose during this run. It is evidence of host-sensitive timing, not a stable global speedup.
+
+This ABBA also measured candidate PSS 6.3–14.3 MiB above baseline in pair 20 and 21.7–34.6 MiB above in pair 21 at incremental response boundaries, predominantly anonymous PSS. Final reopen deltas were +10.1 and +22.4 MiB. Keep that retained-memory trade-off visible; the earlier repeated soak showed a different endpoint ordering. The global gate remains open.
 The Windows native-cache lock gap remains open. The package matrix includes Windows x64/ARM64 and native/README.md specifies a Job Object, but this host has no Windows runtime; Linux tests do not qualify that path. Stage 3.1 is **NOT READY TO MERGE**.
 
 

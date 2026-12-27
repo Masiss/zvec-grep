@@ -62,7 +62,24 @@ Candidate wall time is substantially higher in this extension, so the measuremen
 
 After cycle 12, both indexes had 598 files and 165,699,512 bytes. Both had 283 SST files, 26 RocksDB log/WAL files, and two fragment segment directories. The index grew by about 22.3 MB from cycle 4 in both arms. File/segment growth is real for this repeated synthetic workload, but the candidate and baseline inventories match; these observations do not establish a compaction or maintenance failure. PSS fluctuated rather than increasing monotonically in the candidate. The 8-cycle single-process extension and 12-cycle persisted history are not an hours-long service soak and do not qualify indefinite retention or maintenance debt.
 
-No code change was justified by this evidence. No further repetitions of the same noisy comparison were run.
+No code change was justified by the extended soak. At the owner request, one further matched ABBA run was then executed on fresh scratch workspaces after the host-load snapshot was lower. No benchmark loop was run.
+
+### Owner-requested ABBA recheck after lower host-load snapshot
+
+The host I/O PSI avg10 snapshot immediately before the run was 0.66%. It rose to 4.76% by the final snapshot, so this run did not stay at the initial pressure level. PSI was recorded as telemetry only and did not gate execution.
+
+The run used the same Stage 3 baseline/candidate CLI and SDK hashes, four independently generated 4,307-file workspaces in baseline → candidate → candidate → baseline order, the production Potion Code 16M v2 / Model2Vec CPU model, current Flat default, and separate scratch model copies. All initial source manifests matched. The canonical model tree and each scratch copy's safetensors weights remained unchanged. Runtime map receipts identify the expected 0125/0126 SDKs. Final canaries passed with fresh results and each index ended at 310 files and 136,355,608–610 bytes.
+
+| Wall-time phase | Pair 20 baseline / candidate | Pair 21 baseline / candidate | Two-pair mean candidate delta |
+|---|---:|---:|---:|
+| Initial full indexing | 3.012 / 2.949 s (−2.1%) | 3.425 / 4.660 s (+36.0%) | +18.2% |
+| Add/modify/delete/rename replies summed | 5.439 / 3.133 s (−42.4%) | 3.999 / 2.107 s (−47.3%) | −44.5% |
+
+The +48.2% candidate wall-time result from the prior extension did not repeat for incremental operations: candidate sums were lower in both pairs here. This makes host/I/O contamination a stronger explanation for that extension result, but does not prove it. Initial indexing remains split by pair. In pair 21, the candidate took 4.660 s versus 3.425 s baseline despite lower process CPU (4.67 versus 5.14 s) and lower process write bytes (165.5 versus 168.3 MB); meanwhile the host I/O PSI was rising and process read bytes also differed. The measurements do not isolate a cause or establish a stable global gain.
+
+The recheck adds a short PSS observation: candidate PSS was 6.3–14.3 MiB above baseline at pair 20 incremental response boundaries and 21.7–34.6 MiB above at pair 21 boundaries. The difference was predominantly anonymous PSS; file PSS was slightly lower for candidate. Candidate PSS after final reopen queries was +10.1 MiB and +22.4 MiB in the two pairs. This is consistent with the previously observed retained-memory trade-off but does not attribute it to a specific patch. The earlier eight-cycle soak showed the opposite baseline/candidate endpoint ordering, so long-run magnitude remains unresolved.
+
+This single ABBA strengthens the evidence that the earlier incremental wall-time outliers were host-sensitive. It leaves global performance unqualified because full indexing remains inconsistent across pairs, I/O pressure rose during the run, and the PSS effect needs to remain visible in the resource trade-off.
 
 ## Platform support and native lock
 
@@ -81,8 +98,8 @@ Stage 3's cache-lock descendant and competing-admission regressions pass on Linu
 | Full Rust, native ABI/linkage, formatting, lint, package and core correctness | **PASS inherited from Stage 3** | Source, SDK inputs and dependencies did not change after the candidate qualification. Comprehensive checks were not rerun. |
 | Cold retrieval | **PASS for Linux page-cache-cold synthetic query path** | All four arms reached 0% page residency, incurred major faults, returned the expected path and preserved index hashes. Physical-device cache state and production-corpus breadth remain outside this evidence. |
 | Freshness/reopen | **PASS for tested synthetic lifecycle** | MCP reopen canaries returned fresh results. Direct cold CLI query itself does not expose a freshness field. |
-| Repeated resource lifecycle | **PARTIAL** | Twelve persisted cycles, eight in one extension process; stable FD/thread counts and matched index inventory. Not a long-duration service soak; PSS and maintenance debt beyond the measured window remain unknown. |
-| Global performance | **NOT QUALIFIED** | Stage 3 +6.9%/+37.2% and Stage 3.1 +48.2% extension wall point are not causally resolved. Higher I/O pressure and near-equal process work make contamination plausible; candidate regression is not ruled out. |
+| Repeated resource lifecycle | **PARTIAL** | Twelve persisted cycles, eight in one extension process; stable FD/thread counts and matched index inventory. A fresh ABBA observed +6.3–34.6 MiB candidate PSS at incremental boundaries, predominantly anonymous; the prior soak had the opposite endpoint ordering. Not a long-duration service soak; PSS and maintenance debt beyond the measured window remain unresolved. |
+| Global performance | **NOT QUALIFIED** | Stage 3 +6.9%/+37.2%, prior Stage 3.1 +48.2%, and the latest ABBA (+18.2% mean initial indexing, −44.5% mean incremental replies) conflict. I/O PSI rose from 0.66% to 4.76% during the latest run. Host contamination is plausible for incremental outliers, but initial-indexing and resource effects are unresolved. |
 | Persisted compatibility and production corpus diversity | **PASS only for Stage 3 tested fixtures; broader coverage OPEN** | Synthetic current Flat and selected historical HNSW checks remain valid. This does not qualify every historical layout or corpus shape. |
 | Ignored-test inventory | **Unchanged from Stage 3** | No ignored tests were bulk-enabled. Existing environment-specific tests and gaps remain in the Stage 2 appendix and Stage 3 report; Stage 3.1 changed no implementation. |
 
@@ -95,5 +112,6 @@ The Stage 3 report retains the original qualification and finding evidence. Stag
 - `.research/bottleneck-core-optimization/receipts/stage3-1-final-qualification-20261227/`
 - `.tmp/stage3-1-cold-isolated-20261227/`
 - `.tmp/stage3-1-isolated-soak-20261227/`
+- `.tmp/stage3-1-now-benchmark-20261227/`
 
 The committed [Stage 3.1 SHA-256 manifest](stage-3.1-final-qualification-20261227.sha256) covers every file in the Stage 3.1 receipt directory. The Stage 3 checksum manifest continues to cover its separate 196-file evidence set.
