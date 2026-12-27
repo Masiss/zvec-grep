@@ -1,7 +1,7 @@
 # ZVEC-GREP — RAG Product Specification
 
 **Revision:** 1.0 · 2026-12-27  
-**Status:** Owner direction for TARGET behavior. Architecture pending owner review.\
+**Status:** Accepted product direction for TARGET behavior. Architecture finalized for implementation handoff.\
 **Scope:** RAG / intelligent information retrieval, not a redesign of ZG Core or code-outline.  
 **Companion:** [RAG-ROADMAP.md](RAG-ROADMAP.md).
 
@@ -197,4 +197,4 @@ No graph, graph database, ranker, learned reranker, query planner, context compi
 
 This product direction incorporates the owner discussion of 2026-12-27: generic-first, code as the first development domain, intelligence retained in RAG, agentic interaction retained, ripgrep/Docling as competitive references, Core treated as complete and parser intelligence independently evolving. The product boundaries, release ordering and acceptance wording synthesize that discussion; they are not measured implementation claims.
 
-Architecture input: Astra, *Independent RAG Architecture & Research Assessment*, 2026-12-27, reported Core baseline `7004015efa3fe5e8368526106f32f120ac8e5f29`, especially §§4–5, 7–13. Preserve its technical findings and evaluation lessons. Its preferred evidence-access-first architecture remains a candidate for comparison. Source and runtime claims require revalidation against the current local checkout. The [authority map](../README.md) governs repository contracts. The [architecture proposal](RAG-ARCHITECTURE-PROPOSAL.md) presents a recommendation for review.
+Architecture input: Astra, *Independent RAG Architecture & Research Assessment*, 2026-12-27, reported Core baseline `7004015efa3fe5e8368526106f32f120ac8e5f29`, especially §§4–5, 7–13. Preserve its technical findings and evaluation lessons with their original scope. The accepted hybrid direction and current source reuse are recorded in the [architecture handoff](RAG-ARCHITECTURE-PROPOSAL.md); the [technical specification](RAG-TECHNICAL-SPEC.md) owns the initial algorithms. Public interface and formal qualification decisions remain open at their stated boundaries.

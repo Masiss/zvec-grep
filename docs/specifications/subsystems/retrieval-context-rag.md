@@ -12,7 +12,7 @@ Execute the independent direct-lexical and indexed retrieval paths, combine inde
 
 - The engine orchestrates discovery, bounded acquisition of complementary evidence through supported structure and relationships, and coherent context delivery. It preserves scope, original locators, provider authority and uncertainty. An occurrence alone cannot establish a binding or runtime effect.
 - Both initial context and caller-directed expansion, refinement and verification must be useful. Account for actual delivered spans, gaps, freshness, truncation and work within the declared budget scope. Recheck identity on reuse. Keep domain-specific facts with extraction and preserve independent direct search.
-- Integrated behavior, global delivery limits and agent-facing evidence interaction require reviewed interface and compatibility decisions. The [proposal](../../rag/RAG-ARCHITECTURE-PROPOSAL.md) is under review.
+- Integrated behavior, global delivery limits and agent-facing evidence interaction require reviewed interface and compatibility decisions. The owner accepted the [hybrid direction](../../rag/RAG-ARCHITECTURE-PROPOSAL.md). The [pipeline specification](../../rag/RAG-TECHNICAL-SPEC.md) defines the implementation handoff for this TARGET. Its trial policies and thresholds do not change CURRENT contracts.
 
 **CURRENT.** The following sections describe the existing paths and their constraints. Context search and evidence assembly remain separate operations.
 
