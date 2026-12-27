@@ -62,7 +62,7 @@ Candidate wall time is substantially higher in this extension, so the measuremen
 
 After cycle 12, both indexes had 598 files and 165,699,512 bytes. Both had 283 SST files, 26 RocksDB log/WAL files, and two fragment segment directories. The index grew by about 22.3 MB from cycle 4 in both arms. File/segment growth is real for this repeated synthetic workload, but the candidate and baseline inventories match; these observations do not establish a compaction or maintenance failure. PSS fluctuated rather than increasing monotonically in the candidate. The 8-cycle single-process extension and 12-cycle persisted history are not an hours-long service soak and do not qualify indefinite retention or maintenance debt.
 
-No code change was justified by the extended soak. At the owner request, one further matched ABBA run was then executed on fresh scratch workspaces after the host-load snapshot was lower. No benchmark loop was run.
+No code change was justified by the extended soak. At the owner request, one matched ABBA run was executed on fresh scratch workspaces after the host-load snapshot was lower, followed by one scoped-settlement ABBA control. No benchmark loop was run.
 
 ### Owner-requested ABBA recheck after lower host-load snapshot
 
@@ -81,6 +81,28 @@ The recheck adds a short PSS observation: candidate PSS was 6.3–14.3 MiB above
 
 This single ABBA strengthens the evidence that the earlier incremental wall-time outliers were host-sensitive. It leaves global performance unqualified because full indexing remains inconsistent across pairs, I/O pressure rose during the run, and the PSS effect needs to remain visible in the resource trade-off.
 
+### Scoped-settlement ABBA versus continuous control
+
+The owner reports that the benchmark was the only heavy workload; two other agents were research-only. This is the host context for the comparison. PSI remains global telemetry and cannot identify individual writers.
+
+The prior continuous ABBA had no explicit filesystem settlement between completed index operations. The control here used fresh generated workspaces with the same baseline → candidate → candidate → baseline order and artifacts. Before it started, the harness synchronously fsynced only the preceding benchmark's owned scratch tree: 18,508 files and 249 directories covering 857,134,769 bytes, in 233.7 ms. Before each indexing request it fsynced the generated or modified source paths and parent directories. After each completed MCP index response it fsynced that arm's entire synthetic .zvec-grep tree and directories before starting the next index operation. All fsync time is reported separately from product reply wall time. No global sync, page-cache drop, PSI wait, or unrelated-process action was used.
+
+The five post-response barriers per arm each visited 1,285 index files cumulatively. Total barrier time was 0.814 s baseline / 1.284 s candidate in Pair 24, and 1.162 s baseline / 1.309 s candidate in Pair 25. Per-barrier times ranged from 63.6 to 496.0 ms. Source setup fsync, outside index timing, ranged from 0.63 to 2.96 s for the same 4,307 files and 10.9 MB. These ranges show storage work continuing at the benchmark boundary; the barrier did not wait for PSI.
+
+| Settled-mode wall time | Pair 24 baseline / candidate | Pair 25 baseline / candidate | Candidate delta |
+|---|---:|---:|---:|
+| Initial full indexing | 5.156 / 5.095 s | 3.365 / 3.387 s | −1.2% / +0.7% |
+| Incremental add/modify/delete/rename replies summed | 3.584 / 4.627 s | 5.309 / 4.407 s | +29.1% / −17.0% |
+| Incremental replies plus their four post-response fsync barriers | 4.223 / 5.714 s | 6.407 / 5.512 s | +35.3% / −14.0% |
+
+The settled full-index pairs are near parity, while the continuous control had −2.1% and +36.0% candidate deltas. This does not support a stable candidate-specific initial-indexing slowdown. Both baseline and candidate initial indexing moved from about 5.1 s in Pair 24 to about 3.4 s in Pair 25 even though I/O PSI rose from 1.69% at run start to 5.90% at run end. The sequential phase shift therefore tracks benchmark state or cache/runtime warm-up more closely than artifact identity. The experiment supports benchmark-induced carry-over as the best explanation for the earlier +36% continuous pair; it does not isolate the split between pending writeback and warm caches.
+
+Candidate initial-index process write bytes were not higher: 170.3 versus 171.2 MB in Pair 24 and 170.4 versus 171.5 MB in Pair 25. Incremental process write volume was also similar or lower for candidate. The owner-reported lack of another heavy workload plus the PSI rise during this benchmark supports benchmark-induced pressure over external contention. The run did not collect process-level I/O attribution, so small background activity cannot be excluded from global PSI.
+
+The separate fsync totals were higher for candidate by 0.47 s in Pair 24 and 0.15 s in Pair 25, which could indicate post-response writeback cost. Including full-index replies and all five barriers, candidate was +15.2% in Pair 24 and −7.4% in Pair 25. Per-operation signs varied and process write bytes did not increase. This is a possible cost-displacement signal, not causal evidence of a candidate bottleneck. No optimization is proposed from it.
+
+PSS remained order-sensitive in this control. Candidate-minus-baseline incremental boundary deltas ranged from −24.7 to +23.3 MiB in Pair 24 and −29.3 to −20.9 MiB in Pair 25. Final reopen deltas were −9.4 MiB and +27.9 MiB. The prior continuous ABBA had positive candidate deltas, so these observations do not establish a stable retained-memory effect.
+
 ## Platform support and native lock
 
 The host is Linux x86_64 and has only `x86_64-unknown-linux-gnu` installed. No Windows runtime, Wine, PowerShell, or MinGW compiler is available. The package matrix includes Windows x64 and ARM64. `native/README.md` states that Windows builds use a kill-on-close Job Object, while also requiring target smoke tests before claiming Windows qualification.
@@ -98,8 +120,9 @@ Stage 3's cache-lock descendant and competing-admission regressions pass on Linu
 | Full Rust, native ABI/linkage, formatting, lint, package and core correctness | **PASS inherited from Stage 3** | Source, SDK inputs and dependencies did not change after the candidate qualification. Comprehensive checks were not rerun. |
 | Cold retrieval | **PASS for Linux page-cache-cold synthetic query path** | All four arms reached 0% page residency, incurred major faults, returned the expected path and preserved index hashes. Physical-device cache state and production-corpus breadth remain outside this evidence. |
 | Freshness/reopen | **PASS for tested synthetic lifecycle** | MCP reopen canaries returned fresh results. Direct cold CLI query itself does not expose a freshness field. |
-| Repeated resource lifecycle | **PARTIAL** | Twelve persisted cycles, eight in one extension process; stable FD/thread counts and matched index inventory. A fresh ABBA observed +6.3–34.6 MiB candidate PSS at incremental boundaries, predominantly anonymous; the prior soak had the opposite endpoint ordering. Not a long-duration service soak; PSS and maintenance debt beyond the measured window remain unresolved. |
-| Global performance | **NOT QUALIFIED** | Stage 3 +6.9%/+37.2%, prior Stage 3.1 +48.2%, and the latest ABBA (+18.2% mean initial indexing, −44.5% mean incremental replies) conflict. I/O PSI rose from 0.66% to 4.76% during the latest run. Host contamination is plausible for incremental outliers, but initial-indexing and resource effects are unresolved. |
+| Repeated resource lifecycle | **PARTIAL** | Twelve persisted cycles, eight in one extension process; stable FD/thread counts and matched index inventory. Fresh continuous and scoped-settlement ABBAs show conflicting PSS deltas, including −29.3 to +23.3 MiB at incremental boundaries and −9.4/+27.9 MiB at settled final reopen. Not a long-duration service soak; PSS and maintenance debt beyond the measured window remain unresolved. |
+| Initial indexing slowdown | **No stable candidate-specific effect under scoped settlement; benchmark carry-over is best supported** | Continuous Pair 21 measured +36.0% candidate wall time; settled Pair 25 measured +0.7%, with Pair 24 at −1.2%. Both artifacts shifted together across run position. The exact split between writeback accumulation and cache/runtime warm-up remains unresolved. |
+| Global performance | **NOT QUALIFIED** | Continuous initial-index deltas (+36.0% in Pair 21) fell to −1.2%/+0.7% in the scoped-settlement control, supporting benchmark-induced carry-over rather than a stable implementation slowdown. Incremental pairs and fsync-inclusive totals still change direction; candidate fsync tails are suggestive but not causal. PSS remains variable. |
 | Persisted compatibility and production corpus diversity | **PASS only for Stage 3 tested fixtures; broader coverage OPEN** | Synthetic current Flat and selected historical HNSW checks remain valid. This does not qualify every historical layout or corpus shape. |
 | Ignored-test inventory | **Unchanged from Stage 3** | No ignored tests were bulk-enabled. Existing environment-specific tests and gaps remain in the Stage 2 appendix and Stage 3 report; Stage 3.1 changed no implementation. |
 
@@ -113,5 +136,6 @@ The Stage 3 report retains the original qualification and finding evidence. Stag
 - `.tmp/stage3-1-cold-isolated-20261227/`
 - `.tmp/stage3-1-isolated-soak-20261227/`
 - `.tmp/stage3-1-now-benchmark-20261227/`
+- `.tmp/stage3-1-settled-abba-20261227/`
 
 The committed [Stage 3.1 SHA-256 manifest](stage-3.1-final-qualification-20261227.sha256) covers every file in the Stage 3.1 receipt directory. The Stage 3 checksum manifest continues to cover its separate 196-file evidence set.
