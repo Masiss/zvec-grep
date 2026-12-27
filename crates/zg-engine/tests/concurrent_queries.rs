@@ -271,7 +271,7 @@ async fn fts_queries_borrow_writer_without_credentials_but_wait_does_not() -> Te
             .expect("workspace observation");
         assert_eq!(
             observation.read_view,
-            crate::api::context::result::ContextReadView::Updating
+            zg_engine::api::context::ContextReadView::Updating
         );
         assert!(observation.storage_generation.is_some());
         assert!(!update.is_finished());

@@ -23,9 +23,9 @@ use crate::{
 };
 
 use super::{
-    Candidate, GlobMatcher, InternalEvidence, QueryFilter, RECALL_MAX_DEPTH, RECALL_TARGET_FACTOR,
-    ResolvedSearchRoute, SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode,
-    SearchStorage, compile_path_filter,
+    GlobMatcher, QueryFilter, RECALL_MAX_DEPTH, RECALL_TARGET_FACTOR, ResolvedSearchRoute,
+    SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
+    compile_path_filter,
     recall::{ModelQueryVector, collect_adaptive_recall},
     search_workspace_index,
 };

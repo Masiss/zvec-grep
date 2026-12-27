@@ -5,10 +5,12 @@ mod support;
 
 use std::collections::HashMap;
 
-use super::types::{RankCandidate, ResolvedSearchRoute, SearchHit};
+#[cfg(test)]
+use super::types::SearchHit;
+use super::types::{RankCandidate, ResolvedSearchRoute};
 use crate::{
     api::context::{options::QueryFilter, result::SearchRankingTrace},
-    domain::{EntityMetadata, FileId, Range},
+    domain::{EntityMetadata, FileId},
 };
 use paths::Roles;
 use query::QueryFeatures;
@@ -73,6 +75,7 @@ pub(super) fn rank(
     rank_with_policy(hits, routes, filter, maximum_rrf, limit, Policy::CURRENT)
 }
 
+#[cfg(test)]
 fn rank_with_policy(
     hits: Vec<SearchHit>,
     routes: &[ResolvedSearchRoute],

@@ -6,7 +6,7 @@ use std::{
 use crate::{
     api::context::{
         options::ContextRouteMode as SearchRouteMode,
-        result::{MatchedBy, SearchHitTrace, SearchRecallTrace},
+        result::{MatchedBy, SearchRecallTrace},
     },
     domain::{EntityId, FileId},
     storage::types::StorageSearchHit,

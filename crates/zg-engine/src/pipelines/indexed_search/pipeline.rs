@@ -109,7 +109,9 @@ impl SearchEmbeddingRuntime for RequestEmbeddingRuntime<'_> {
     }
 }
 
-pub(crate) use super::types::{ResolvedSearchRoute, SearchEvidence, SearchHit, SearchPlanResult};
+pub(crate) use super::types::{ResolvedSearchRoute, SearchPlanResult};
+#[cfg(test)]
+pub(crate) use super::types::{SearchEvidence, SearchHit};
 
 mod fusion;
 mod rank_view;
@@ -124,7 +126,7 @@ use rank_view::{hydrate_ranked_candidates, load_rank_candidates};
 use recall::{collect_adaptive_recall, embed_vector_routes};
 
 #[cfg(test)]
-use fusion::{Candidate, InternalEvidence, RecallEntry};
+use fusion::{Candidate, InternalEvidence};
 use routing::{resolve_routes, validate_modified_range};
 use storage_filter::{filter_matches_no_files, search_plan_to_storage_filter};
 

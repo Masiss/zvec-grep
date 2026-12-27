@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::{
     EngineError,
-    api::context::result::{ContentRange, ContextItem, ContextItemKind, ContextQueryGroupMatch},
+    api::context::result::{ContextItem, ContextItemKind, ContextQueryGroupMatch},
 };
 
 use super::super::types::SearchPlanResult;
