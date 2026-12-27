@@ -4,19 +4,15 @@ use std::{
 };
 
 use crate::{
-    EngineError,
     api::context::{
         options::ContextRouteMode as SearchRouteMode,
-        result::{
-            MatchedBy, SearchFinalTrace, SearchFusionTrace, SearchHitTrace, SearchRecallTrace,
-        },
+        result::{MatchedBy, SearchHitTrace, SearchRecallTrace},
     },
     domain::{EntityId, FileId},
-    storage::types::{StorageSearchHit, StorageSearchPath},
+    storage::types::StorageSearchHit,
 };
 
-use super::super::storage::SearchStorage;
-use super::{FragmentSignals, RRF_K, SearchEvidence, SearchHit};
+use super::RRF_K;
 
 /// Internal recall record: route strings are shared `Rc`s cloned once per
 /// route instead of per hit, and the public `SearchRecallTrace` is only
@@ -56,18 +52,6 @@ pub(super) struct Candidate {
     pub(super) rank: usize,
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct FragmentCandidate {
-    pub(super) document_id: String,
-    pub(super) entity_id: EntityId,
-    pub(super) file_id: FileId,
-    pub(super) sources: HashSet<SearchRouteMode>,
-    pub(super) recall: Vec<RecallEntry>,
-    pub(super) signals: FragmentSignals,
-    pub(super) score: f64,
-    pub(super) rank: usize,
-}
-
 pub(super) struct InternalEvidence {
     pub(super) hit: StorageSearchHit,
     pub(super) path: SearchRouteMode,
@@ -75,60 +59,8 @@ pub(super) struct InternalEvidence {
     pub(super) rank: usize,
 }
 
-pub(super) fn fuse_fragment_candidates(
-    candidates: &HashMap<EntityId, Candidate>,
-) -> Vec<FragmentCandidate> {
-    let mut fragments: HashMap<String, FragmentCandidate> = HashMap::new();
-    for candidate in candidates.values() {
-        for evidence in &candidate.evidence {
-            let id = evidence.hit.document_id.clone();
-            let route_query: Rc<str> = candidate
-                .recall
-                .iter()
-                .find(|entry| entry.path == evidence.path && entry.route_id == evidence.route_id)
-                .map_or_else(|| Rc::from(""), |entry| entry.query.clone());
-            let entry = fragments
-                .entry(id.clone())
-                .or_insert_with(|| FragmentCandidate {
-                    document_id: id,
-                    entity_id: candidate.id.clone(),
-                    file_id: candidate.file_id,
-                    sources: HashSet::new(),
-                    recall: Vec::new(),
-                    signals: FragmentSignals::default(),
-                    score: 0.0,
-                    rank: 0,
-                });
-            entry.sources.insert(evidence.path);
-            entry.score += 1.0 / (RRF_K + rank_as_f64(evidence.rank));
-            match evidence.path {
-                SearchRouteMode::Fts => {
-                    entry.signals.fts = entry.signals.fts.max(evidence.hit.score)
-                }
-                SearchRouteMode::Vector => {
-                    entry.signals.vector = entry.signals.vector.max(evidence.hit.score)
-                }
-            }
-            entry.recall.push(RecallEntry {
-                path: evidence.path,
-                route_id: evidence.route_id.clone(),
-                query: route_query,
-                rank: evidence.rank,
-                score: evidence.hit.score,
-            });
-        }
-    }
-    sort_and_rank(
-        fragments.into_values().collect::<Vec<_>>(),
-        |candidate| candidate.score,
-        |candidate| candidate.document_id.as_str(),
-        |candidate, rank| candidate.rank = rank,
-    )
-}
-
 /// Sorts by score descending, ties broken by id ascending, then assigns
-/// 1-based ranks. Shared by both fuse paths, which differ only in their
-/// candidate type and how the score was accumulated.
+/// 1-based ranks for fused entity candidates.
 fn sort_and_rank<T>(
     mut items: Vec<T>,
     score: impl Fn(&T) -> f64,
@@ -144,85 +76,6 @@ fn sort_and_rank<T>(
         set_rank(item, index + 1);
     }
     items
-}
-
-pub(super) fn load_fragment_candidates(
-    candidates: Vec<FragmentCandidate>,
-    limit: usize,
-    trace: bool,
-    storage: &dyn SearchStorage,
-) -> Result<Vec<SearchHit>, EngineError> {
-    if candidates.is_empty() {
-        return Ok(Vec::new());
-    }
-    let hits = candidates
-        .iter()
-        .map(|candidate| StorageSearchHit {
-            document_id: candidate.document_id.clone(),
-            entity_id: candidate.entity_id.clone(),
-            file_id: candidate.file_id,
-            path: if candidate.sources.contains(&SearchRouteMode::Fts) {
-                StorageSearchPath::Fts
-            } else {
-                StorageSearchPath::Vector
-            },
-            score: candidate.score,
-        })
-        .collect::<Vec<_>>();
-    let data = storage.load_search_hits(&hits)?;
-    let mut loaded = Vec::with_capacity(candidates.len());
-    for candidate in candidates {
-        let Some(stored) = data.entities.get(&candidate.entity_id) else {
-            continue;
-        };
-        if stored.entity.id() != &candidate.entity_id
-            || stored.entity.file_id() != candidate.file_id
-            || stored.file.id() != candidate.file_id
-        {
-            return Err(EngineError::storage_failure(
-                "loaded search entity has inconsistent ownership",
-            ));
-        }
-        let Some(fragment) = data.fragment(&candidate.document_id) else {
-            continue;
-        };
-        if fragment.id.as_str() != candidate.document_id
-            || !stored
-                .entity
-                .fragments()
-                .iter()
-                .any(|owned| owned == fragment)
-        {
-            return Err(EngineError::storage_failure(
-                "loaded search fragment has inconsistent ownership",
-            ));
-        }
-        loaded.push(SearchHit {
-            entity: stored.entity.clone(),
-            file: (*stored.file).clone(),
-            evidence: vec![SearchEvidence {
-                fragment: fragment.clone(),
-            }],
-            rank: candidate.rank,
-            score: candidate.score,
-            matched_by: derive_matched_by(&candidate.sources),
-            signals: Some(candidate.signals),
-            trace: trace.then_some(SearchHitTrace {
-                recall: recall_traces(&candidate.recall),
-                ranking: None,
-                fusion: SearchFusionTrace {
-                    rank: candidate.rank,
-                    score: candidate.score,
-                    forced: false,
-                },
-                final_selection: SearchFinalTrace {
-                    returned_by_limit: candidate.rank <= limit,
-                    cutoff_rank: limit,
-                },
-            }),
-        });
-    }
-    Ok(loaded)
 }
 
 pub(super) fn fuse_candidates(candidates: HashMap<EntityId, Candidate>) -> Vec<Candidate> {

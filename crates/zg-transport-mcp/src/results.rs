@@ -358,7 +358,13 @@ pub(crate) fn record_mcp_retrieval(reply: &ContextResult, request: &ContextOptio
     }
     let ids = zg_observability::current_ids();
     let root_id = zg_observability::source_identity(&reply.root);
-    let generation = zg_observability::index_generation(&reply.root);
+    let observation = reply
+        .workspace_index
+        .as_ref()
+        .and_then(|workspace| workspace.observation.as_ref());
+    let generation = observation
+        .and_then(|observation| observation.storage_generation.as_deref())
+        .unwrap_or_default();
     let (query_sha256, query_len, query_hashes) = query_identity(request);
     let ranking = reply
         .items
@@ -420,6 +426,7 @@ pub(crate) fn record_mcp_retrieval(reply: &ContextResult, request: &ContextOptio
             "query_hashes": query_hashes,
             "root_id": root_id,
             "index_generation": generation,
+            "read_view": observation.map(|observation| observation.read_view),
             "source": reply.source,
             "coverage": reply.coverage,
             "freshness": reply.freshness,

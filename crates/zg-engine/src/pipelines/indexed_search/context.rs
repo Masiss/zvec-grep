@@ -1,15 +1,18 @@
 use super::storage::SearchStorage;
 
-use std::{env, path::Path};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 use crate::{
     EngineError,
     api::context::{
         ContextOptions, ContextResult,
         result::{
-            ContextCoverage, ContextDiagnostics, ContextGroupResult, ContextQueryGroupRole,
-            ContextSource, ContextWorkspaceIndex, EmptyReason, IndexDiagnostics,
-            IndexQueryGroupDiagnostics, IndexRouteDiagnostics,
+            ContextCoverage, ContextDiagnostics, ContextGroupResult, ContextObservation,
+            ContextQueryGroupRole, ContextReadView, ContextSource, ContextWorkspaceIndex,
+            EmptyReason, IndexDiagnostics, IndexQueryGroupDiagnostics, IndexRouteDiagnostics,
         },
     },
     domain::Workspace,
@@ -81,64 +84,45 @@ fn build_context_result(
     groups: &[NormalizedContextGroup],
     searches: Vec<SearchPlanResult>,
 ) -> Result<ContextResult, EngineError> {
+    let discovery_trace_path = env::var_os("ZVEC_DISCOVERY_TRACE_FILE").map(PathBuf::from);
     let group_items = searches
         .iter()
         .zip(groups)
         .map(|(search, group)| search_plan_to_context_items(search, workspace.source_root(), group))
         .collect::<Result<Vec<_>, _>>()?;
     super::pipeline::dump_stage(
+        discovery_trace_path.as_deref(),
         "context_group_items",
-        group_items
-            .iter()
-            .flatten()
-            .map(|item| {
-                serde_json::json!({
-                    "entity_id": item.entity_id,
-                    "fragment_id": item.fragment_id,
-                    "path": item.relative_path,
-                    "file_sha256": item.file_sha256,
-                    "range": format!("{:?}", item.range),
-                    "content_range": format!("{:?}", item.content_range),
-                    "rank": item.rank,
-                    "score": item.score,
-                    "query_groups": item.query_groups,
+        || {
+            group_items
+                .iter()
+                .flatten()
+                .map(|item| {
+                    serde_json::json!({
+                        "entity_id": item.entity_id,
+                        "fragment_id": item.fragment_id,
+                        "path": item.relative_path,
+                        "file_sha256": item.file_sha256,
+                        "range": format!("{:?}", item.range),
+                        "content_range": format!("{:?}", item.content_range),
+                        "rank": item.rank,
+                        "score": item.score,
+                        "query_groups": item.query_groups,
+                    })
                 })
-            })
-            .collect(),
+                .collect()
+        },
     );
     let coverage_groups = groups
         .iter()
         .filter(|group| group.role == ContextQueryGroupRole::Primary)
         .map(|group| group.id.clone())
         .collect::<Vec<_>>();
-    let flat_items = || group_items.iter().flatten().cloned().collect::<Vec<_>>();
-    // Every experiment switch and budget is resolved once here; the select
-    // helpers below receive the parsed values instead of re-reading the
-    // environment on each call (and, formerly, inside comparators).
-    let tuning = SearchTuning::from_env();
-    let items = if tuning.coverage_select {
-        let item_budget = tuning.item_budget_or(64);
-        let byte_budget = tuning.byte_budget_or(24 * 1024);
-        let byte_cap = tuning
-            .select_byte_cap()
-            .unwrap_or(byte_budget)
-            .min(byte_budget);
-        coverage_budget_select(flat_items(), &request.display_query, item_budget, byte_cap)
-    } else if tuning.fragment_select {
-        fragment_budget_select(flat_items(), &request.display_query)
-    } else if tuning.budget_select {
-        rag_budget_select(group_items.iter().flatten().cloned().collect())
-    } else {
-        select_and_rank_context_items(
-            group_items.iter().flatten().cloned().collect(),
-            &coverage_groups,
-        )
-    };
-    if let Ok(pack_path) = env::var("ZVEC_RAG_EVIDENCE_PACK_FILE") {
-        write_verified_pack(root, &items, &pack_path, &tuning);
-    }
-    super::pipeline::dump_stage(
-        "context_selected",
+    let items = select_and_rank_context_items(
+        group_items.iter().flatten().cloned().collect(),
+        &coverage_groups,
+    );
+    super::pipeline::dump_stage(discovery_trace_path.as_deref(), "context_selected", || {
         items
             .iter()
             .map(|item| {
@@ -157,8 +141,8 @@ fn build_context_result(
                     "trace": item.trace,
                 })
             })
-            .collect(),
-    );
+            .collect()
+    });
     let timings = searches
         .iter()
         .flat_map(|search| search.timings.iter().cloned())
@@ -176,6 +160,10 @@ fn build_context_result(
         workspace_index: Some(ContextWorkspaceIndex {
             root: workspace.source_root().to_path_buf(),
             path: workspace.layout().storage_dir().to_path_buf(),
+            observation: Some(ContextObservation {
+                storage_generation: workspace.storage_generation().map(str::to_owned),
+                read_view: ContextReadView::Published,
+            }),
         }),
         items,
         group_results: groups
@@ -233,13 +221,7 @@ mod selection;
 mod target;
 
 use items::search_plan_to_context_items;
-use selection::{
-    SearchTuning, coverage_budget_select, fragment_budget_select, rag_budget_select,
-    select_and_rank_context_items, write_verified_pack,
-};
-
-#[cfg(test)]
-use items::clip_fragment_overlap;
+use selection::select_and_rank_context_items;
 #[cfg(test)]
 use target::context_item_target;
 

@@ -181,6 +181,30 @@ pub enum ContextCoverage {
 pub struct ContextWorkspaceIndex {
     pub root: PathBuf,
     pub path: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation: Option<ContextObservation>,
+}
+
+/// Workspace identity captured when the indexed query used this workspace.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct ContextObservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_generation: Option<String>,
+    #[serde(default)]
+    pub read_view: ContextReadView,
+}
+
+/// The read path used to produce a context result.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContextReadView {
+    /// Query used the published manifest and an admitted reader session.
+    #[default]
+    Published,
+    /// Query borrowed the active incremental writer's storage session.
+    Updating,
+    /// Query completed after its requested refresh finished.
+    Refreshed,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

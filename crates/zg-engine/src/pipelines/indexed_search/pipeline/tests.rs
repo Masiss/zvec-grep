@@ -24,14 +24,67 @@ use crate::{
 
 use super::{
     Candidate, GlobMatcher, InternalEvidence, QueryFilter, RECALL_MAX_DEPTH, RECALL_TARGET_FACTOR,
-    RecallEntry, ResolvedSearchRoute, SearchEmbeddingRuntime, SearchPlan, SearchRoute,
-    SearchRouteMode, SearchStorage, compile_path_filter,
+    ResolvedSearchRoute, SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode,
+    SearchStorage, compile_path_filter,
     recall::{ModelQueryVector, collect_adaptive_recall},
     search_workspace_index,
 };
 
 mod rank_view;
 mod rank_view_probe;
+
+#[test]
+fn disabled_discovery_trace_does_not_materialize_rows() {
+    let materialized = std::cell::Cell::new(false);
+
+    super::dump_stage(None, "raw", || {
+        materialized.set(true);
+        vec![serde_json::json!({"entity_id": "e1"})]
+    });
+
+    assert!(!materialized.get());
+}
+
+#[test]
+fn adaptive_recall_returns_its_route_normalization() {
+    let storage = pushdown_storage();
+    let routes = vec![ResolvedSearchRoute {
+        id: "fts".to_owned(),
+        mode: SearchRouteMode::Fts,
+        query: "needle".to_owned(),
+    }];
+    let mut candidates = HashMap::new();
+
+    let maximum_rrf = collect_adaptive_recall(
+        &routes,
+        None,
+        false,
+        &HashMap::new(),
+        10,
+        &storage,
+        &mut candidates,
+    )
+    .expect("empty recall still returns its route normalization");
+
+    assert!(candidates.is_empty());
+    assert!((maximum_rrf - 1.0 / 61.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn enabled_discovery_trace_preserves_jsonl_rows() {
+    let directory = tempfile::tempdir().expect("temporary trace directory");
+    let path = directory.path().join("trace.jsonl");
+
+    super::dump_stage(Some(&path), "raw", || {
+        vec![serde_json::json!({"entity_id": "e1", "rank": 1})]
+    });
+
+    let rows = std::fs::read_to_string(path).expect("trace rows");
+    let row: serde_json::Value = serde_json::from_str(rows.trim()).expect("trace JSON row");
+    assert_eq!(row["stage"], "raw");
+    assert_eq!(row["entity_id"], "e1");
+    assert_eq!(row["rank"], 1);
+}
 
 struct FixtureModel {
     info: EmbeddingModelInfo,
@@ -1695,44 +1748,4 @@ fn hit(stored: &StoredEntity, ordinal: u32, path: StorageSearchPath, score: f64)
             range: Range::Full,
         },
     }
-}
-#[test]
-fn fragment_fusion_keeps_fragment_route_rank_and_score() {
-    let file_id = FileId::new(1);
-    let entity_id = EntityId::from_string("entity-fusion".to_owned());
-    let hit = StorageSearchHit {
-        document_id: "fragment-0".to_owned(),
-        entity_id: entity_id.clone(),
-        file_id,
-        path: StorageSearchPath::Fts,
-        score: 12.5,
-    };
-    let mut candidate = Candidate {
-        id: entity_id.clone(),
-        file_id,
-        sources: HashSet::from([SearchRouteMode::Fts]),
-        recall: vec![RecallEntry {
-            path: SearchRouteMode::Fts,
-            route_id: Rc::from("Q1"),
-            query: Rc::from("needle"),
-            rank: 99,
-            score: 999.0,
-        }],
-        evidence: vec![InternalEvidence {
-            hit,
-            path: SearchRouteMode::Fts,
-            route_id: Rc::from("Q1"),
-            rank: 3,
-        }],
-        score: 0.0,
-        rank: 0,
-    };
-    candidate.score = 999.0;
-    let mut fused = super::fuse_fragment_candidates(&HashMap::from([(entity_id, candidate)]));
-    let fragment = fused.pop().expect("fragment candidate");
-    assert_eq!(fragment.recall.len(), 1);
-    assert_eq!(fragment.recall[0].rank, 3);
-    assert_eq!(fragment.recall[0].score, 12.5);
-    assert_eq!(fragment.signals.fts, 12.5);
-    assert!((fragment.score - 1.0 / 63.0).abs() < 1e-12);
 }

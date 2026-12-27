@@ -1,4 +1,4 @@
-use std::{env, path::PathBuf};
+use std::path::PathBuf;
 
 use crate::api::context::{
     ContextOptions,
@@ -9,10 +9,7 @@ use crate::api::context::{
     },
 };
 
-use super::{
-    SearchTuning, clip_fragment_overlap, coverage_budget_select, fragment_budget_select,
-    normalize_context_request, select_and_rank_context_items,
-};
+use super::{normalize_context_request, select_and_rank_context_items};
 
 #[test]
 fn best_fragment_preserves_original_content_and_source_range() {
@@ -69,7 +66,6 @@ fn best_fragment_preserves_original_content_and_source_range() {
         rank: 1,
         score: 1.0,
         matched_by: MatchedBy::Fts,
-        signals: None,
         trace: None,
     };
     let target =
@@ -172,7 +168,6 @@ fn markdown_eof_fragments_keep_their_own_source_coordinates() {
             rank: 1,
             score: 1.0,
             matched_by: MatchedBy::Fts,
-            signals: None,
             trace: None,
         };
         let target =
@@ -248,7 +243,6 @@ fn resolves_context_paths_and_freshness_after_workspace_relocation() {
             rank: 1,
             score: 1.0,
             matched_by: MatchedBy::Fts,
-            signals: None,
             trace: None,
         }],
         timings: Vec::new(),
@@ -514,91 +508,6 @@ fn item(id: &str, query_group: ContextQueryGroupMatch) -> ContextItem {
     }
 }
 #[test]
-fn fragment_selection_clips_only_duplicate_source_lines() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let mut first = item("A", group.clone());
-    first.relative_path = PathBuf::from("same.rs");
-    first.file_sha256 = Some("same-sha".to_owned());
-    first.content = "alpha\nbravo\n".to_owned();
-    first.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 3,
-        start_byte_offset: 0,
-        end_byte_offset: first.content.len(),
-        start_byte_column: 0,
-        end_byte_column: 0,
-    };
-    first.score = Some(2.0);
-    let mut second = item("B", group);
-    second.relative_path = PathBuf::from("same.rs");
-    second.file_sha256 = Some("same-sha".to_owned());
-    second.fragment_id = Some("frag-b".to_owned());
-    second.content = "bravo\ncharlie\n".to_owned();
-    second.content_range = ContentRange::Text {
-        start_line: 2,
-        end_line: 4,
-        start_byte_offset: 6,
-        end_byte_offset: 6 + second.content.len(),
-        start_byte_column: 0,
-        end_byte_column: 0,
-    };
-    second.score = Some(0.9);
-    let selected = fragment_budget_select(vec![first, second], "bravo charlie");
-    assert_eq!(selected.len(), 2);
-    let kept = selected
-        .iter()
-        .find(|item| item.fragment_id.as_deref() == Some("frag-b"))
-        .expect("clipped fragment");
-    assert!(kept.content.contains("charlie"));
-    assert!(!kept.content.contains("bravo"));
-    assert_eq!(kept.content_range.start_line(), Some(3));
-}
-
-#[test]
-fn fragment_selection_respects_source_identity() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let mut first = item("A", group.clone());
-    first.relative_path = PathBuf::from("same.rs");
-    first.file_sha256 = Some("sha-a".to_owned());
-    first.content = "alpha\n".to_owned();
-    first.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 2,
-        start_byte_offset: 0,
-        end_byte_offset: first.content.len(),
-        start_byte_column: 0,
-        end_byte_column: 0,
-    };
-    let mut second = item("B", group);
-    second.relative_path = PathBuf::from("same.rs");
-    second.file_sha256 = Some("sha-b".to_owned());
-    second.fragment_id = Some("frag-b".to_owned());
-    second.content = "alpha\n".to_owned();
-    second.content_range = first.content_range.clone();
-    let selected = fragment_budget_select(vec![first, second], "alpha");
-    assert_eq!(selected.len(), 2);
-    assert!(
-        selected
-            .iter()
-            .any(|item| item.fragment_id.as_deref() == Some("frag-b") && item.content == "alpha\n")
-    );
-}
-
-#[test]
 fn utf8_bom_source_offsets_are_shifted_into_evidence_coordinates() {
     use crate::{
         domain::{
@@ -647,7 +556,6 @@ fn utf8_bom_source_offsets_are_shifted_into_evidence_coordinates() {
         rank: 1,
         score: 1.0,
         matched_by: MatchedBy::Fts,
-        signals: None,
         trace: None,
     };
     let target = super::context_item_target(&hit, dir.path()).expect("BOM-adjusted target");
@@ -663,227 +571,4 @@ fn utf8_bom_source_offsets_are_shifted_into_evidence_coordinates() {
             end_byte_column: 5,
         }
     ));
-}
-
-#[test]
-fn fragment_clipping_keeps_both_non_overlapping_remainders() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let mut first = item("A", group.clone());
-    first.relative_path = PathBuf::from("same.rs");
-    first.file_sha256 = Some("same-sha".to_owned());
-    first.content = "line4\nline5\n".to_owned();
-    first.content_range = ContentRange::Text {
-        start_line: 4,
-        end_line: 6,
-        start_byte_offset: 18,
-        end_byte_offset: 30,
-        start_byte_column: 0,
-        end_byte_column: 0,
-    };
-    let mut second = item("B", group);
-    second.relative_path = PathBuf::from("same.rs");
-    second.file_sha256 = Some("same-sha".to_owned());
-    second.fragment_id = Some("frag-b".to_owned());
-    second.content = "line1\nline2\nline3\nline4\nline5\nline6\n".to_owned();
-    second.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 7,
-        start_byte_offset: 0,
-        end_byte_offset: second.content.len(),
-        start_byte_column: 0,
-        end_byte_column: 0,
-    };
-    let pieces = clip_fragment_overlap(second, &[first]);
-    assert_eq!(pieces.len(), 2);
-    assert_eq!(pieces[0].content, "line1\nline2\nline3\n");
-    assert_eq!(pieces[0].content_range.start_line(), Some(1));
-    assert_eq!(pieces[0].content_range.end_line(), Some(4));
-    assert_eq!(pieces[1].content, "line6\n");
-    assert_eq!(pieces[1].content_range.start_line(), Some(6));
-    assert_eq!(pieces[1].content_range.end_line(), Some(7));
-}
-
-#[test]
-fn clipping_preserves_mid_line_endpoint_and_eof_without_newline() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let mut first = item("A", group.clone());
-    first.relative_path = PathBuf::from("same.rs");
-    first.file_sha256 = Some("same-sha".to_owned());
-    first.content = "alpha".to_owned();
-    first.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 1,
-        start_byte_offset: 0,
-        end_byte_offset: 5,
-        start_byte_column: 0,
-        end_byte_column: 5,
-    };
-    let mut second = item("B", group);
-    second.relative_path = PathBuf::from("same.rs");
-    second.file_sha256 = Some("same-sha".to_owned());
-    second.fragment_id = Some("frag-b".to_owned());
-    second.content = "alpha bravo".to_owned();
-    second.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 1,
-        start_byte_offset: 0,
-        end_byte_offset: second.content.len(),
-        start_byte_column: 0,
-        end_byte_column: second.content.len(),
-    };
-    let pieces = clip_fragment_overlap(second, &[first]);
-    assert_eq!(pieces.len(), 1);
-    assert_eq!(pieces[0].content, " bravo");
-    assert_eq!(pieces[0].content_range.start_line(), Some(1));
-    assert_eq!(pieces[0].content_range.end_line(), Some(1));
-    assert!(matches!(
-        pieces[0].content_range,
-        ContentRange::Text {
-            start_byte_offset: 5,
-            end_byte_offset: 11,
-            start_byte_column: 5,
-            end_byte_column: 11,
-            ..
-        }
-    ));
-}
-
-#[test]
-fn clipping_subtracts_byte_slices_on_the_same_line() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let mut first = item("A", group.clone());
-    first.relative_path = PathBuf::from("same.rs");
-    first.file_sha256 = Some("same-sha".to_owned());
-    first.content = " bravo ".to_owned();
-    first.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 1,
-        start_byte_offset: 5,
-        end_byte_offset: 12,
-        start_byte_column: 5,
-        end_byte_column: 12,
-    };
-    let mut second = item("B", group);
-    second.relative_path = PathBuf::from("same.rs");
-    second.file_sha256 = Some("same-sha".to_owned());
-    second.fragment_id = Some("frag-b".to_owned());
-    second.content = "alpha bravo charlie".to_owned();
-    second.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 1,
-        start_byte_offset: 0,
-        end_byte_offset: second.content.len(),
-        start_byte_column: 0,
-        end_byte_column: second.content.len(),
-    };
-    let pieces = clip_fragment_overlap(second, &[first]);
-    assert_eq!(pieces.len(), 2);
-    assert_eq!(pieces[0].content, "alpha");
-    assert_eq!(pieces[1].content, "charlie");
-    assert_eq!(pieces[0].content_range.end_line(), Some(1));
-    assert_eq!(pieces[1].content_range.start_line(), Some(1));
-}
-
-#[test]
-fn clipping_respects_utf8_character_boundaries() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let text = "tiếng Việt";
-    let split = text.find("Việt").expect("UTF-8 boundary");
-    let mut first = item("A", group.clone());
-    first.relative_path = PathBuf::from("same.rs");
-    first.file_sha256 = Some("same-sha".to_owned());
-    first.content = text[..split].to_owned();
-    first.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 1,
-        start_byte_offset: 0,
-        end_byte_offset: split,
-        start_byte_column: 0,
-        end_byte_column: split,
-    };
-    let mut second = item("B", group);
-    second.relative_path = PathBuf::from("same.rs");
-    second.file_sha256 = Some("same-sha".to_owned());
-    second.fragment_id = Some("frag-b".to_owned());
-    second.content = text.to_owned();
-    second.content_range = ContentRange::Text {
-        start_line: 1,
-        end_line: 1,
-        start_byte_offset: 0,
-        end_byte_offset: text.len(),
-        start_byte_column: 0,
-        end_byte_column: text.len(),
-    };
-    let pieces = clip_fragment_overlap(second, &[first]);
-    assert_eq!(pieces.len(), 1);
-    assert_eq!(pieces[0].content, "Việt");
-    assert_eq!(pieces[0].content_range.start_line(), Some(1));
-}
-
-#[test]
-fn coverage_selection_prefers_query_terms_and_keeps_whole_fragments() {
-    use crate::api::context::result::ContextQueryGroupRole;
-    let group = ContextQueryGroupMatch {
-        id: "Q1".to_owned(),
-        query: "Q1".to_owned(),
-        role: ContextQueryGroupRole::Primary,
-        rank: 1,
-        matched_by: MatchedBy::Fts,
-    };
-    let mut low = item("A", group.clone());
-    low.rank = 1;
-    low.file_sha256 = Some("sha-a".to_owned());
-    low.content = "unrelated\n".to_owned();
-    let mut high = item("B", group);
-    high.rank = 9;
-    high.file_sha256 = Some("sha-b".to_owned());
-    high.content = "matcher value\n".to_owned();
-    let selected = coverage_budget_select(vec![low, high], "matcher value", 64, 24 * 1024);
-    assert_eq!(selected.len(), 2);
-    assert_eq!(selected[0].content, "matcher value\n");
-    assert_eq!(selected[0].rank, 1);
-}
-
-#[test]
-fn fragment_budget_defaults_to_byte_primary_safeguard() {
-    if env::var_os("ZVEC_RAG_ITEM_BUDGET").is_some()
-        || env::var_os("ZVEC_RAG_BYTE_BUDGET").is_some()
-    {
-        return;
-    }
-    let tuning = SearchTuning::from_env();
-    let (items, bytes) = (tuning.item_budget_or(64), tuning.byte_budget_or(24 * 1024));
-    assert!(
-        items >= 64,
-        "item count must be a safeguard, not a delivery cutoff"
-    );
-    assert_eq!(bytes, 24 * 1024);
 }

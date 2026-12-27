@@ -264,6 +264,16 @@ async fn fts_queries_borrow_writer_without_credentials_but_wait_does_not() -> Te
         let result =
             tokio::time::timeout(Duration::from_secs(2), fixture.engine.context(query)).await??;
         assert_eq!(result.items[0].relative_path, PathBuf::from("anchor.txt"));
+        let observation = result
+            .workspace_index
+            .as_ref()
+            .and_then(|workspace| workspace.observation.as_ref())
+            .expect("workspace observation");
+        assert_eq!(
+            observation.read_view,
+            crate::api::context::result::ContextReadView::Updating
+        );
+        assert!(observation.storage_generation.is_some());
         assert!(!update.is_finished());
     }
     let mut query = fixture.query(RefreshPolicy::Wait);

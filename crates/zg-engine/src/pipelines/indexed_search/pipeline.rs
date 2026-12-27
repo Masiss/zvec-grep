@@ -4,8 +4,8 @@ use std::{
     collections::HashMap,
     fs::OpenOptions,
     io::Write,
-    path::Path,
-    time::{Duration, Instant},
+    path::{Path, PathBuf},
+    time::Instant,
 };
 
 use async_trait::async_trait;
@@ -109,9 +109,7 @@ impl SearchEmbeddingRuntime for RequestEmbeddingRuntime<'_> {
     }
 }
 
-pub(crate) use super::types::{
-    FragmentSignals, ResolvedSearchRoute, SearchEvidence, SearchHit, SearchPlanResult,
-};
+pub(crate) use super::types::{ResolvedSearchRoute, SearchEvidence, SearchHit, SearchPlanResult};
 
 mod fusion;
 mod rank_view;
@@ -119,11 +117,11 @@ mod recall;
 mod routing;
 mod storage_filter;
 
-use fusion::{fuse_candidates, fuse_fragment_candidates, load_fragment_candidates, recall_traces};
-use rank_view::{LoadedRankCandidates, hydrate_ranked_candidates, load_rank_candidates};
+use fusion::fuse_candidates;
 #[cfg(test)]
 use rank_view::{candidate_to_hit, load_candidates};
-use recall::{build_recall_routes, collect_adaptive_recall, embed_vector_routes};
+use rank_view::{hydrate_ranked_candidates, load_rank_candidates};
+use recall::{collect_adaptive_recall, embed_vector_routes};
 
 #[cfg(test)]
 use fusion::{Candidate, InternalEvidence, RecallEntry};
@@ -135,15 +133,19 @@ use recall::add_recall_hits;
 #[cfg(test)]
 use storage_filter::resolve_filtered_file_ids;
 
-/// Env-gated stage dumper for isolated research. No output unless explicitly enabled.
-pub(crate) fn dump_stage(stage: &str, rows: Vec<serde_json::Value>) {
-    let Ok(path) = std::env::var("ZVEC_DISCOVERY_TRACE_FILE") else {
+/// Writes optional isolated research rows only after a trace sink is available.
+pub(crate) fn dump_stage(
+    path: Option<&Path>,
+    stage: &str,
+    rows: impl FnOnce() -> Vec<serde_json::Value>,
+) {
+    let Some(path) = path else {
         return;
     };
     let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) else {
         return;
     };
-    for row in rows {
+    for row in rows() {
         let mut value = serde_json::json!({"stage": stage});
         if let (Some(object), Some(fields)) = (value.as_object_mut(), row.as_object()) {
             for (key, item) in fields {
@@ -152,11 +154,6 @@ pub(crate) fn dump_stage(stage: &str, rows: Vec<serde_json::Value>) {
         }
         let _ = writeln!(file, "{value}");
     }
-}
-
-enum PendingSearchResults {
-    Fragments(Vec<SearchHit>),
-    Entities(LoadedRankCandidates),
 }
 
 pub(crate) async fn search_workspace_index(
@@ -171,6 +168,7 @@ pub(crate) async fn search_workspace_index(
         ));
     }
     let total_started = Instant::now();
+    let discovery_trace_path = std::env::var_os("ZVEC_DISCOVERY_TRACE_FILE").map(PathBuf::from);
     let profiler = crate::profiling::Profiler::from_env(
         "indexed_search",
         serde_json::json!({"kind": "workspace_index"}),
@@ -180,10 +178,6 @@ pub(crate) async fn search_workspace_index(
     let routes = resolve_routes(&plan.routes)?;
     validate_modified_range(&plan)?;
     let limit = plan.limit.unwrap_or(DEFAULT_LIMIT);
-    let rank_limit = std::env::var("ZVEC_RAG_RANK_LIMIT")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(limit);
     let plan_duration = plan_started.elapsed();
 
     let filter_started = Instant::now();
@@ -215,7 +209,7 @@ pub(crate) async fn search_workspace_index(
 
     let recall_started = Instant::now();
     let mut candidates = HashMap::new();
-    if has_searchable_files && limit > 0 {
+    let maximum_rrf = if has_searchable_files && limit > 0 {
         collect_adaptive_recall(
             &routes,
             filter.as_ref(),
@@ -224,14 +218,15 @@ pub(crate) async fn search_workspace_index(
             limit,
             storage,
             &mut candidates,
-        )?;
-    }
+        )?
+    } else {
+        0.0
+    };
     let recall_duration = recall_started.elapsed();
     if let Some(profiler) = &profiler {
         profiler.sample_resources("after_recall");
     }
-    dump_stage(
-        "raw",
+    dump_stage(discovery_trace_path.as_deref(), "raw", || {
         candidates
             .values()
             .flat_map(|candidate| {
@@ -252,150 +247,86 @@ pub(crate) async fn search_workspace_index(
                     })
                     .collect::<Vec<_>>()
             })
-            .collect(),
-    );
+            .collect()
+    });
 
     let fusion_started = Instant::now();
-    let fragment_flow = std::env::var_os("ZVEC_RAG_FRAGMENT_FLOW").is_some();
-    let (pending, fusion_duration, mut load_duration) = if fragment_flow {
-        let fused_fragments = fuse_fragment_candidates(&candidates);
-        dump_stage(
-            "fragment_fused",
-            fused_fragments
-                .iter()
-                .map(|candidate| {
-                    serde_json::json!({
-                        "fragment_id": candidate.document_id,
-                        "entity_id": candidate.entity_id.as_str(),
-                        "file_id": candidate.file_id.get(),
-                        "score": candidate.score,
-                        "rank": candidate.rank,
-                        "recall": recall_traces(&candidate.recall),
-                    })
+    let fused = fuse_candidates(candidates);
+    dump_stage(discovery_trace_path.as_deref(), "fused", || {
+        fused
+            .iter()
+            .map(|candidate| {
+                serde_json::json!({
+                    "entity_id": candidate.id.as_str(),
+                    "file_id": candidate.file_id.get(),
+                    "score": candidate.score,
+                    "rank": candidate.rank,
+                    "sources": candidate.sources.iter().map(|src| format!("{src:?}")).collect::<Vec<_>>(),
                 })
-                .collect(),
+            })
+            .collect()
+    });
+    let fusion_duration = fusion_started.elapsed();
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("before_rank_load");
+    }
+    let load_started = Instant::now();
+    // Every recalled entity must be eligible for structural boosts before cutoff.
+    let loaded = load_rank_candidates(fused, limit, plan.trace, storage)?;
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("after_rank_load");
+        profiler.counter("rank_payload_bytes_returned", loaded.rank_payload_bytes);
+        profiler.counter(
+            "rank_entities_loaded",
+            u64::try_from(loaded.views.len()).unwrap_or(u64::MAX),
         );
-        let fusion_duration = fusion_started.elapsed();
-        let load_started = Instant::now();
-        let loaded = load_fragment_candidates(fused_fragments, rank_limit, plan.trace, storage)?;
-        dump_stage("loaded", loaded.iter().map(|hit| serde_json::json!({
-            "entity_id": hit.entity.id().as_str(),
-            "fragment_id": hit.evidence.first().map(|e| e.fragment.id.as_str()),
-            "path": hit.file.relative_path().as_ref(),
-            "entity_range": format!("{:?}", hit.entity.source_range()),
-            "fragment_range": hit.evidence.first().map(|e| format!("{:?}", e.fragment.range)),
-            "range": format!("{:?}", hit.evidence.first().map(|e| e.fragment.range).unwrap_or_else(|| hit.entity.source_range())),
-            "rank": hit.rank,
-            "score": hit.score,
-            "trace": hit.trace,
-        })).collect());
-        (
-            PendingSearchResults::Fragments(loaded),
-            fusion_duration,
-            load_started.elapsed(),
-        )
-    } else {
-        let fused = fuse_candidates(candidates);
-        dump_stage("fused", fused.iter().map(|candidate| serde_json::json!({
-            "entity_id": candidate.id.as_str(),
-            "file_id": candidate.file_id.get(),
-            "score": candidate.score,
-            "rank": candidate.rank,
-            "sources": candidate.sources.iter().map(|src| format!("{src:?}")).collect::<Vec<_>>(),
-        })).collect());
-        let fusion_duration = fusion_started.elapsed();
-        if let Some(profiler) = &profiler {
-            profiler.sample_resources("before_rank_load");
-        }
-        let load_started = Instant::now();
-        // Every recalled entity must be eligible for structural boosts before cutoff.
-        let loaded = load_rank_candidates(fused, rank_limit, plan.trace, storage)?;
-        if let Some(profiler) = &profiler {
-            profiler.sample_resources("after_rank_load");
-            profiler.counter("rank_payload_bytes_returned", loaded.rank_payload_bytes);
-            profiler.counter(
-                "rank_entities_loaded",
-                u64::try_from(loaded.views.len()).unwrap_or(u64::MAX),
-            );
-        }
-        dump_stage(
-            "loaded",
-            loaded
-                .views
-                .iter()
-                .map(|hit| {
-                    serde_json::json!({
-                        "entity_id": hit.entity_id.as_str(),
-                        "path": hit.relative_path.as_path(),
-                        "range": format!("{:?}", hit.source_range),
-                        "rank": hit.rank,
-                        "score": hit.score,
-                        "trace": hit.trace,
-                    })
+    }
+    dump_stage(discovery_trace_path.as_deref(), "loaded", || {
+        loaded
+            .views
+            .iter()
+            .map(|hit| {
+                serde_json::json!({
+                    "entity_id": hit.entity_id.as_str(),
+                    "path": hit.relative_path.as_path(),
+                    "range": format!("{:?}", hit.source_range),
+                    "rank": hit.rank,
+                    "score": hit.score,
+                    "trace": hit.trace,
                 })
-                .collect(),
+            })
+            .collect()
+    });
+    let mut load_duration = load_started.elapsed();
+    let ranking_started = Instant::now();
+    let ranked =
+        super::ranking::rank_candidates(loaded.views, &routes, &plan.filter, maximum_rrf, limit);
+    let rank_core_duration = ranking_started.elapsed();
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("before_top_k_hydration");
+    }
+    let hydration_started = Instant::now();
+    let hits = hydrate_ranked_candidates(ranked, loaded.candidates, limit, plan.trace, storage)?;
+    if let Some(profiler) = &profiler {
+        profiler.sample_resources("after_top_k_hydration");
+        profiler.counter(
+            "top_k_entities_hydrated",
+            u64::try_from(hits.len()).unwrap_or(u64::MAX),
         );
-        (
-            PendingSearchResults::Entities(loaded),
-            fusion_duration,
-            load_started.elapsed(),
-        )
-    };
-    let maximum_rrf = build_recall_routes(&routes, filter.as_ref(), plan.prefer_symbol)
-        .iter()
-        .map(|_| 1.0 / (RRF_K + 1.0))
-        .sum();
-    let (hits, rank_core_duration, hydration_duration) = match pending {
-        PendingSearchResults::Fragments(hits) => {
-            let ranking_started = Instant::now();
-            let hits = super::ranking::rank_fragments(hits, &routes, maximum_rrf);
-            (hits, ranking_started.elapsed(), Duration::ZERO)
-        }
-        PendingSearchResults::Entities(loaded) => {
-            let ranking_started = Instant::now();
-            let ranked = super::ranking::rank_candidates(
-                loaded.views,
-                &routes,
-                &plan.filter,
-                maximum_rrf,
-                rank_limit,
-            );
-            let ranking_duration = ranking_started.elapsed();
-            if let Some(profiler) = &profiler {
-                profiler.sample_resources("before_top_k_hydration");
-            }
-            let hydration_started = Instant::now();
-            let hits = hydrate_ranked_candidates(
-                ranked,
-                loaded.candidates,
-                rank_limit,
-                plan.trace,
-                storage,
-            )?;
-            if let Some(profiler) = &profiler {
-                profiler.sample_resources("after_top_k_hydration");
-                profiler.counter(
-                    "top_k_entities_hydrated",
-                    u64::try_from(hits.len()).unwrap_or(u64::MAX),
-                );
-                let content_bytes = hits.iter().fold(0_u64, |total, hit| {
-                    let bytes = match hit.entity.content() {
-                        crate::domain::Content::Text(text) | crate::domain::Content::Code(text) => {
-                            text.len()
-                        }
-                        crate::domain::Content::Image(image) => image.data().len(),
-                    };
-                    total.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX))
-                });
-                profiler.counter("top_k_content_bytes_returned", content_bytes);
-            }
-            (hits, ranking_duration, hydration_started.elapsed())
-        }
-    };
-    load_duration += hydration_duration;
+        let content_bytes = hits.iter().fold(0_u64, |total, hit| {
+            let bytes = match hit.entity.content() {
+                crate::domain::Content::Text(text) | crate::domain::Content::Code(text) => {
+                    text.len()
+                }
+                crate::domain::Content::Image(image) => image.data().len(),
+            };
+            total.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX))
+        });
+        profiler.counter("top_k_content_bytes_returned", content_bytes);
+    }
+    load_duration += hydration_started.elapsed();
     let ranked_dump_started = Instant::now();
-    dump_stage(
-        "ranked",
+    dump_stage(discovery_trace_path.as_deref(), "ranked", || {
         hits.iter()
             .map(|hit| {
                 serde_json::json!({
@@ -410,8 +341,8 @@ pub(crate) async fn search_workspace_index(
                     "trace": hit.trace,
                 })
             })
-            .collect(),
-    );
+            .collect()
+    });
     let ranking_duration = rank_core_duration + ranked_dump_started.elapsed();
 
     let timings = vec![

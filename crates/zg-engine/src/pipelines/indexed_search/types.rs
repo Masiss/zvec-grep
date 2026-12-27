@@ -21,12 +21,6 @@ pub(crate) struct SearchEvidence {
     pub fragment: EntityFragment,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct FragmentSignals {
-    pub fts: f64,
-    pub vector: f64,
-}
-
 #[derive(Clone, Debug)]
 pub(crate) struct SearchHit {
     pub entity: Entity,
@@ -35,8 +29,6 @@ pub(crate) struct SearchHit {
     pub rank: usize,
     pub score: f64,
     pub matched_by: MatchedBy,
-    /// Runtime route signals for fragment ranking; independent of observability.
-    pub signals: Option<FragmentSignals>,
     pub trace: Option<SearchHitTrace>,
 }
 

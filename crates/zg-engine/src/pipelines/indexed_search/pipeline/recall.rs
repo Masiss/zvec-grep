@@ -15,7 +15,7 @@ use super::super::storage::SearchStorage;
 use super::fusion::{Candidate, InternalEvidence, RecallEntry};
 use super::{
     RECALL_GROWTH_FACTOR, RECALL_INITIAL_DEPTH, RECALL_MAX_DEPTH, RECALL_MIN_TARGET_CANDIDATES,
-    RECALL_TARGET_FACTOR, ResolvedSearchRoute, SearchEmbeddingRuntime,
+    RECALL_TARGET_FACTOR, RRF_K, ResolvedSearchRoute, SearchEmbeddingRuntime,
 };
 
 #[derive(Clone)]
@@ -76,8 +76,9 @@ pub(super) fn collect_adaptive_recall(
     limit: usize,
     storage: &dyn SearchStorage,
     candidates: &mut HashMap<EntityId, Candidate>,
-) -> Result<(), EngineError> {
+) -> Result<f64, EngineError> {
     let recall_routes = build_recall_routes(routes, filter, prefer_symbol);
+    let maximum_rrf = recall_routes.iter().map(|_| 1.0 / (RRF_K + 1.0)).sum();
     let target = limit
         .saturating_mul(RECALL_TARGET_FACTOR)
         .max(RECALL_MIN_TARGET_CANDIDATES);
@@ -113,7 +114,7 @@ pub(super) fn collect_adaptive_recall(
             add_recall_hits(candidates, &hits, &route.route)?;
         }
         if candidates.len() >= target || !saturated || depth >= RECALL_MAX_DEPTH {
-            return Ok(());
+            return Ok(maximum_rrf);
         }
         depth = (depth * RECALL_GROWTH_FACTOR).min(RECALL_MAX_DEPTH);
     }

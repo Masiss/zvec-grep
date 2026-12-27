@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use crate::{
     EngineError,
     api::{
-        context::{ContextOptions, ContextResult},
+        context::{ContextOptions, ContextReadView, ContextResult},
         index::IndexOptions,
     },
     domain::{IndexState, Workspace, WorkspaceLayout, model::ModelConfig},
@@ -34,7 +34,7 @@ pub(crate) async fn context(
     models: &ModelRuntimeManager,
     options: &ContextOptions,
     read_sessions: Option<&ReadSessionCache>,
-    refresh_completed: bool,
+    mut refresh_completed: bool,
 ) -> Result<ContextResult, EngineError> {
     let mut options = std::borrow::Cow::Borrowed(options);
     if let Some(cache_dir) = &options.model_cache {
@@ -65,6 +65,7 @@ pub(crate) async fn context(
         indexing
             .index(models, refresh_options(options, source_root.clone()))
             .await?;
+        refresh_completed = true;
     }
     let wait = LockWait::new(options.signal.as_ref(), options.lock_timeout_ms)?;
     let allows_writer = options.refresh.map_or(!options.auto_update, |policy| {
@@ -133,7 +134,10 @@ pub(crate) async fn context(
     };
     let result = query_storage(&acquired, &workspace, storage.storage(), options, &request).await;
     let close = storage.close();
-    let result = result?;
+    let mut result = result?;
+    if refresh_completed {
+        set_context_read_view(&mut result, ContextReadView::Refreshed);
+    }
     close?;
     Ok(result)
 }
@@ -177,9 +181,20 @@ async fn try_writer_context(
     } else {
         Vec::new()
     };
-    query_storage(&acquired, workspace, writer.storage(), options, request)
-        .await
-        .map(Some)
+    let mut result =
+        query_storage(&acquired, workspace, writer.storage(), options, request).await?;
+    set_context_read_view(&mut result, ContextReadView::Updating);
+    Ok(Some(result))
+}
+
+fn set_context_read_view(result: &mut ContextResult, read_view: ContextReadView) {
+    if let Some(observation) = result
+        .workspace_index
+        .as_mut()
+        .and_then(|workspace| workspace.observation.as_mut())
+    {
+        observation.read_view = read_view;
+    }
 }
 
 fn uses_vectors(request: &super::context::NormalizedContextRequest) -> bool {

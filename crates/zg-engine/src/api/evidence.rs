@@ -4,9 +4,12 @@
 //! returns typed items plus explicit gaps. It does not search, generate text or
 //! publish a new MCP/CLI response shape.
 
-use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    io::Read,
+};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -15,6 +18,9 @@ use super::context::result::ContentRange;
 
 /// Schema version for serialized evidence packs.
 pub const EVIDENCE_SCHEMA_VERSION: u32 = 1;
+const MAX_EVIDENCE_REQUESTS: usize = 256;
+const MAX_EVIDENCE_SOURCE_FILES: usize = 64;
+const MAX_EVIDENCE_SOURCE_BYTES: usize = 64 * 1024 * 1024;
 
 /// Per-pack bounds. A pack never exceeds these values; overflow is an explicit gap.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -66,6 +72,8 @@ pub enum EvidenceGapCode {
     NotUtf8,
     SnippetBudgetExceeded,
     ItemBudgetExceeded,
+    RequestBudgetExceeded,
+    SourceBudgetExceeded,
 }
 
 /// A typed gap; never silently replaced by a different source version.
@@ -121,9 +129,10 @@ impl std::error::Error for EvidenceError {}
 
 /// Validates and assembles a bounded evidence pack.
 ///
-/// Files are read and hashed once per canonical path. Missing, changed,
-/// out-of-root, symlinked or malformed sources produce gaps, never replacement
-/// content. Duplicate identical requests are collapsed.
+/// Files are read and hashed once per canonical path, up to fixed acquisition
+/// limits of 256 requests, 64 sources and 64 MiB read per pack. Missing,
+/// changed, out-of-root, symlinked or over-budget sources produce gaps, never
+/// replacement content. Duplicate identical requests are collapsed.
 ///
 /// # Errors
 ///
@@ -145,14 +154,15 @@ pub fn assemble(
         .canonicalize()
         .map_err(|_| EvidenceError::InvalidRoot(root.to_path_buf()))?;
 
-    let mut cache: HashMap<PathBuf, CachedSource> = HashMap::new();
+    let mut cache: HashMap<PathBuf, Result<CachedSource, EvidenceGapCode>> = HashMap::new();
     let mut seen = HashSet::new();
     let mut items = Vec::new();
     let mut gaps = Vec::new();
     let mut used_bytes = 0usize;
+    let mut source_bytes_read = 0usize;
     let mut deduplicated = 0usize;
 
-    for request in requests {
+    for request in requests.iter().take(MAX_EVIDENCE_REQUESTS) {
         let mut gap = |code: EvidenceGapCode, detail: String| {
             gaps.push(EvidenceGap {
                 code,
@@ -179,6 +189,13 @@ pub fn assemble(
             deduplicated += 1;
             continue;
         }
+        if items.len() >= budget.max_items {
+            gap(
+                EvidenceGapCode::ItemBudgetExceeded,
+                "item budget exhausted before source acquisition".into(),
+            );
+            continue;
+        }
         let path = match resolve_path(root, &root_canonical, &request.relative_path) {
             Ok(path) => path,
             Err(code) => {
@@ -189,15 +206,17 @@ pub fn assemble(
                 continue;
             }
         };
-        let source = match cache.entry(path.clone()) {
-            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::hash_map::Entry::Vacant(entry) => match CachedSource::read(&path) {
-                Ok(source) => entry.insert(source),
-                Err(code) => {
-                    gap(code, format!("cannot read: {}", path.display()));
-                    continue;
-                }
-            },
+        let source = match acquire_source(&mut cache, &path, &mut source_bytes_read) {
+            Ok(source) => source,
+            Err(code) => {
+                let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
+                    format!("source acquisition limit reached: {}", path.display())
+                } else {
+                    format!("cannot read: {}", path.display())
+                };
+                gap(code, detail);
+                continue;
+            }
         };
         if source.sha256 != request.expected_sha256.to_ascii_lowercase() {
             gap(
@@ -228,13 +247,6 @@ pub fn assemble(
             );
             continue;
         }
-        if items.len() >= budget.max_items {
-            gap(
-                EvidenceGapCode::ItemBudgetExceeded,
-                "item budget exhausted".into(),
-            );
-            continue;
-        }
         used_bytes += content.len();
         items.push(EvidenceItem {
             project: request.project.clone(),
@@ -242,6 +254,19 @@ pub fn assemble(
             source_sha256: source.sha256.clone(),
             range,
             content: content.to_owned(),
+        });
+    }
+
+    if requests.len() > MAX_EVIDENCE_REQUESTS {
+        let omitted = &requests[MAX_EVIDENCE_REQUESTS];
+        gaps.push(EvidenceGap {
+            code: EvidenceGapCode::RequestBudgetExceeded,
+            project: omitted.project.clone(),
+            relative_path: omitted.relative_path.clone(),
+            detail: format!(
+                "{} requests were not processed; the per-pack limit is {MAX_EVIDENCE_REQUESTS}",
+                requests.len() - MAX_EVIDENCE_REQUESTS
+            ),
         });
     }
 
@@ -260,6 +285,36 @@ pub fn assemble(
     })
 }
 
+fn acquire_source<'source>(
+    cache: &'source mut HashMap<PathBuf, Result<CachedSource, EvidenceGapCode>>,
+    path: &Path,
+    source_bytes_read: &mut usize,
+) -> Result<&'source CachedSource, EvidenceGapCode> {
+    if !cache.contains_key(path) {
+        let read = if cache.len() >= MAX_EVIDENCE_SOURCE_FILES {
+            Err(EvidenceGapCode::SourceBudgetExceeded)
+        } else {
+            let remaining = MAX_EVIDENCE_SOURCE_BYTES.saturating_sub(*source_bytes_read);
+            match CachedSource::read(path, remaining) {
+                Ok(source) => {
+                    *source_bytes_read = (*source_bytes_read).saturating_add(source.bytes_read);
+                    Ok(source)
+                }
+                Err((code, bytes_read)) => {
+                    *source_bytes_read = (*source_bytes_read).saturating_add(bytes_read);
+                    Err(code)
+                }
+            }
+        };
+        cache.insert(path.to_path_buf(), read);
+    }
+    cache
+        .get(path)
+        .expect("source cache entry was inserted")
+        .as_ref()
+        .map_err(|code| *code)
+}
+
 /// Revalidates every item against the current source before a final answer.
 ///
 /// Returns gaps for changed hashes, changed coordinates or changed content.
@@ -276,7 +331,9 @@ pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<Vec<EvidenceGap>, 
         .canonicalize()
         .map_err(|_| EvidenceError::InvalidRoot(root.to_path_buf()))?;
     let mut gaps = Vec::new();
-    for item in &pack.items {
+    let mut cache = HashMap::new();
+    let mut source_bytes_read = 0usize;
+    for item in pack.items.iter().take(MAX_EVIDENCE_REQUESTS) {
         if item.project.trim().is_empty() {
             gaps.push(item_gap(
                 EvidenceGapCode::InvalidProject,
@@ -292,10 +349,15 @@ pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<Vec<EvidenceGap>, 
                 continue;
             }
         };
-        let source = match CachedSource::read(&path) {
+        let source = match acquire_source(&mut cache, &path, &mut source_bytes_read) {
             Ok(source) => source,
             Err(code) => {
-                gaps.push(item_gap(code, item, "cannot read during revalidation"));
+                let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
+                    "source acquisition limit reached during revalidation"
+                } else {
+                    "cannot read during revalidation"
+                };
+                gaps.push(item_gap(code, item, detail));
                 continue;
             }
         };
@@ -339,6 +401,14 @@ pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<Vec<EvidenceGap>, 
             ));
         }
     }
+    if pack.items.len() > MAX_EVIDENCE_REQUESTS {
+        let omitted = &pack.items[MAX_EVIDENCE_REQUESTS];
+        gaps.push(item_gap(
+            EvidenceGapCode::RequestBudgetExceeded,
+            omitted,
+            "revalidation request limit exceeded; remaining items were not read",
+        ));
+    }
     Ok(gaps)
 }
 
@@ -354,20 +424,40 @@ fn item_gap(code: EvidenceGapCode, item: &EvidenceItem, detail: &str) -> Evidenc
 struct CachedSource {
     sha256: String,
     text: Option<String>,
+    bytes_read: usize,
 }
 
 impl CachedSource {
-    fn read(path: &Path) -> Result<Self, EvidenceGapCode> {
-        let bytes = std::fs::read(path).map_err(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                EvidenceGapCode::Missing
-            } else {
-                EvidenceGapCode::OutOfRoot
-            }
+    fn read(path: &Path, max_bytes: usize) -> Result<Self, (EvidenceGapCode, usize)> {
+        let file = std::fs::File::open(path).map_err(|error| {
+            (
+                if error.kind() == std::io::ErrorKind::NotFound {
+                    EvidenceGapCode::Missing
+                } else {
+                    EvidenceGapCode::OutOfRoot
+                },
+                0,
+            )
         })?;
+        let read_limit = u64::try_from(max_bytes)
+            .unwrap_or(u64::MAX - 1)
+            .saturating_add(1);
+        let mut bytes = Vec::new();
+        file.take(read_limit)
+            .read_to_end(&mut bytes)
+            .map_err(|_| (EvidenceGapCode::OutOfRoot, bytes.len()))?;
+        if bytes.len() > max_bytes {
+            let bytes_read = bytes.len();
+            return Err((EvidenceGapCode::SourceBudgetExceeded, bytes_read));
+        }
+        let bytes_read = bytes.len();
         let sha256 = hex::encode(Sha256::digest(&bytes));
         let text = String::from_utf8(bytes).ok();
-        Ok(Self { sha256, text })
+        Ok(Self {
+            sha256,
+            text,
+            bytes_read,
+        })
     }
 }
 
@@ -408,6 +498,10 @@ fn resolve_path(
         .canonicalize()
         .map_err(|_| EvidenceGapCode::Missing)?;
     if !canonical.starts_with(root_canonical) {
+        return Err(EvidenceGapCode::OutOfRoot);
+    }
+    let metadata = std::fs::metadata(&canonical).map_err(|_| EvidenceGapCode::Missing)?;
+    if !metadata.is_file() {
         return Err(EvidenceGapCode::OutOfRoot);
     }
     Ok(canonical)
@@ -791,5 +885,87 @@ mod tests {
         let gaps = revalidate(dir.path(), &pack).expect("valid evidence test fixture");
         assert_eq!(gaps.len(), 1);
         assert_eq!(gaps[0].code, EvidenceGapCode::InvalidProject);
+    }
+
+    #[test]
+    fn output_item_budget_stops_before_reading_later_sources() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        fs::write(dir.path().join("first.cs"), "source").expect("valid evidence test fixture");
+        let requests = [
+            request("p", "first.cs", &digest(b"source"), 0, 6),
+            request("p", "missing.cs", "not-read", 0, 1),
+        ];
+        let pack = assemble(
+            dir.path(),
+            &requests,
+            EvidenceBudget {
+                max_bytes: 32,
+                max_items: 1,
+            },
+        )
+        .expect("valid evidence test fixture");
+
+        assert_eq!(pack.items.len(), 1);
+        assert_eq!(pack.gaps.len(), 1);
+        assert_eq!(pack.gaps[0].code, EvidenceGapCode::ItemBudgetExceeded);
+        assert!(pack.gaps[0].detail.contains("before source acquisition"));
+    }
+
+    #[test]
+    fn request_count_limit_reports_the_unprocessed_tail() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        let requests = (0..=MAX_EVIDENCE_REQUESTS)
+            .map(|_| request("", "unused.cs", "", 0, 0))
+            .collect::<Vec<_>>();
+
+        let pack = assemble(dir.path(), &requests, budget()).expect("bounded request list");
+
+        assert_eq!(pack.gaps.len(), MAX_EVIDENCE_REQUESTS + 1);
+        assert_eq!(
+            pack.gaps.last().expect("request budget gap").code,
+            EvidenceGapCode::RequestBudgetExceeded
+        );
+    }
+
+    #[test]
+    fn unique_source_count_limit_is_reported() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        let sha = digest(b"x");
+        let requests = (0..=MAX_EVIDENCE_SOURCE_FILES)
+            .map(|index| {
+                let name = format!("source-{index}.cs");
+                fs::write(dir.path().join(&name), "x").expect("valid evidence test fixture");
+                request("p", &name, &sha, 0, 1)
+            })
+            .collect::<Vec<_>>();
+
+        let pack = assemble(
+            dir.path(),
+            &requests,
+            EvidenceBudget {
+                max_bytes: 1024,
+                max_items: MAX_EVIDENCE_SOURCE_FILES + 1,
+            },
+        )
+        .expect("bounded source list");
+
+        assert_eq!(pack.items.len(), MAX_EVIDENCE_SOURCE_FILES);
+        assert_eq!(pack.gaps.len(), 1);
+        assert_eq!(pack.gaps[0].code, EvidenceGapCode::SourceBudgetExceeded);
+    }
+
+    #[test]
+    fn source_reader_stops_at_its_byte_limit() {
+        let dir = tempdir().expect("valid evidence test fixture");
+        let path = dir.path().join("large.cs");
+        fs::write(&path, "123456").expect("valid evidence test fixture");
+
+        let error = match CachedSource::read(&path, 3) {
+            Err(error) => error,
+            Ok(_) => panic!("source exceeds byte cap"),
+        };
+
+        assert_eq!(error.0, EvidenceGapCode::SourceBudgetExceeded);
+        assert_eq!(error.1, 4, "reader checks one byte beyond the cap");
     }
 }

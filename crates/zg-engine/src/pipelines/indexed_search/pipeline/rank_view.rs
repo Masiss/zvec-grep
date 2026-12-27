@@ -233,7 +233,6 @@ pub(super) fn candidate_to_hit(
         rank: candidate.rank,
         score: candidate.score,
         matched_by,
-        signals: None,
         trace: hit_trace,
     }))
 }

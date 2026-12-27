@@ -1,7 +1,7 @@
 //! Types used by [`crate::ZvecGrep::context`].
 
 pub use options::ContextOptions;
-pub use result::ContextResult;
+pub use result::{ContextReadView, ContextResult};
 
 /// Options accepted by [`crate::ZvecGrep::context`].
 pub mod options;
