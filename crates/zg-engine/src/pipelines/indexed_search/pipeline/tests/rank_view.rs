@@ -25,6 +25,7 @@ fn compact_rank_views_match_full_hit_ranking_and_hydrate_only_rank_limit() {
         vector: Vec::new(),
         reorder_deeper_vector_results: false,
         filters: Arc::new(Mutex::new(Vec::new())),
+        search_limits: Mutex::default(),
         load_batches: Mutex::default(),
     };
     let route = super::super::ResolvedSearchRoute {

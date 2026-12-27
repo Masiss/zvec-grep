@@ -23,9 +23,9 @@ use crate::{
 };
 
 use super::{
-    Candidate, GlobMatcher, InternalEvidence, QueryFilter, RecallEntry, ResolvedSearchRoute,
-    SearchEmbeddingRuntime, SearchPlan, SearchRoute, SearchRouteMode, SearchStorage,
-    compile_path_filter,
+    Candidate, GlobMatcher, InternalEvidence, QueryFilter, RECALL_MAX_DEPTH, RECALL_TARGET_FACTOR,
+    RecallEntry, ResolvedSearchRoute, SearchEmbeddingRuntime, SearchPlan, SearchRoute,
+    SearchRouteMode, SearchStorage, compile_path_filter,
     recall::{ModelQueryVector, collect_adaptive_recall},
     search_workspace_index,
 };
@@ -88,6 +88,7 @@ struct FixtureStorage {
     vector: Vec<FixtureHit>,
     reorder_deeper_vector_results: bool,
     filters: Arc<Mutex<Vec<Option<StorageSearchFilter>>>>,
+    search_limits: Mutex<Vec<usize>>,
     load_batches: Mutex<Vec<Vec<StorageSearchHit>>>,
 }
 
@@ -103,6 +104,10 @@ impl FixtureStorage {
         limit: usize,
         filter: Option<&StorageSearchFilter>,
     ) -> Vec<StorageSearchHit> {
+        self.search_limits
+            .lock()
+            .expect("search limit mutex")
+            .push(limit);
         self.filters
             .lock()
             .expect("filter mutex")
@@ -241,6 +246,57 @@ impl SearchStorage for FixtureStorage {
     }
 }
 
+#[test]
+fn extremely_large_limit_reaches_the_supported_recall_depth() {
+    let hits = (0..RECALL_MAX_DEPTH)
+        .map(|index| {
+            let document_id = format!("fragment-{index}");
+            FixtureHit {
+                hit: StorageSearchHit {
+                    document_id: document_id.clone(),
+                    entity_id: EntityId::from_string(format!("entity-{index}")),
+                    file_id: FileId::new(1),
+                    path: StorageSearchPath::Fts,
+                    score: 1.0,
+                },
+                fragment: EntityFragment {
+                    id: FragmentId::from_string(document_id),
+                    range: Range::Full,
+                },
+            }
+        })
+        .collect();
+    let mut storage = pushdown_storage();
+    storage.fts.insert("needle".to_owned(), hits);
+    let route = ResolvedSearchRoute {
+        id: "fts".to_owned(),
+        mode: SearchRouteMode::Fts,
+        query: "needle".to_owned(),
+    };
+    let mut candidates = HashMap::new();
+
+    collect_adaptive_recall(
+        std::slice::from_ref(&route),
+        None,
+        false,
+        &HashMap::new(),
+        usize::MAX / RECALL_TARGET_FACTOR + 1,
+        &storage,
+        &mut candidates,
+    )
+    .expect("large caller limit remains a bounded recall request");
+
+    assert_eq!(candidates.len(), RECALL_MAX_DEPTH);
+    assert_eq!(
+        storage
+            .search_limits
+            .lock()
+            .expect("search limit mutex")
+            .last(),
+        Some(&RECALL_MAX_DEPTH)
+    );
+}
+
 #[tokio::test]
 async fn promotes_symbol_definition_before_result_cutoff() {
     let reference_file = file(1, "src/plugin.ts", 100);
@@ -320,6 +376,7 @@ async fn fuses_fts_and_vector_routes_with_main_compatible_rrf() {
         vector: vec![b_vector, a_vector],
         reorder_deeper_vector_results: false,
         filters: Arc::new(Mutex::new(Vec::new())),
+        search_limits: Mutex::default(),
         load_batches: Mutex::default(),
     };
     let model = FixtureModel::new();
@@ -665,6 +722,7 @@ async fn multiple_models_are_rejected_before_query_embedding() {
         vector: Vec::new(),
         reorder_deeper_vector_results: false,
         filters: Arc::new(Mutex::new(Vec::new())),
+        search_limits: Mutex::default(),
         load_batches: Mutex::default(),
     };
     let first = FixtureModel::new();
@@ -719,6 +777,7 @@ async fn pushes_file_and_symbol_filters_into_storage() {
         vector: Vec::new(),
         reorder_deeper_vector_results: false,
         filters: Arc::clone(&filters),
+        search_limits: Mutex::default(),
         load_batches: Mutex::default(),
     };
     let mut plan = plan(vec![SearchRoute {
@@ -801,6 +860,7 @@ fn pushdown_storage() -> FixtureStorage {
         vector: Vec::new(),
         reorder_deeper_vector_results: false,
         filters: Arc::default(),
+        search_limits: Mutex::default(),
         load_batches: Mutex::default(),
     }
 }

@@ -78,7 +78,9 @@ pub(super) fn collect_adaptive_recall(
     candidates: &mut HashMap<EntityId, Candidate>,
 ) -> Result<(), EngineError> {
     let recall_routes = build_recall_routes(routes, filter, prefer_symbol);
-    let target = (limit * RECALL_TARGET_FACTOR).max(RECALL_MIN_TARGET_CANDIDATES);
+    let target = limit
+        .saturating_mul(RECALL_TARGET_FACTOR)
+        .max(RECALL_MIN_TARGET_CANDIDATES);
     let mut depth = RECALL_INITIAL_DEPTH;
     loop {
         let mut saturated = false;
