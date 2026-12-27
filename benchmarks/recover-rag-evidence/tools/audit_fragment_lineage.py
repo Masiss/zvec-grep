@@ -8,6 +8,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from switch_guard import require_supported_switches
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -17,6 +19,15 @@ def main() -> None:
     ap.add_argument("--corpus", required=True, type=Path)
     ap.add_argument("--split", choices=("rust", "csharp"), required=True)
     args = ap.parse_args()
+    require_supported_switches(
+        args.binary,
+        {
+            "ZVEC_RAG_FRAGMENT_FLOW",
+            "ZVEC_RAG_FRAGMENT_RELEVANCE",
+            "ZVEC_RAG_BUDGET_SELECT",
+            "ZVEC_RAG_EVIDENCE_PACK_FILE",
+        },
+    )
 
     art = args.artifacts.resolve()
     cases = json.loads(args.cases.read_text())["cases"]

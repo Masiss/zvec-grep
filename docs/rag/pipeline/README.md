@@ -7,6 +7,12 @@
 This folder describes the **query pipeline at the 2026-12-01 checkpoint**: code paths, byte loss,
 experiments and open questions. Receipts stay in `../receipts/`.
 
+**Current status (2026-12-27):** the core architecture reconciliation removed the `ZVEC_RAG_*`
+environment switches from the production engine. The registry and measurements below remain
+historical evidence for the source builds that implemented them; they do not describe current
+behavior. The recovery runners now stop before executing an arm when its binary does not contain
+the requested switches. See the current contract in [`retrieval-context-rag`](../../specifications/subsystems/retrieval-context-rag.md).
+
 ## Read in this order
 
 | # | file | what it answers | status |

@@ -9,6 +9,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from switch_guard import require_supported_switches
+
 ARMS = {
     "A0": {},
     "A1": {"ZVEC_RAG_NO_DIVERSITY": "1"},
@@ -79,6 +81,10 @@ def main() -> None:
             for key, value in ARMS[arm].items():
                 env[key] = str(pack) if value == "@pack" else value
             binary = baseline_bin if arm == "A0" else candidate_bin
+            require_supported_switches(
+                binary,
+                {*ARMS[arm], "ZVEC_RAG_ITEM_BUDGET", "ZVEC_RAG_BYTE_BUDGET"},
+            )
             cmd = [
                 "/usr/bin/time", "-f", "%e %U %S %M", "-o", str(tm),
                 str(binary), case["question"], "--fuse", "--limit", "50",
