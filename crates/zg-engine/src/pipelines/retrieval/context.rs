@@ -55,6 +55,12 @@ pub(super) fn build_result(
         {
             continue;
         }
+        if let Some(id) = selected_ids.iter().find_map(|(existing_index, id)| {
+            same_evidence(candidate, &candidates[*existing_index]).then(|| id.clone())
+        }) {
+            selected_ids.push((candidate_index, id));
+            continue;
+        }
         let id = format!("P{}", passages.len() + 1);
         if !held {
             used_bytes = used_bytes.saturating_add(bytes);
@@ -188,6 +194,7 @@ pub(super) fn build_result(
         }
     }
 
+    gaps = deduplicate_gaps(gaps);
     let empty_search = !observations.is_empty() && usage.queries > 0 && usage.candidates == 0;
     if passages.is_empty() && gaps.is_empty() && !empty_search {
         gaps.push(RetrievalGap {
@@ -227,6 +234,20 @@ pub(super) fn build_result(
     };
     enforce_output_budget(&mut result, request.limits.output_bytes);
     result
+}
+
+fn deduplicate_gaps(gaps: Vec<RetrievalGap>) -> Vec<RetrievalGap> {
+    let mut seen = HashSet::with_capacity(gaps.len());
+    gaps.into_iter()
+        .filter(|gap| seen.insert((gap.subject.clone(), gap.reason as u8, gap.detail.clone())))
+        .collect()
+}
+
+fn same_evidence(left: &Candidate, right: &Candidate) -> bool {
+    left.evidence.relative_path == right.evidence.relative_path
+        && left.evidence.source_sha256 == right.evidence.source_sha256
+        && offsets(&left.evidence.range) == offsets(&right.evidence.range)
+        && left.evidence.content == right.evidence.content
 }
 
 fn build_links(
@@ -483,6 +504,7 @@ fn select_candidates_with_held(
 ) -> Vec<usize> {
     let mut selected = Vec::new();
     let mut selected_roles = HashSet::new();
+    let mut selected_passages = 0usize;
     let mut used_bytes = 0usize;
 
     // Preserve at least one directly requested focal witness for each subject before complements.
@@ -498,16 +520,22 @@ fn select_candidates_with_held(
             .enumerate()
             .find(|(_, candidate)| candidate.subject == subject && candidate.direct);
         if let Some((index, candidate)) = candidate {
-            let bytes = if caller_held.contains(&index) {
+            let shared = selected
+                .iter()
+                .any(|selected_index| same_evidence(candidate, &candidates[*selected_index]));
+            let bytes = if caller_held.contains(&index) || shared {
                 0
             } else {
                 candidate.evidence.content.len()
             };
-            if selected.len() < limits.passages
+            if (shared || selected_passages < limits.passages)
                 && bytes <= limits.retained_bytes.saturating_sub(used_bytes)
             {
                 used_bytes += bytes;
                 selected.push(index);
+                if !shared {
+                    selected_passages += 1;
+                }
                 selected_roles.extend(candidate.roles.iter().map(|role| (subject, *role)));
             }
         }
@@ -516,7 +544,7 @@ fn select_candidates_with_held(
     let mut remaining = (0..candidates.len())
         .filter(|index| !selected.contains(index))
         .collect::<Vec<_>>();
-    while selected.len() < limits.passages {
+    while !remaining.is_empty() {
         let choice = remaining
             .iter()
             .enumerate()
@@ -525,7 +553,13 @@ fn select_candidates_with_held(
                 if !acquisition_dependency_met(candidate, &selected, candidates) {
                     return None;
                 }
-                let bytes = if caller_held.contains(index) {
+                let shared = selected
+                    .iter()
+                    .any(|selected_index| same_evidence(candidate, &candidates[*selected_index]));
+                if !shared && selected_passages >= limits.passages {
+                    return None;
+                }
+                let bytes = if caller_held.contains(index) || shared {
                     0
                 } else {
                     candidate.evidence.content.len()
@@ -555,6 +589,12 @@ fn select_candidates_with_held(
                 .map(|role| (candidate.subject, *role)),
         );
         used_bytes = used_bytes.saturating_add(bytes);
+        if !selected
+            .iter()
+            .any(|selected_index| same_evidence(candidate, &candidates[*selected_index]))
+        {
+            selected_passages += 1;
+        }
         selected.push(index);
         remaining.remove(position);
     }
@@ -686,6 +726,95 @@ fn offsets(range: &crate::api::context::result::ContentRange) -> Option<(usize, 
 mod tests {
     use super::*;
     use crate::api::retrieval::RetrievalForm;
+
+    #[test]
+    fn identical_gaps_are_reported_once_per_subject_and_reason() {
+        let gaps = vec![
+            RetrievalGap {
+                subject: Some("need A".into()),
+                reason: RetrievalGapReason::ResourceLimit,
+                detail: "source allowance exhausted".into(),
+            },
+            RetrievalGap {
+                subject: Some("need A".into()),
+                reason: RetrievalGapReason::ResourceLimit,
+                detail: "source allowance exhausted".into(),
+            },
+            RetrievalGap {
+                subject: Some("need B".into()),
+                reason: RetrievalGapReason::ResourceLimit,
+                detail: "source allowance exhausted".into(),
+            },
+        ];
+
+        let unique = deduplicate_gaps(gaps);
+        assert_eq!(unique.len(), 2);
+        assert_eq!(unique[0].subject.as_deref(), Some("need A"));
+        assert_eq!(unique[1].subject.as_deref(), Some("need B"));
+    }
+
+    #[test]
+    fn identical_verified_evidence_is_rendered_once_and_shared_by_subject_groups() {
+        let first = test_candidate(0, NeedRole::Focal, "shared source witness", true, 0);
+        let mut second = first.clone();
+        second.subject = 1;
+        second.order = 1;
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 1,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+        ];
+        let request = RetrievalRequest {
+            root: "/workspace".into(),
+            scope: crate::api::retrieval::RetrievalScope::default(),
+            action: crate::api::retrieval::RetrievalAction::Discover {
+                need: crate::api::retrieval::RetrievalNeed {
+                    original: "compare both requested subjects".into(),
+                    anchors: Vec::new(),
+                    emphasis: Vec::new(),
+                },
+            },
+            limits: RetrievalLimits::default(),
+            routes: vec![crate::api::context::options::ContextRouteMode::Fts],
+            refresh: None,
+            caller_held: Vec::new(),
+            allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
+            signal: None,
+        };
+        let result = build_result(
+            &request,
+            &request.root,
+            &entries,
+            super::super::RequestState {
+                candidates: vec![first, second],
+                ..super::super::RequestState::default()
+            },
+        );
+
+        assert_eq!(result.passages.len(), 1);
+        assert_eq!(result.groups.len(), 2);
+        assert_eq!(result.groups[0].focal, ["P1"]);
+        assert_eq!(result.groups[1].focal, ["P1"]);
+        assert_eq!(result.usage.retained_bytes, "shared source witness".len());
+        assert_eq!(
+            result
+                .render_text()
+                .matches("shared source witness")
+                .count(),
+            1
+        );
+    }
 
     #[test]
     fn zero_hit_search_is_empty_while_unchecked_empty_state_is_failed() {

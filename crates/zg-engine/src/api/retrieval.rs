@@ -37,7 +37,7 @@ pub struct RetrievalRequest {
     pub limits: RetrievalLimits,
     #[serde(default = "default_retrieval_routes")]
     pub routes: Vec<ContextRouteMode>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh: Option<RefreshPolicy>,
     /// Exact checked references whose content the caller still has available.
     #[serde(default)]

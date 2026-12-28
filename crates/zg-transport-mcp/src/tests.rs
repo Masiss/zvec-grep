@@ -1299,3 +1299,109 @@ fn index_input() -> IndexInput {
         wait: Some(true),
     }
 }
+
+fn digest_hex(digest: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+        encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    }
+    encoded
+}
+
+#[tokio::test]
+async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
+    use rmcp::{ServiceExt, model::CallToolRequestParams};
+    use sha2::{Digest, Sha256};
+    use zg_engine::api::retrieval::{
+        RetrievalAction, RetrievalExtent, RetrievalReference, RetrievalRequest, RetrievalScope,
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let temporary = tempfile::tempdir().expect("workspace");
+        let root = std::fs::canonicalize(temporary.path()).expect("canonical workspace");
+        let metadata = root.join(".zvec-grep");
+        std::fs::create_dir_all(&metadata).expect("workspace metadata");
+        let manifest = serde_json::json!({
+            "sourceRoot": {
+                "recordedPath": root.to_string_lossy(),
+                "recordedUsername": null
+            },
+            "scan": {},
+            "indexVersion": null,
+            "storageGeneration": null,
+            "createdTime": 0,
+            "updatedTime": 0,
+            "index": { "state": "uninitialized" }
+        });
+        std::fs::write(
+            metadata.join("manifest.json"),
+            serde_json::to_vec(&manifest).expect("manifest JSON"),
+        )
+        .expect("isolated manifest");
+
+        let content = "The MCP host receives this checked witness.\n";
+        std::fs::write(root.join("notes.md"), content).expect("source witness");
+        let engine = Arc::new(ZvecGrep::new());
+        let server = ZvecGrepMcpServer::agent_direct_with_retrieval(Arc::clone(&engine));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move {
+            server
+                .serve(server_io)
+                .await
+                .expect("MCP server")
+                .waiting()
+                .await
+        });
+        let client = ().serve(client_io).await.expect("MCP client");
+        let reference = RetrievalReference {
+            version: 1,
+            workspace: root.clone(),
+            scope: RetrievalScope::default(),
+            relative_path: "notes.md".into(),
+            source_sha256: digest_hex(&Sha256::digest(content.as_bytes())),
+            start_byte: 0,
+            end_byte: content.len(),
+        };
+        let input = RetrievalRequest::new(
+            &root,
+            RetrievalAction::Inspect {
+                reference,
+                extent: RetrievalExtent::Exact,
+            },
+        );
+        let mut request = CallToolRequestParams::new(RETRIEVAL_TOOL_NAME);
+        request.arguments = serde_json::to_value(input)
+            .expect("typed retrieval request")
+            .as_object()
+            .cloned();
+        let reply = client.call_tool(request).await.expect("host tool call");
+        assert!(!reply.is_error.unwrap_or(false), "host response: {reply:?}");
+        assert_eq!(reply.content.len(), 1, "one canonical host text block");
+        let ContentBlock::Text(text) = &reply.content[0] else {
+            panic!("retrieval context is delivered as text");
+        };
+        assert!(
+            text.text.contains(content.trim_end()),
+            "the caller-visible protocol body contains the checked source witness: {}",
+            text.text
+        );
+        let delivered_text_bytes = text.text.len();
+        let serialized_response_bytes =
+            serde_json::to_vec(&reply).expect("serialize host response").len();
+        assert!(delivered_text_bytes <= 32 * 1024);
+        assert!(serialized_response_bytes <= 1024 * 1024);
+        println!(
+            "MCP_RAG_DELIVERY text_bytes={delivered_text_bytes} serialized_bytes={serialized_response_bytes}"
+        );
+
+        client.cancel().await.expect("close MCP client");
+        task.await
+            .expect("MCP server task")
+            .expect("server shutdown");
+        engine.close();
+    })
+    .await
+    .expect("host-delivery protocol test terminates");
+}

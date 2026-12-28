@@ -102,6 +102,11 @@ impl ZvecGrep {
         &self,
         request: api::retrieval::RetrievalRequest,
     ) -> EngineResult<api::retrieval::RetrievalResult> {
+        if !cfg!(unix) {
+            return Err(EngineError::unsupported(
+                "source-grounded retrieval requires qualified no-follow file access",
+            ));
+        }
         Box::pin(self.service.retrieve(request))
             .await
             .map_err(|error| error.report_here())

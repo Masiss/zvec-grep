@@ -396,11 +396,22 @@ pub async fn start_server(
     start_server_with_retrieval(executable, config, false).await
 }
 
+/// Starts a daemon with the retrieval MCP tool enabled only when requested.
+///
+/// # Errors
+///
+/// Returns startup or state errors from the daemon controller, or an unsupported error when the
+/// platform has not qualified safe source access for retrieval.
 pub async fn start_server_with_retrieval(
     executable: &Path,
     config: &ServerConfig,
     mcp_retrieval: bool,
 ) -> Result<DaemonStatus, DaemonError> {
+    if mcp_retrieval && !cfg!(unix) {
+        return Err(DaemonError::Engine(zg_engine::EngineError::unsupported(
+            "the retrieval MCP capability is disabled until no-follow source access is qualified on this platform",
+        )));
+    }
     match existing_server(config, mcp_retrieval).await {
         Ok(Some(current)) => return Ok(current),
         Ok(None) => {}

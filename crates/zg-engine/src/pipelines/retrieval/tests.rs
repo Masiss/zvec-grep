@@ -1007,3 +1007,364 @@ fn reference_reauthorization_propagates_cancellation_and_preserves_scope_denials
     .expect("scope denial is a typed verification result");
     assert_eq!(denied.status, RetrievalVerificationStatus::OutOfScope);
 }
+
+#[tokio::test]
+#[ignore = "local Rust and Markdown dogfood diagnostic; run explicitly with the isolated native SDK"]
+#[allow(clippy::too_many_lines)] // Keep one diagnostic receipt tied to its immutable workload and controls.
+async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
+    use std::time::Instant;
+
+    use sha2::{Digest, Sha256};
+
+    use crate::api::context::ContextOptions;
+    use crate::api::context::options::{ContextRoute, ContextRouteMode};
+
+    const SOURCES: &[&str] = &[
+        "crates/zg-transport-mcp/src/server.rs",
+        "crates/zg-transport-mcp/src/request.rs",
+        "crates/zg-engine/src/api/retrieval.rs",
+        "crates/zg-engine/src/pipelines/retrieval.rs",
+        "crates/zg-daemon/src/workspace_runtime/operations.rs",
+        "docs/rag/RAG-TECHNICAL-SPEC.md",
+    ];
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("repository root");
+    let temporary = tempfile::tempdir().expect("disposable Rust and Markdown snapshot");
+    let root = temporary.path();
+    let mut snapshot = Vec::new();
+    for relative in SOURCES {
+        let source = repository.join(relative);
+        let bytes = fs::read(&source).expect("read pinned source file");
+        let destination = root.join(relative);
+        fs::create_dir_all(destination.parent().expect("source parent"))
+            .expect("create snapshot parent");
+        fs::write(&destination, &bytes).expect("write disposable source snapshot");
+        snapshot.push(json!({
+            "path": relative,
+            "bytes": bytes.len(),
+            "sha256": hex::encode(Sha256::digest(&bytes)),
+        }));
+    }
+
+    let embedding = LocalEmbeddingServer::start().expect("local embedding fixture");
+    configure_workspace(root, embedding.address).expect("configure disposable index");
+    let engine = ZvecGrep::new();
+    let started = Instant::now();
+    let index = engine
+        .index(IndexOptions {
+            root: Some(root.to_path_buf()),
+            allow_remote: true,
+            api_key: Some("local-diagnostic-only".into()),
+            ..IndexOptions::default()
+        })
+        .await
+        .expect("index the local source snapshot");
+    let index_elapsed_micros = started.elapsed().as_micros();
+    assert_eq!(index.files_failed, 0, "all dogfood sources are indexed");
+
+    let cases = [
+        (
+            "rust_mcp_cancellation_and_consent",
+            "How does the MCP retrieval handler propagate cancellation and when does it request remote query consent?",
+            vec!["zvec_grep_retrieve", "request::run", "CancellationToken"],
+            vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+        ),
+        (
+            "rust_resident_freshness",
+            "How does resident retrieval handle Off, Background and Wait freshness policies?",
+            vec!["RefreshPolicy", "Wait", "engine.retrieve"],
+            vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+        ),
+        (
+            "rust_reference_trust",
+            "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?",
+            vec!["source_sha256", "revalidate", "scope"],
+            vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+        ),
+        (
+            "markdown_evidence_instrument",
+            "What should be measured to assess investigation value, host-visible context and cumulative work?",
+            Vec::new(),
+            Vec::new(),
+        ),
+    ];
+    let snapshot_sha256 = hex::encode(Sha256::digest(
+        serde_json::to_vec(&snapshot).expect("encode immutable source snapshot manifest"),
+    ));
+    let mut records = Vec::new();
+    for (id, original, anchors, emphasis) in cases {
+        let task_need = RetrievalNeed {
+            original: original.to_owned(),
+            anchors: anchors.iter().map(|anchor| (*anchor).to_owned()).collect(),
+            emphasis,
+        };
+        let entries = super::interpret_need(&task_need);
+        let focal = entries
+            .iter()
+            .find(|entry| entry.role == NeedRole::Focal)
+            .expect("focal need entry");
+        let query = super::query_for(&task_need, focal.anchor.as_deref());
+        let mut core_options = ContextOptions {
+            root: Some(root.to_path_buf()),
+            routes: vec![ContextRoute {
+                mode: ContextRouteMode::Fts,
+                query: query.clone(),
+            }],
+            limit: Some(8),
+            refresh: Some(RefreshPolicy::Off),
+            allow_remote: false,
+            auto_update: false,
+            ..ContextOptions::default()
+        };
+        core_options.query = None;
+        core_options.queries.clear();
+
+        let mut core_times = Vec::new();
+        let mut rag_times = Vec::new();
+        let mut core_samples = Vec::new();
+        let mut rag_samples = Vec::new();
+        let mut core_paths = None;
+        let mut first_rag = None;
+        for _ in 0..3 {
+            let before = linux_process_measurement();
+            let started = Instant::now();
+            let core = Box::pin(engine.context(core_options.clone()))
+                .await
+                .expect("matched current-Core FTS discovery");
+            let wall_micros = started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            core_times.push(wall_micros);
+            core_paths.get_or_insert_with(|| {
+                core.items
+                    .iter()
+                    .map(|item| item.relative_path.clone())
+                    .collect::<Vec<_>>()
+            });
+            core_samples.push(json!({
+                "wall_micros": wall_micros,
+                "item_count": core.items.len(),
+                "serialized_api_bytes": serde_json::to_vec(&core).expect("serialize Core result").len(),
+                "process_delta": linux_process_delta(&before, &after),
+            }));
+
+            let mut request = request(
+                root,
+                RetrievalAction::Discover {
+                    need: task_need.clone(),
+                },
+            );
+            request.routes = vec![ContextRouteMode::Fts];
+            request.allow_remote = false;
+            let before = linux_process_measurement();
+            let started = Instant::now();
+            let result = Box::pin(engine.retrieve(request))
+                .await
+                .expect("adaptive source-grounded retrieval");
+            let wall_micros = started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            rag_times.push(wall_micros);
+            rag_samples.push(json!({
+                "wall_micros": wall_micros,
+                "usage": {
+                    "actions": result.usage.actions,
+                    "queries": result.usage.queries,
+                    "candidates": result.usage.candidates,
+                    "evidence_requests": result.usage.evidence.requests,
+                    "unique_sources": result.usage.evidence.unique_sources,
+                    "source_bytes_read": result.usage.evidence.source_bytes_read,
+                    "cached_source_reuses": result.usage.evidence.cached_source_reuses,
+                    "intermediate_bytes": result.usage.intermediate_bytes,
+                    "retained_bytes": result.usage.retained_bytes,
+                    "output_bytes": result.usage.output_bytes,
+                    "elapsed_micros": result.usage.elapsed_micros,
+                },
+                "status": result.status,
+                "stop": result.stop,
+                "passage_count": result.passages.len(),
+                "gap_reasons": result.gaps.iter().map(|gap| format!("{:?}", gap.reason)).collect::<Vec<_>>(),
+                "canonical_render_bytes": result.render_text().len(),
+                "process_delta": linux_process_delta(&before, &after),
+            }));
+            first_rag.get_or_insert(result);
+        }
+
+        let first_rag = first_rag.expect("first adaptive result");
+        let (continuation, continuation_usage) = if let Some(passage) = first_rag.passages.first() {
+            let mut request = request(
+                root,
+                RetrievalAction::Follow {
+                    reference: passage.reference.clone(),
+                    need: None,
+                },
+            );
+            request.routes = vec![ContextRouteMode::Fts];
+            request.caller_held = vec![passage.reference.clone()];
+            let before = linux_process_measurement();
+            let started = Instant::now();
+            let result = engine
+                .retrieve(request)
+                .await
+                .expect("revalidated continuation");
+            let wall_micros = started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            let usage = result.usage;
+            (
+                json!({
+                    "wall_micros": wall_micros,
+                    "usage": usage,
+                    "passages": result.passages.iter().map(|passage| json!({
+                    "path": passage.evidence.relative_path,
+                    "held": passage.held,
+                    "source_bytes": passage.evidence.content.len(),
+                })).collect::<Vec<_>>(),
+                    "canonical_render_bytes": result.render_text().len(),
+                    "process_delta": linux_process_delta(&before, &after),
+                }),
+                usage,
+            )
+        } else {
+            (
+                json!({ "status": "no_reference_for_continuation" }),
+                crate::api::retrieval::RetrievalUsage::default(),
+            )
+        };
+        let cumulative = json!({
+            "actions": first_rag.usage.actions + continuation_usage.actions,
+            "queries": first_rag.usage.queries + continuation_usage.queries,
+            "reference_checks": first_rag.usage.reference_checks + continuation_usage.reference_checks,
+            "evidence_requests_across_calls": first_rag.usage.evidence.requests + continuation_usage.evidence.requests,
+            "per_call_unique_sources_sum": first_rag.usage.evidence.unique_sources + continuation_usage.evidence.unique_sources,
+            "source_bytes_read_across_calls": first_rag.usage.evidence.source_bytes_read + continuation_usage.evidence.source_bytes_read,
+            "cached_source_reuses": first_rag.usage.evidence.cached_source_reuses + continuation_usage.evidence.cached_source_reuses,
+            "intermediate_bytes": first_rag.usage.intermediate_bytes + continuation_usage.intermediate_bytes,
+            "retained_bytes": first_rag.usage.retained_bytes + continuation_usage.retained_bytes,
+            "rendered_output_bytes": first_rag.usage.output_bytes + continuation_usage.output_bytes,
+        });
+        records.push(json!({
+            "id": id,
+            "query": query,
+            "core_wall_micros": core_times,
+            "rag_wall_micros": rag_times,
+            "core_paths": core_paths,
+            "core_samples": core_samples,
+            "rag_samples": rag_samples,
+            "first_result": {
+                "groups": first_rag.groups.iter().map(|group| json!({
+                    "focal": group.focal,
+                    "supporting": group.supporting,
+                    "required": group.required,
+                    "alternatives": group.alternatives,
+                })).collect::<Vec<_>>(),
+                "links": first_rag.links.iter().map(|link| json!({
+                    "from": link.from,
+                    "to": link.to,
+                    "target_path": link.target.relative_path,
+                    "kind": link.kind,
+                    "authority": link.authority,
+                    "disposition": link.disposition,
+                })).collect::<Vec<_>>(),
+                "passages": first_rag.passages.iter().take(4).map(|passage| json!({
+                    "path": passage.evidence.relative_path,
+                    "role": passage.role,
+                    "form": passage.form,
+                    "held": passage.held,
+                    "source_bytes": passage.evidence.content.len(),
+                    "excerpt": passage.evidence.content.chars().take(320).collect::<String>(),
+                })).collect::<Vec<_>>(),
+                "gap_reasons": first_rag.gaps.iter().map(|gap| json!({
+                    "reason": gap.reason,
+                    "subject": gap.subject,
+                })).collect::<Vec<_>>(),
+                "canonical_render_bytes": first_rag.render_text().len(),
+            },
+            "continuation": continuation,
+            "cumulative_investigation": cumulative,
+        }));
+    }
+
+    println!(
+        "ZG_RAG_DOGFOOD={}",
+        serde_json::to_string(&json!({
+            "source_snapshot_sha256": snapshot_sha256,
+            "snapshot": snapshot,
+            "index_elapsed_micros": index_elapsed_micros,
+            "indexed_files": index.files_added,
+            "failed_files": index.files_failed,
+            "route": "FTS only; local mock embeddings used only to build the disposable index",
+            "repetitions": 3,
+            "cases": records,
+            "process_high_water_after_index_and_queries": linux_process_measurement(),
+        }))
+        .expect("encode dogfood receipt")
+    );
+    engine.close();
+}
+
+fn linux_process_measurement() -> serde_json::Value {
+    #[cfg(target_os = "linux")]
+    {
+        let proc_root = format!("/proc/{}", std::process::id());
+        let stat = fs::read_to_string(format!("{proc_root}/stat")).ok();
+        let cpu_ticks = stat
+            .as_deref()
+            .and_then(|value| value.rsplit_once(')'))
+            .and_then(|(_, fields)| {
+                let fields = fields.split_whitespace().collect::<Vec<_>>();
+                Some((
+                    fields.get(11)?.parse::<u64>().ok()?,
+                    fields.get(12)?.parse::<u64>().ok()?,
+                ))
+            });
+        let status = fs::read_to_string(format!("{proc_root}/status")).unwrap_or_default();
+        let read_status = |name: &str| {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix(name))
+                .and_then(|value| value.split_whitespace().next())
+                .and_then(|value| value.parse::<u64>().ok())
+        };
+        let io = fs::read_to_string(format!("{proc_root}/io")).unwrap_or_default();
+        let read_io = |name: &str| {
+            io.lines()
+                .find_map(|line| line.strip_prefix(name))
+                .and_then(|value| value.trim().parse::<u64>().ok())
+        };
+        json!({
+            "cpu_user_ticks": cpu_ticks.map(|value| value.0),
+            "cpu_system_ticks": cpu_ticks.map(|value| value.1),
+            "rss_kib": read_status("VmRSS:"),
+            "hwm_kib": read_status("VmHWM:"),
+            "logical_read_bytes": read_io("rchar:"),
+            "logical_write_bytes": read_io("wchar:"),
+            "physical_read_bytes": read_io("read_bytes:"),
+            "physical_write_bytes": read_io("write_bytes:"),
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        json!({ "available": false })
+    }
+}
+
+fn linux_process_delta(before: &serde_json::Value, after: &serde_json::Value) -> serde_json::Value {
+    let delta = |name: &str| {
+        after
+            .get(name)
+            .and_then(serde_json::Value::as_u64)
+            .zip(before.get(name).and_then(serde_json::Value::as_u64))
+            .map(|(after, before)| after.saturating_sub(before))
+    };
+    json!({
+        "cpu_user_ticks": delta("cpu_user_ticks"),
+        "cpu_system_ticks": delta("cpu_system_ticks"),
+        "logical_read_bytes": delta("logical_read_bytes"),
+        "logical_write_bytes": delta("logical_write_bytes"),
+        "physical_read_bytes": delta("physical_read_bytes"),
+        "physical_write_bytes": delta("physical_write_bytes"),
+        "rss_kib_before": before.get("rss_kib"),
+        "rss_kib_after": after.get("rss_kib"),
+        "hwm_kib_after": after.get("hwm_kib"),
+    })
+}

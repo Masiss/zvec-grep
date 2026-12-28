@@ -80,6 +80,11 @@ pub(crate) async fn run_server(
     mcp_retrieval_enabled: bool,
     init_logging: impl FnOnce(&std::path::Path) -> Result<(), DaemonError>,
 ) -> Result<(), DaemonError> {
+    if mcp_retrieval_enabled && !cfg!(unix) {
+        return Err(DaemonError::Engine(zg_engine::EngineError::unsupported(
+            "the retrieval MCP capability is disabled until no-follow source access is qualified on this platform",
+        )));
+    }
     let idle_ttl = crate::configured_watcher_idle_timeout()?;
     let scheduler_options = zg_engine::config::daemon_scheduler_options()?;
     engine.enable_read_session_cache()?;

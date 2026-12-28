@@ -3,7 +3,7 @@
 mod acquisition;
 mod context;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::api::context::{
@@ -21,7 +21,8 @@ use crate::api::retrieval::{
 use crate::service::EngineService;
 
 use self::acquisition::{
-    AcquisitionProposal, AcquisitionWork, NeedEntry, choose_next, contains_phrase, interpret_need,
+    AcquisitionProposal, AcquisitionReservation, AcquisitionWork, NeedEntry, ScheduleCapacity,
+    choose_next, contains_phrase, interpret_need,
 };
 
 const MAX_PENDING_PROPOSALS: usize = 64;
@@ -78,7 +79,9 @@ struct RequestState {
     seen_evidence: HashSet<(PathBuf, String, usize, usize)>,
     usage: RetrievalUsage,
     next_order: usize,
-    last_subject: Option<usize>,
+    subject_turns: HashMap<usize, usize>,
+    entry_turns: HashMap<(usize, NeedRole), usize>,
+    reserved_intermediate_bytes: usize,
     stop: Option<RetrievalStopReason>,
     verifications: Vec<RetrievalVerification>,
 }
@@ -258,7 +261,7 @@ async fn run_discovery(
         .filter(|entry| entry.role == NeedRole::Focal)
         .cloned()
         .collect::<Vec<_>>();
-    for entry in focal_entries {
+    for (index, entry) in focal_entries.iter().enumerate() {
         check_cancelled(request)?;
         if state.usage.actions >= request.limits.actions {
             state.stop = Some(RetrievalStopReason::ActionLimit);
@@ -266,6 +269,19 @@ async fn run_discovery(
         }
         let query = query_for(need, entry.anchor.as_deref());
         if state.seen_queries.insert(query.clone()) {
+            *state.subject_turns.entry(entry.subject).or_default() += 1;
+            *state
+                .entry_turns
+                .entry((entry.subject, entry.role))
+                .or_default() += 1;
+            let remaining_primary = focal_entries.len().saturating_sub(index + 1);
+            let protected = (remaining_primary > 0).then_some(AcquisitionReservation {
+                actions: 0,
+                evidence_requests: remaining_primary,
+                intermediate_bytes: remaining_primary.saturating_mul(4),
+            });
+            state.reserved_intermediate_bytes =
+                protected.map_or(0, |reservation| reservation.intermediate_bytes);
             Box::pin(search_and_acquire(
                 service,
                 request,
@@ -278,8 +294,10 @@ async fn run_discovery(
                 true,
                 reader,
                 state,
+                protected,
             ))
             .await?;
+            state.reserved_intermediate_bytes = 0;
         }
     }
 
@@ -290,12 +308,49 @@ async fn run_discovery(
             break;
         }
         let mut proposals = proposals_for(need, &entries, &state.candidates, state);
-        let Some(proposal) = choose_next(&mut proposals, state.last_subject) else {
-            state.stop = Some(RetrievalStopReason::NoUsefulAction);
+        let evidence_usage = reader.usage();
+        let capacity = ScheduleCapacity {
+            actions: request.limits.actions.saturating_sub(state.usage.actions),
+            evidence_requests: request
+                .limits
+                .evidence_requests
+                .saturating_sub(evidence_usage.requests),
+            intermediate_bytes: request
+                .limits
+                .intermediate_bytes
+                .saturating_sub(state.usage.intermediate_bytes)
+                .saturating_sub(state.reserved_intermediate_bytes),
+        };
+        let Some(choice) = choose_next(
+            &mut proposals,
+            &state.subject_turns,
+            &state.entry_turns,
+            capacity,
+        ) else {
+            if proposals.is_empty() {
+                state.stop = Some(RetrievalStopReason::NoUsefulAction);
+                break;
+            }
+            state.stop = Some(if capacity.actions == 0 {
+                RetrievalStopReason::ActionLimit
+            } else {
+                RetrievalStopReason::EvidenceLimit
+            });
+            state.gaps.push(RetrievalGap {
+                subject: Some(need.original.clone()),
+                reason: RetrievalGapReason::ResourceLimit,
+                detail: "remaining work cannot reserve its direct check and minimum honest context"
+                    .into(),
+            });
             break;
         };
         check_cancelled(request)?;
-        state.last_subject = Some(proposal.subject);
+        let proposal = choice.proposal;
+        *state.subject_turns.entry(proposal.subject).or_default() += 1;
+        *state
+            .entry_turns
+            .entry((proposal.subject, proposal.role))
+            .or_default() += 1;
         let origin = proposal.origin;
         match proposal.work {
             AcquisitionWork::Read(evidence_request) => {
@@ -349,6 +404,9 @@ async fn run_discovery(
             }
             AcquisitionWork::Search { query } => {
                 state.seen_queries.insert(query.clone());
+                state.reserved_intermediate_bytes = choice
+                    .protected_direct
+                    .map_or(0, |reservation| reservation.intermediate_bytes);
                 Box::pin(search_and_acquire(
                     service,
                     request,
@@ -361,8 +419,10 @@ async fn run_discovery(
                     false,
                     reader,
                     state,
+                    choice.protected_direct,
                 ))
                 .await?;
+                state.reserved_intermediate_bytes = 0;
             }
         }
     }
@@ -403,7 +463,6 @@ fn proposals_for(
                         entry.subject == candidate.subject && entry.role == NeedRole::Qualification
                     })
                     .map_or(NeedRole::RelatedSupport, |entry| entry.role);
-                let length = request.end_byte.saturating_sub(request.start_byte);
                 proposals.push(AcquisitionProposal {
                     subject: candidate.subject,
                     role,
@@ -413,18 +472,7 @@ fn proposals_for(
                         role,
                         authority: RetrievalLinkAuthority::SameRevisionContext,
                     }),
-                    explicit: entries.iter().any(|entry| {
-                        entry.subject == candidate.subject
-                            && entry.role == role
-                            && entry.priority > 80
-                    }),
-                    expected_gain: if role == NeedRole::Qualification {
-                        90
-                    } else {
-                        55
-                    },
-                    estimated_cost: 10_u8
-                        .saturating_add(u8::try_from((length / 256).min(40)).unwrap_or(40)),
+                    priority: entry_priority(entries, candidate.subject, role),
                     order,
                 });
                 order += 1;
@@ -467,15 +515,7 @@ fn proposals_for(
                     role,
                     authority: RetrievalLinkAuthority::CheckedSourceCue,
                 }),
-                explicit: entries.iter().any(|entry| {
-                    entry.subject == candidate.subject && entry.role == role && entry.priority > 80
-                }),
-                expected_gain: if role == NeedRole::RelatedSupport {
-                    55
-                } else {
-                    70
-                },
-                estimated_cost: 20,
+                priority: entry_priority(entries, candidate.subject, role),
                 order,
             });
             order += 1;
@@ -485,6 +525,58 @@ fn proposals_for(
         }
     }
     proposals
+}
+
+fn entry_priority(entries: &[NeedEntry], subject: usize, role: NeedRole) -> u8 {
+    entries
+        .iter()
+        .filter(|entry| entry.subject == subject && entry.role == role)
+        .map(|entry| entry.priority)
+        .max()
+        .unwrap_or_default()
+}
+
+async fn source_derived_context(
+    service: &EngineService,
+    mut options: ContextOptions,
+) -> crate::EngineResult<Option<(crate::api::context::ContextResult, Vec<ContextRouteMode>)>> {
+    let required = crate::authorization::query_authorizations(&options)?;
+    let requires_remote_query_consent = required.iter().any(|target| target.query_text);
+    if !requires_remote_query_consent {
+        let observed_routes = if options.query.is_some() {
+            vec![ContextRouteMode::Fts, ContextRouteMode::Vector]
+        } else {
+            options.routes.iter().map(|route| route.mode).collect()
+        };
+        return Ok(Some((service.context(options).await?, observed_routes)));
+    }
+    if required.iter().any(|target| target.workspace_content) {
+        return Ok(None);
+    }
+    let fts_query = options.query.clone().or_else(|| {
+        options
+            .routes
+            .iter()
+            .find(|route| route.mode == ContextRouteMode::Fts)
+            .map(|route| route.query.clone())
+    });
+    let Some(fts_query) = fts_query else {
+        return Ok(None);
+    };
+    options.query = None;
+    options.queries.clear();
+    options.routes = vec![ContextRoute {
+        mode: ContextRouteMode::Fts,
+        query: fts_query,
+    }];
+    options.fuse = false;
+    options.allow_remote = false;
+    options.authorized_remote.clear();
+    options.authorization_model = None;
+    Ok(Some((
+        service.context(options).await?,
+        vec![ContextRouteMode::Fts],
+    )))
 }
 
 // This function verifies and records each candidate before advancing the shared ledger.
@@ -501,6 +593,7 @@ async fn search_and_acquire(
     direct: bool,
     reader: &mut EvidenceReader,
     state: &mut RequestState,
+    protected: Option<AcquisitionReservation>,
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
     let allow_remote = source_query_remote_allowed(request, !direct);
@@ -527,13 +620,39 @@ async fn search_and_acquire(
     );
     let mut options = options;
     options.signal = request.signal.clone();
-    let result = Box::pin(service.context(options)).await?;
+    let (result, observed_routes) = if direct {
+        (
+            Box::pin(service.context(options)).await?,
+            request.routes.clone(),
+        )
+    } else {
+        let Some((result, observed_routes)) = source_derived_context(service, options).await?
+        else {
+            state.stop = Some(RetrievalStopReason::CapabilityUnavailable);
+            state.gaps.push(RetrievalGap {
+                subject: Some(query.to_owned()),
+                reason: RetrievalGapReason::UnavailableRoute,
+                detail:
+                    "the source-derived probe has no local route and lacks separate remote consent"
+                        .into(),
+            });
+            return Ok(());
+        };
+        if observed_routes != request.routes {
+            state.gaps.push(RetrievalGap {
+                subject: Some(query.to_owned()),
+                reason: RetrievalGapReason::UnavailableRoute,
+                detail: "remote vector consent does not extend to source-derived query text; continued with FTS".into(),
+            });
+        }
+        (result, observed_routes)
+    };
     check_cancelled(request)?;
     state.usage.actions = state.usage.actions.saturating_add(1);
     state.usage.queries = state.usage.queries.saturating_add(1);
     state
         .observations
-        .push(observation_summary(&result, query, &request.routes));
+        .push(observation_summary(&result, query, &observed_routes));
     let items = if result.group_results.is_empty() {
         result.items.clone()
     } else {
@@ -545,15 +664,6 @@ async fn search_and_acquire(
     };
     state.usage.candidates = state.usage.candidates.saturating_add(items.len());
     for item in items {
-        if reader.usage().requests >= request.limits.evidence_requests {
-            state.stop = Some(RetrievalStopReason::EvidenceLimit);
-            state.gaps.push(RetrievalGap {
-                subject: Some(query.to_owned()),
-                reason: RetrievalGapReason::ResourceLimit,
-                detail: "request-local source verification allowance is exhausted".into(),
-            });
-            break;
-        }
         if direct
             && entries
                 .iter()
@@ -581,6 +691,24 @@ async fn search_and_acquire(
         };
         let key = evidence_key(&evidence_request);
         if state.seen_evidence.insert(key.clone()) {
+            let reserved = protected.map_or(0, |value| value.evidence_requests);
+            if reader.usage().requests >= request.limits.evidence_requests.saturating_sub(reserved)
+            {
+                if reserved == 0 {
+                    state.stop = Some(RetrievalStopReason::EvidenceLimit);
+                }
+                state.gaps.push(RetrievalGap {
+                    subject: Some(query.to_owned()),
+                    reason: RetrievalGapReason::ResourceLimit,
+                    detail: if reserved == 0 {
+                        "request-local source verification allowance is exhausted".into()
+                    } else {
+                        "candidate checks stopped to preserve a scheduled direct evidence check"
+                            .into()
+                    },
+                });
+                break;
+            }
             match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
                 Ok(evidence) if evidence.content == item.content => {
                     let roles =
@@ -1058,6 +1186,7 @@ fn retain_candidate(
             .limits
             .intermediate_bytes
             .saturating_sub(state.usage.intermediate_bytes)
+            .saturating_sub(state.reserved_intermediate_bytes)
     {
         state.gaps.push(RetrievalGap {
             subject: request.action.need_text().map(str::to_owned),
@@ -1382,13 +1511,28 @@ async fn inspect_reference(
     );
     let mut options = options;
     options.signal = request.signal.clone();
-    let result = Box::pin(service.context(options)).await?;
+    let Some((result, observed_routes)) = source_derived_context(service, options).await? else {
+        state.stop = Some(RetrievalStopReason::CapabilityUnavailable);
+        state.gaps.push(RetrievalGap {
+            subject: request.action.need_text().map(str::to_owned),
+            reason: RetrievalGapReason::UnavailableRoute,
+            detail: "inspect expansion has no local route and lacks separate remote consent".into(),
+        });
+        return Ok(());
+    };
+    if observed_routes != request.routes {
+        state.gaps.push(RetrievalGap {
+            subject: request.action.need_text().map(str::to_owned),
+            reason: RetrievalGapReason::UnavailableRoute,
+            detail: "remote vector consent does not extend to source-derived inspect text; continued with FTS".into(),
+        });
+    }
     check_cancelled(request)?;
     state.usage.actions = state.usage.actions.saturating_add(1);
     state.usage.queries = state.usage.queries.saturating_add(1);
     state
         .observations
-        .push(observation_summary(&result, &query, &request.routes));
+        .push(observation_summary(&result, &query, &observed_routes));
     for item in result.items {
         check_cancelled(request)?;
         if item.relative_path != reference.relative_path {

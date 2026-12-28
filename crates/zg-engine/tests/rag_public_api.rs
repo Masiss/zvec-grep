@@ -10,6 +10,28 @@ use zg_engine::{
     },
 };
 
+fn isolate_workspace(root: &std::path::Path) {
+    let storage = root.join(".zvec-grep");
+    fs::create_dir_all(&storage).expect("workspace metadata directory");
+    let manifest = serde_json::json!({
+        "sourceRoot": {
+            "recordedPath": root.to_string_lossy(),
+            "recordedUsername": null
+        },
+        "scan": {},
+        "indexVersion": null,
+        "storageGeneration": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": "uninitialized" }
+    });
+    fs::write(
+        storage.join("manifest.json"),
+        serde_json::to_vec(&manifest).expect("serialize isolated manifest"),
+    )
+    .expect("isolated workspace manifest");
+}
+
 fn reference(root: &std::path::Path, path: &str, content: &str) -> RetrievalReference {
     RetrievalReference {
         version: 1,
@@ -29,6 +51,7 @@ async fn public_retrieval_reauthorizes_untrusted_references_against_current_scan
         .path()
         .canonicalize()
         .expect("canonical workspace");
+    isolate_workspace(&root);
     fs::create_dir_all(root.join("src")).expect("source directory");
     fs::write(root.join(".gitignore"), "src/hidden.rs\n").expect("scan exclusion");
     let visible = "pub fn visible() {}\n";

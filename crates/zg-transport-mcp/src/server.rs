@@ -167,6 +167,7 @@ impl ZvecGrepMcpServer {
         index_operations: Arc<dyn IndexOperationProvider>,
         retrieval_enabled: bool,
     ) -> Self {
+        let retrieval_enabled = retrieval_enabled && cfg!(unix);
         let mut router = Self::tool_router();
         if toolset == McpToolset::Full {
             let search = router.map.get_mut(AGENT_TOOL_NAME).expect("search route");
@@ -222,24 +223,29 @@ impl ZvecGrepMcpServer {
         Parameters(mut input): Parameters<zg_engine::api::retrieval::RetrievalRequest>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let mut consent_request = consent::retrieval_search_options(&input);
-        if let Err(error) = consent::search(&mut consent_request, &context).await {
-            return Ok(error_result(&error).into());
-        }
-        if input
-            .routes
-            .contains(&zg_engine::api::context::options::ContextRouteMode::Vector)
-            && consent_request.query.is_none()
-            && consent_request
+        if matches!(
+            &input.action,
+            zg_engine::api::retrieval::RetrievalAction::Discover { .. }
+                | zg_engine::api::retrieval::RetrievalAction::Follow { need: Some(_), .. }
+        ) {
+            let mut consent_request = consent::retrieval_search_options(&input);
+            if let Err(error) = consent::search(&mut consent_request, &context).await {
+                return Ok(error_result(&error).into());
+            }
+            if input
                 .routes
-                .iter()
-                .all(|route| route.mode == zg_engine::api::context::options::ContextRouteMode::Fts)
-        {
-            input.routes = vec![zg_engine::api::context::options::ContextRouteMode::Fts];
+                .contains(&zg_engine::api::context::options::ContextRouteMode::Vector)
+                && consent_request.query.is_none()
+                && consent_request.routes.iter().all(|route| {
+                    route.mode == zg_engine::api::context::options::ContextRouteMode::Fts
+                })
+            {
+                input.routes = vec![zg_engine::api::context::options::ContextRouteMode::Fts];
+            }
+            input.allow_remote = consent_request.allow_remote;
+            input.authorized_remote = consent_request.authorized_remote;
+            input.authorization_model = consent_request.authorization_model;
         }
-        input.allow_remote = consent_request.allow_remote;
-        input.authorized_remote = consent_request.authorized_remote;
-        input.authorization_model = consent_request.authorization_model;
         let result = request::run(&context, |_, signal| {
             input.signal = Some(signal);
             self.index_operations.retrieve(&self.engine, input)

@@ -29,4 +29,9 @@ if ! grep -q "zvec_doc_add_string_parts" <<<"$SYMS"; then
   echo "Rebuild with native/build.sh and set ZVEC_LIB_DIR." >&2
   exit 1
 fi
+if ! grep -q "zvec_doc_set_fts_group_key" <<<"$SYMS"; then
+  echo "SDK is missing required patched API zvec_doc_set_fts_group_key" >&2
+  echo "Rebuild with native/build.sh and set ZVEC_LIB_DIR." >&2
+  exit 1
+fi
 echo "SDK symbols OK: $LIB"

@@ -422,11 +422,13 @@ if [ -n "$RABITQ" ]; then
 fi
 
 for patch in "$ROOT"/native/patches/*.patch; do
-  if git -C "$SRC" apply --reverse --check "$patch" 2>/dev/null; then
+  # The ordered patch stack includes exact zero-context API replacements. The
+  # source commit is pinned and the removed lines must still match exactly.
+  if git -C "$SRC" apply --unidiff-zero --reverse --check "$patch" 2>/dev/null; then
     continue
   fi
-  git -C "$SRC" apply --check "$patch"
-  git -C "$SRC" apply "$patch"
+  git -C "$SRC" apply --unidiff-zero --check "$patch"
+  git -C "$SRC" apply --unidiff-zero "$patch"
 done
 
 # ExternalProject does not track edits in its source directory. Invalidate

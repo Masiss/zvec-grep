@@ -322,12 +322,34 @@ async fn inspection_populates_runtime_memory_and_drop_removes_it() {
 async fn direct_and_resident_retrieval_share_reference_verification_semantics() {
     use zg_transport_mcp::IndexOperationProvider;
 
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
+    let workspace = tempdir().expect("isolated workspace");
+    let root = workspace
+        .path()
         .canonicalize()
-        .expect("repository root");
-    let relative_path = PathBuf::from("crates/zg-daemon/src/lib.rs");
-    let content = std::fs::read(&root.join(&relative_path)).expect("read project fixture");
+        .expect("canonical workspace");
+    let metadata = root.join(".zvec-grep");
+    std::fs::create_dir_all(&metadata).expect("workspace metadata");
+    let manifest = serde_json::json!({
+        "sourceRoot": {
+            "recordedPath": root.to_string_lossy(),
+            "recordedUsername": null
+        },
+        "scan": {},
+        "indexVersion": null,
+        "storageGeneration": null,
+        "createdTime": 0,
+        "updatedTime": 0,
+        "index": { "state": "uninitialized" }
+    });
+    std::fs::write(
+        metadata.join("manifest.json"),
+        serde_json::to_vec(&manifest).expect("manifest JSON"),
+    )
+    .expect("isolated manifest");
+    let relative_path = PathBuf::from("src/lib.rs");
+    let content = b"pub fn reference_check() -> &'static str { \"verified\" }\n".to_vec();
+    std::fs::create_dir_all(root.join("src")).expect("source directory");
+    std::fs::write(root.join(&relative_path), &content).expect("write project fixture");
     let reference = RetrievalReference {
         version: 1,
         workspace: root.clone(),
@@ -337,38 +359,48 @@ async fn direct_and_resident_retrieval_share_reference_verification_semantics() 
         start_byte: 0,
         end_byte: content.len(),
     };
-    let mut request = RetrievalRequest::new(
-        root,
-        RetrievalAction::Verify {
-            references: vec![reference],
-            asserted_material: vec![String::from_utf8(content).expect("fixture UTF-8")],
-        },
-    );
-    request.refresh = Some(zg_engine::api::context::options::RefreshPolicy::Off);
-
+    let material = String::from_utf8(content).expect("fixture UTF-8");
     let engine = Arc::new(zg_engine::ZvecGrep::new());
-    let direct = engine
-        .retrieve(request.clone())
-        .await
-        .expect("direct retrieval verification");
     let manager = WorkspaceRuntimeManager::native(Arc::clone(&engine));
-    let resident = IndexOperationProvider::retrieve(&manager, &engine, request)
-        .await
-        .expect("resident retrieval verification");
+    for policy in [
+        zg_engine::api::context::options::RefreshPolicy::Off,
+        zg_engine::api::context::options::RefreshPolicy::Wait,
+    ] {
+        let mut request = RetrievalRequest::new(
+            root.clone(),
+            RetrievalAction::Verify {
+                references: vec![reference.clone()],
+                asserted_material: vec![material.clone()],
+            },
+        );
+        request.refresh = Some(policy);
+        let direct = engine
+            .retrieve(request.clone())
+            .await
+            .expect("direct retrieval verification");
+        let resident = IndexOperationProvider::retrieve(&manager, &engine, request)
+            .await
+            .expect("resident retrieval verification");
 
-    assert_eq!(direct.status, resident.status);
-    assert_eq!(direct.verifications, resident.verifications);
-    assert_eq!(direct.usage.reference_checks, 1);
-    assert_eq!(
-        resident.usage.reference_checks,
-        direct.usage.reference_checks
-    );
-    assert_eq!(direct.refresh, RetrievalRefreshDisposition::Off);
-    assert_eq!(resident.refresh, RetrievalRefreshDisposition::Off);
-    assert_eq!(
-        resident.verifications[0].status,
-        RetrievalVerificationStatus::Verified
-    );
+        assert_eq!(direct.status, resident.status);
+        assert_eq!(direct.verifications, resident.verifications);
+        assert_eq!(direct.usage.reference_checks, 1);
+        assert_eq!(
+            resident.usage.reference_checks,
+            direct.usage.reference_checks
+        );
+        let expected_refresh = if policy == zg_engine::api::context::options::RefreshPolicy::Off {
+            RetrievalRefreshDisposition::Off
+        } else {
+            RetrievalRefreshDisposition::WaitSatisfied
+        };
+        assert_eq!(direct.refresh, expected_refresh);
+        assert_eq!(resident.refresh, expected_refresh);
+        assert_eq!(
+            resident.verifications[0].status,
+            RetrievalVerificationStatus::Verified
+        );
+    }
     manager
         .shutdown_all()
         .await

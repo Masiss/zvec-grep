@@ -28,10 +28,28 @@ pub(super) struct AcquisitionProposal {
     pub(super) role: NeedRole,
     pub(super) work: AcquisitionWork,
     pub(super) origin: Option<CandidateOrigin>,
-    pub(super) explicit: bool,
-    pub(super) expected_gain: u8,
-    pub(super) estimated_cost: u8,
+    pub(super) priority: u8,
     pub(super) order: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct ScheduleCapacity {
+    pub(super) actions: usize,
+    pub(super) evidence_requests: usize,
+    pub(super) intermediate_bytes: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct AcquisitionReservation {
+    pub(super) actions: usize,
+    pub(super) evidence_requests: usize,
+    pub(super) intermediate_bytes: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct ScheduleChoice {
+    pub(super) proposal: AcquisitionProposal,
+    pub(super) protected_direct: Option<AcquisitionReservation>,
 }
 
 pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
@@ -148,47 +166,190 @@ pub(super) fn contains_phrase(input: &str, phrase: &str) -> bool {
     })
 }
 
-/// Selects a worthwhile proposal while rotating across subjects with live work.
+/// Schedules live proposals by need class, subject/entry turns and bounded cost.
 pub(super) fn choose_next(
     proposals: &mut Vec<AcquisitionProposal>,
-    last_subject: Option<usize>,
-) -> Option<AcquisitionProposal> {
-    let viable = proposals
+    subject_turns: &std::collections::HashMap<usize, usize>,
+    entry_turns: &std::collections::HashMap<(usize, NeedRole), usize>,
+    capacity: ScheduleCapacity,
+) -> Option<ScheduleChoice> {
+    let selected = proposals
         .iter()
         .enumerate()
-        .filter(|(_, proposal)| proposal.expected_gain > proposal.estimated_cost)
-        .collect::<Vec<_>>();
-    if viable.is_empty() {
-        return None;
-    }
-    let mut subjects = viable
-        .iter()
-        .map(|(_, proposal)| proposal.subject)
-        .collect::<Vec<_>>();
-    subjects.sort_unstable();
-    subjects.dedup();
-    let subject = last_subject
-        .and_then(|last| subjects.iter().copied().find(|candidate| *candidate > last))
-        .or_else(|| subjects.first().copied())?;
-    let selected = viable
-        .into_iter()
-        .filter(|(_, proposal)| proposal.subject == subject)
-        .max_by_key(|(_, proposal)| {
-            (
-                proposal
-                    .expected_gain
-                    .saturating_sub(proposal.estimated_cost),
-                proposal.explicit,
-                std::cmp::Reverse(proposal.estimated_cost),
-                std::cmp::Reverse(proposal.order),
-            )
+        .filter(|(_, proposal)| reservation(proposal).fits(capacity))
+        .min_by(|(_, left), (_, right)| {
+            compare_proposals(left, right, subject_turns, entry_turns, capacity)
         })
         .map(|(index, _)| index)?;
-    Some(proposals.remove(selected))
+
+    if matches!(proposals[selected].work, AcquisitionWork::Read(_)) {
+        return Some(ScheduleChoice {
+            proposal: proposals.remove(selected),
+            protected_direct: None,
+        });
+    }
+
+    let probe = &proposals[selected];
+    let protected = proposals
+        .iter()
+        .enumerate()
+        .filter(|(index, direct)| {
+            *index != selected
+                && matches!(direct.work, AcquisitionWork::Read(_))
+                && direct.priority >= probe.priority
+                && entry_key(direct) != entry_key(probe)
+                && reservation(direct).fits(capacity)
+        })
+        .min_by(|(_, left), (_, right)| {
+            compare_pressure(reservation(left), reservation(right), capacity)
+                .then_with(|| left.order.cmp(&right.order))
+        })
+        .map(|(index, _)| index);
+
+    if let Some(direct_index) = protected {
+        let probe_reservation = reservation(probe);
+        let direct_reservation = reservation(&proposals[direct_index]);
+        if !probe_reservation
+            .saturating_add(direct_reservation)
+            .fits(capacity)
+        {
+            return Some(ScheduleChoice {
+                proposal: proposals.remove(direct_index),
+                protected_direct: None,
+            });
+        }
+        let choice = ScheduleChoice {
+            proposal: proposals.remove(selected),
+            protected_direct: Some(direct_reservation),
+        };
+        return Some(choice);
+    }
+
+    Some(ScheduleChoice {
+        proposal: proposals.remove(selected),
+        protected_direct: None,
+    })
+}
+
+impl AcquisitionReservation {
+    pub(super) fn fits(self, capacity: ScheduleCapacity) -> bool {
+        self.actions <= capacity.actions
+            && self.evidence_requests <= capacity.evidence_requests
+            && self.intermediate_bytes <= capacity.intermediate_bytes
+    }
+
+    fn saturating_add(self, other: Self) -> Self {
+        Self {
+            actions: self.actions.saturating_add(other.actions),
+            evidence_requests: self
+                .evidence_requests
+                .saturating_add(other.evidence_requests),
+            intermediate_bytes: self
+                .intermediate_bytes
+                .saturating_add(other.intermediate_bytes),
+        }
+    }
+}
+
+fn reservation(proposal: &AcquisitionProposal) -> AcquisitionReservation {
+    match &proposal.work {
+        AcquisitionWork::Read(request) => AcquisitionReservation {
+            actions: 1,
+            evidence_requests: 1,
+            intermediate_bytes: request.end_byte.saturating_sub(request.start_byte),
+        },
+        // Reserve the probe, one checked result and its smallest nonempty UTF-8
+        // presentation. Unknown source length remains bounded by EvidenceReader.
+        AcquisitionWork::Search { .. } => AcquisitionReservation {
+            actions: 2,
+            evidence_requests: 1,
+            intermediate_bytes: 4,
+        },
+    }
+}
+
+fn entry_key(proposal: &AcquisitionProposal) -> (usize, NeedRole) {
+    (proposal.subject, proposal.role)
+}
+
+fn compare_proposals(
+    left: &AcquisitionProposal,
+    right: &AcquisitionProposal,
+    subject_turns: &std::collections::HashMap<usize, usize>,
+    entry_turns: &std::collections::HashMap<(usize, NeedRole), usize>,
+    capacity: ScheduleCapacity,
+) -> std::cmp::Ordering {
+    right
+        .priority
+        .cmp(&left.priority)
+        .then_with(|| {
+            subject_turns
+                .get(&left.subject)
+                .copied()
+                .unwrap_or_default()
+                .cmp(
+                    &subject_turns
+                        .get(&right.subject)
+                        .copied()
+                        .unwrap_or_default(),
+                )
+        })
+        .then_with(|| {
+            entry_turns
+                .get(&entry_key(left))
+                .copied()
+                .unwrap_or_default()
+                .cmp(
+                    &entry_turns
+                        .get(&entry_key(right))
+                        .copied()
+                        .unwrap_or_default(),
+                )
+        })
+        .then_with(|| work_class(&left.work).cmp(&work_class(&right.work)))
+        .then_with(|| compare_pressure(reservation(left), reservation(right), capacity))
+        .then_with(|| left.order.cmp(&right.order))
+}
+
+fn work_class(work: &AcquisitionWork) -> u8 {
+    match work {
+        AcquisitionWork::Read(_) => 0,
+        AcquisitionWork::Search { .. } => 1,
+    }
+}
+
+fn compare_pressure(
+    left: AcquisitionReservation,
+    right: AcquisitionReservation,
+    capacity: ScheduleCapacity,
+) -> std::cmp::Ordering {
+    let left = largest_share(left, capacity);
+    let right = largest_share(right, capacity);
+    (left.0 * right.1).cmp(&(right.0 * left.1))
+}
+
+fn largest_share(demand: AcquisitionReservation, capacity: ScheduleCapacity) -> (u128, u128) {
+    let mut largest = (0_u128, 1_u128);
+    for (need, available) in [
+        (demand.actions, capacity.actions),
+        (demand.evidence_requests, capacity.evidence_requests),
+        (demand.intermediate_bytes, capacity.intermediate_bytes),
+    ] {
+        if need == 0 || available == 0 {
+            continue;
+        }
+        let candidate = (need as u128, available as u128);
+        if candidate.0 * largest.1 > largest.0 * candidate.1 {
+            largest = candidate;
+        }
+    }
+    largest
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
 
     fn need(original: &str, anchors: &[&str]) -> RetrievalNeed {
@@ -284,30 +445,180 @@ mod tests {
         assert!(writes.iter().any(|entry| entry.role == NeedRole::Effect));
     }
 
-    #[test]
-    fn scheduler_rotates_subjects_and_stops_when_marginal_gain_loses_to_cost() {
-        let proposal = |subject, role, gain, cost, order| AcquisitionProposal {
+    fn search(subject: usize, role: NeedRole, priority: u8, order: usize) -> AcquisitionProposal {
+        AcquisitionProposal {
             subject,
             role,
             work: AcquisitionWork::Search {
                 query: format!("subject-{subject}"),
             },
             origin: None,
-            explicit: false,
-            expected_gain: gain,
-            estimated_cost: cost,
+            priority,
             order,
-        };
-        let mut proposals = vec![
-            proposal(0, NeedRole::Qualification, 80, 10, 0),
-            proposal(0, NeedRole::Definition, 70, 10, 1),
-            proposal(1, NeedRole::Effect, 70, 10, 2),
-        ];
-        let first = choose_next(&mut proposals, None).expect("first worthwhile proposal");
-        let second = choose_next(&mut proposals, Some(first.subject)).expect("fair next subject");
-        assert_eq!((first.subject, second.subject), (0, 1));
+        }
+    }
 
-        let mut unworthy = vec![proposal(0, NeedRole::RelatedSupport, 4, 5, 3)];
-        assert!(choose_next(&mut unworthy, None).is_none());
+    fn read(
+        subject: usize,
+        role: NeedRole,
+        priority: u8,
+        bytes: usize,
+        order: usize,
+    ) -> AcquisitionProposal {
+        AcquisitionProposal {
+            subject,
+            role,
+            work: AcquisitionWork::Read(EvidenceRequest {
+                project: "/workspace".into(),
+                relative_path: format!("src/{subject}-{order}.rs").into(),
+                expected_sha256: "a".repeat(64),
+                start_byte: 0,
+                end_byte: bytes,
+                expected_start_line: None,
+                expected_end_line: None,
+            }),
+            origin: None,
+            priority,
+            order,
+        }
+    }
+
+    #[test]
+    fn scheduler_serves_the_least_served_subject_then_entry() {
+        let mut proposals = vec![
+            search(0, NeedRole::Qualification, 60, 0),
+            search(0, NeedRole::Definition, 60, 1),
+            search(1, NeedRole::Effect, 60, 2),
+        ];
+        let subject_turns = HashMap::from([(0, 3), (1, 1)]);
+        let entry_turns = HashMap::from([
+            ((0, NeedRole::Qualification), 0),
+            ((0, NeedRole::Definition), 0),
+            ((1, NeedRole::Effect), 2),
+        ]);
+        let choice = choose_next(
+            &mut proposals,
+            &subject_turns,
+            &entry_turns,
+            ScheduleCapacity {
+                actions: 4,
+                evidence_requests: 2,
+                intermediate_bytes: 64,
+            },
+        )
+        .expect("a bounded proposal fits");
+        assert_eq!(
+            choice.proposal.subject, 1,
+            "least-served subject goes first"
+        );
+        assert_eq!(choice.proposal.role, NeedRole::Effect);
+
+        let mut entries = vec![
+            search(0, NeedRole::Qualification, 60, 0),
+            search(0, NeedRole::Definition, 60, 1),
+        ];
+        let entry_turns = HashMap::from([
+            ((0, NeedRole::Qualification), 4),
+            ((0, NeedRole::Definition), 1),
+        ]);
+        let choice = choose_next(
+            &mut entries,
+            &HashMap::from([(0, 2)]),
+            &entry_turns,
+            ScheduleCapacity {
+                actions: 3,
+                evidence_requests: 1,
+                intermediate_bytes: 16,
+            },
+        )
+        .expect("least-served entry fits");
+        assert_eq!(choice.proposal.role, NeedRole::Definition);
+    }
+
+    #[test]
+    fn direct_check_vetoes_a_probe_that_cannot_preserve_its_minimum_follow_on() {
+        let mut proposals = vec![
+            search(0, NeedRole::RelatedSupport, 60, 0),
+            read(1, NeedRole::Qualification, 60, 8, 1),
+        ];
+        let choice = choose_next(
+            &mut proposals,
+            &HashMap::from([(0, 0), (1, 1)]),
+            &HashMap::new(),
+            ScheduleCapacity {
+                actions: 2,
+                evidence_requests: 1,
+                intermediate_bytes: 32,
+            },
+        )
+        .expect("the direct witness fits");
+        assert_eq!(choice.proposal.subject, 1);
+        assert!(matches!(choice.proposal.work, AcquisitionWork::Read(_)));
+        assert!(choice.protected_direct.is_none());
+
+        let mut same_subject = vec![
+            search(0, NeedRole::RelatedSupport, 60, 0),
+            read(0, NeedRole::Qualification, 60, 8, 1),
+        ];
+        let choice = choose_next(
+            &mut same_subject,
+            &HashMap::new(),
+            &HashMap::new(),
+            ScheduleCapacity {
+                actions: 2,
+                evidence_requests: 1,
+                intermediate_bytes: 32,
+            },
+        )
+        .expect("a distinct purpose in the same subject is protected");
+        assert_eq!(choice.proposal.role, NeedRole::Qualification);
+    }
+
+    #[test]
+    fn affordable_probe_leaves_a_reserved_direct_check_and_pressure_breaks_direct_ties() {
+        let mut proposals = vec![
+            search(0, NeedRole::RelatedSupport, 60, 0),
+            read(1, NeedRole::Qualification, 60, 8, 1),
+        ];
+        let choice = choose_next(
+            &mut proposals,
+            &HashMap::from([(0, 0), (1, 1)]),
+            &HashMap::new(),
+            ScheduleCapacity {
+                actions: 3,
+                evidence_requests: 2,
+                intermediate_bytes: 16,
+            },
+        )
+        .expect("probe and protected check both fit");
+        assert!(matches!(
+            choice.proposal.work,
+            AcquisitionWork::Search { .. }
+        ));
+        assert_eq!(
+            choice.protected_direct,
+            Some(AcquisitionReservation {
+                actions: 1,
+                evidence_requests: 1,
+                intermediate_bytes: 8,
+            })
+        );
+
+        let mut direct = vec![
+            read(0, NeedRole::Qualification, 60, 8, 0),
+            read(0, NeedRole::Definition, 60, 4, 1),
+        ];
+        let choice = choose_next(
+            &mut direct,
+            &HashMap::new(),
+            &HashMap::new(),
+            ScheduleCapacity {
+                actions: 4,
+                evidence_requests: 4,
+                intermediate_bytes: 10,
+            },
+        )
+        .expect("both direct checks fit individually");
+        assert_eq!(choice.proposal.role, NeedRole::Definition);
     }
 }

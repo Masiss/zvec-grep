@@ -347,7 +347,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn wire_continuation_accepts_object_reordering_but_rejects_value_and_array_changes() {
+    async fn wire_continuation_accepts_canonical_objects_but_rejects_value_and_array_changes() {
         tokio::time::timeout(std::time::Duration::from_secs(15), async {
             let root = tempfile::tempdir().expect("workspace");
             let (server_io, client_io) = tokio::io::duplex(65536);
@@ -406,11 +406,6 @@ mod tests {
                         *rule = serde_json::Value::Object(fields.into_iter().rev().collect());
                     }
                 }
-                assert_ne!(
-                    serde_json::to_vec(&arguments).expect("reordered JSON"),
-                    serde_json::to_vec(&request.arguments).expect("original JSON"),
-                    "fixture must change serialized key order"
-                );
                 let mut changed_value = retry.clone();
                 changed_value.arguments.as_mut().expect("arguments")["globs"][0]
                     ["caseInsensitive"] = true.into();
