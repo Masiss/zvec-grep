@@ -1126,6 +1126,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         "crates/zg-transport-mcp/src/consent/continuation.rs",
         "crates/zg-transport-mcp/src/request.rs",
         "crates/zg-engine/src/api/retrieval.rs",
+        "crates/zg-engine/src/api/evidence.rs",
         "crates/zg-engine/src/pipelines/retrieval.rs",
         "crates/zg-daemon/src/workspace_runtime/operations.rs",
         "docs/rag/RAG-TECHNICAL-SPEC.md",
@@ -1154,10 +1155,16 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             ],
         ),
     ];
-    const REFERENCE_TRUST_REQUIRED: &[(&str, &[&str])] = &[(
-        "crates/zg-engine/src/pipelines/retrieval.rs",
-        &["checked_reference", "source_sha256", "revalidate"],
-    )];
+    const REFERENCE_TRUST_REQUIRED: &[(&str, &[&str])] = &[
+        (
+            "crates/zg-engine/src/pipelines/retrieval.rs",
+            &["checked_reference", "path_in_scope", "service.paths"],
+        ),
+        (
+            "crates/zg-engine/src/api/evidence.rs",
+            &["acquire_source", "request.expected_sha256", "source.sha256"],
+        ),
+    ];
     const MARKDOWN_REQUIRED: &[(&str, &[&str])] = &[(
         "docs/rag/RAG-TECHNICAL-SPEC.md",
         &["Enforceable work", "cumulative", "host-visible"],
@@ -1288,6 +1295,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         let mut control_samples = Vec::new();
         let mut rag_samples = Vec::new();
         let mut core_paths = None;
+        let mut core_candidate_cues = None;
         let mut first_control = None;
         let mut first_rag = None;
         for _ in 0..3 {
@@ -1303,6 +1311,17 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 core.items
                     .iter()
                     .map(|item| item.relative_path.clone())
+                    .collect::<Vec<_>>()
+            });
+            core_candidate_cues.get_or_insert_with(|| {
+                core.items
+                    .iter()
+                    .map(|item| {
+                        json!({
+                            "path": item.relative_path,
+                            "cues": super::expansion_cues(&item.relative_path, &item.content),
+                        })
+                    })
                     .collect::<Vec<_>>()
             });
             core_samples.push(json!({
@@ -1467,6 +1486,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "discovery_only_wall_micros": control_times,
             "rag_wall_micros": rag_times,
             "core_paths": core_paths,
+            "core_candidate_cues": core_candidate_cues,
             "core_samples": core_samples,
             "discovery_only_samples": control_samples,
             "rag_samples": rag_samples,
@@ -1522,6 +1542,39 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         }));
     }
 
+    let process_high_water_after_measured_investigations = linux_process_measurement();
+    let mut reference_anchor_diagnostics = Vec::new();
+    for query in ["checked_reference", "source_sha256", "acquire_source"] {
+        let result = engine
+            .context(ContextOptions {
+                root: Some(root.to_path_buf()),
+                routes: vec![ContextRoute {
+                    mode: ContextRouteMode::Fts,
+                    query: query.to_owned(),
+                }],
+                limit: Some(8),
+                refresh: Some(RefreshPolicy::Off),
+                allow_remote: false,
+                auto_update: false,
+                ..ContextOptions::default()
+            })
+            .await
+            .expect("run a local exact-anchor discovery probe");
+        reference_anchor_diagnostics.push(json!({
+            "query": query,
+            "hits": result.items.iter().map(|item| json!({
+                "path": item.relative_path,
+                "has_checked_reference": item.content.contains("checked_reference"),
+                "has_source_sha256": item.content.contains("source_sha256"),
+                "has_path_in_scope": item.content.contains("path_in_scope"),
+                "has_acquire_source": item.content.contains("acquire_source"),
+                "has_expected_digest_check": item.content.contains("request.expected_sha256")
+                    && item.content.contains("source.sha256"),
+                "cues": super::expansion_cues(&item.relative_path, &item.content),
+            })).collect::<Vec<_>>(),
+        }));
+    }
+
     println!(
         "ZG_RAG_DOGFOOD={}",
         serde_json::to_string(&json!({
@@ -1533,7 +1586,8 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "route": "FTS only; local mock embeddings used only to build the disposable index",
             "repetitions": 3,
             "cases": records,
-            "process_high_water_after_index_and_queries": linux_process_measurement(),
+            "reference_anchor_diagnostics": reference_anchor_diagnostics,
+            "process_high_water_after_index_and_queries": process_high_water_after_measured_investigations,
         }))
         .expect("encode dogfood receipt")
     );

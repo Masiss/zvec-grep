@@ -380,7 +380,7 @@ qualified call paths ahead of generic call names. This is still a small
 development policy supported by a four-need diagnostic, not a generic-language
 qualification.
 
-The final matched follow-up used a nine-source Rust/Markdown snapshot. It adds
+The earlier matched follow-up used a nine-source Rust/Markdown snapshot. It adds
 the MCP tool registration, server handler and consent policy/continuation files
 to the earlier six-source set; the previous consent task lacked its target
 source. All nine files were indexed from this local checkout. The test used
@@ -432,6 +432,57 @@ not insufficient envelope headroom. Full adaptive MCP host delivery,
 model-visible token accounting and concurrent process-tree peaks remain
 unmeasured.
 
+### Ten-source reference-trust expansion and latest receipt
+
+The latest diagnostic adds `crates/zg-engine/src/api/evidence.rs` to the
+nine-source snapshot so the reference-trust task covers both per-use scope and
+authorization checks and the shared reader's expected whole-source digest
+check. The snapshot SHA-256 is
+`a7ce696a8e9dbadaa18c057359efda8aa73ee94b2aa9c7d6762f3a65afe00ee7`; all ten
+files indexed successfully. This remains a local FTS-only diagnostic with the
+embedding stub used only during disposable index construction, three warm
+repetitions, and unchanged request limits. The table reports one matched run's
+medians, not stable tails.
+
+| Need | Core / discovery-only / adaptive p50 (ms) | Adaptive queries / candidates / evidence requests | Source / intermediate / retained / rendered bytes | Required groups adaptive / discovery-only |
+|---|---:|---:|---:|---|
+| Rust MCP cancellation and consent | 23.8 / 29.1 / 103.1 | 5 / 40 / 16 | 298,237 / 59,447 / 4,726 / 10,471 | 2/2 / 1/2 |
+| Rust resident freshness | 16.6 / 25.4 / 101.9 | 6 / 43 / 16 | 308,740 / 35,592 / 6,431 / 11,483 | 2/2 / 1/2 |
+| Rust reference trust | 19.4 / 26.3 / 80.2 | 4 / 32 / 16 | 281,830 / 37,127 / 6,526 / 10,583 | 0/2 / 0/2 |
+| Markdown evidence instrument | 16.1 / 22.8 / 22.8 | 1 / 8 / 8 | 267,184 / 9,899 / 1,212 / 1,952 | 1/1 / 1/1 |
+
+The two reference-trust groups are the pipeline's current scope and scan
+eligibility checks and the shared reader's comparison of the fresh whole-source
+digest with the expected digest. Exact FTS probes find `checked_reference` in
+the pipeline and `read_inner`/digest comparison in the shared reader, but those
+target passages are absent from the initial pool's useful cues and are not
+selected into the adaptive body. This isolates a candidate acquisition miss;
+the source text exists in the indexed corpus. The marker check still requires
+the complete checked passage at its expected path in canonical first-response
+text. It is a development probe, not independent semantic grading. Engine
+status remains `Partial` for all three broad Rust needs; the reference-trust
+task fails the positive-task utility gate.
+
+Across the same run, first response plus continuation read 324,826 / 337,962 /
+333,894 / 358,439 source bytes and made 17 / 17 / 17 / 9 evidence requests.
+Process high-water RSS was 205,648 KiB including index construction and all
+queries; index construction took 1,770 ms. Warm per-call RSS boundaries were
+158,152–160,508 KiB. Those are process samples, not per-call peaks or an
+operational concurrency envelope. Canonical first-response bodies ranged from
+1,952 to 11,483 bytes; the actual external adaptive-MCP host/model payload and
+model-visible tokens remain unmeasured. The separate wire fixture still proves
+actual delivery for a checked Inspect response only (495 text bytes, 557
+serialized bytes).
+
+One low-cost policy experiment filtered the observed generic `is_empty` cue.
+On the same ten-source task, acquisition instead spent its extra query on
+`item_gap` and `Some`, still delivered 0/2 reference-trust groups, and went
+from four to five queries. That run's reference-trust adaptive p50 moved from
+76.6 to 88.8 ms while source bytes rose from 281,830 to 303,691. The small
+repeat count is noisy, but it provides no utility gain; the filter was removed
+and no production policy change was retained. The existing qualified-call cue
+policy remains the production baseline.
+
 ### M2 envelope and acceptance criteria
 
 Do not copy an earlier absolute MiB, latency or improvement threshold into M2.
@@ -441,6 +492,30 @@ provides measured Core/RAG medians, but three repetitions and no isolated
 per-request peak-RSS sample do not establish stable latency or memory margins.
 Capture matched current-ZG baselines and repeatability for every supported host
 and concurrency level `c` before fixing those margins.
+
+For the next engineering diagnostic, use the measured ten-source Rust/Markdown
+profile at one local process and one request at a time, with cold index
+construction separated from warm requests. Keep the current enforceable
+request ceilings as the numerical work envelope below. The observed 205,648
+KiB process high-water and 158,152–160,508 KiB warm RSS boundaries are baseline
+measurements for this fixture, not adopted product caps. Do not infer a
+concurrency envelope from them. Before fixing a RAM or latency margin, measure
+the same host and source snapshot at the intended concurrency alongside current
+ZG, including process-tree peaks and cold/warm states.
+
+The immediate deterministic engineering gate can use numerical correctness
+criteria without claiming statistical qualification: every independently
+specified required witness group for a positive fixed task must be present in
+the first caller-visible payload (100% delivery, zero critical omissions), and
+negative tasks must contain zero fabricated supported relationships. Every
+request must remain within the exact counter ceilings below. This ten-source
+pilot currently fails the reference-trust positive task at 0/2 groups. Keep
+per-family paired latency and host-token ratios as measured outputs until a
+matched baseline and full adapter delivery exist. The current adaptive/Core
+warm p50 ratios are about 4.3x, 6.1x, 4.1x and 1.4x for the three Rust tasks and
+Markdown respectively, so the Technical Specification's 1.10 wall-time ratio
+candidate is not supported by this baseline and is not adopted as an M2
+threshold.
 
 For the next engineering gate, keep the existing numerical request ceilings as
 hard limits: 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source
