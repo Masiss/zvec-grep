@@ -1,8 +1,12 @@
 # RAG public integration and dogfooding proposal
 
-**Status: owner review required before public exposure.** This proposal is based on
-`work/rag-intelligence` at `2fb1746c`, with the private continuation follow-up
-described in the current worktree. It does not replace the accepted
+**Status: interface decisions approved; implementation and dogfood preparation in progress.**
+On 2026-12-28 the owner approved the additive typed Rust API shape in this
+proposal, stateless untrusted references with per-use reauthorization, and an
+opt-in/default-off MCP tool. The resident path may repeat `Wait` temporarily;
+the duplicated work must remain visible in accounting. No installed runtime has
+been changed. Current implementation work is on `work/rag-intelligence`, after
+the M1 checkpoint at `f0f3aa05`. This proposal does not replace the accepted
 [Architecture Proposal](RAG-ARCHITECTURE-PROPOSAL.md) or
 [Technical Specification](RAG-TECHNICAL-SPEC.md). Those remain the behavior
 authorities. This document records the surface decisions and the tests needed to
@@ -12,25 +16,25 @@ make that behavior usable through Rust and MCP.
 
 | Contract area | Current implementation | Gap or evidence still needed |
 |---|---|---|
-| Shared retrieval engine | `zg-engine` has one private `ZvecGrep::retrieve` path. Acquisition calls existing `EngineService::context`; evidence uses the shared private `EvidenceReader`; selection and rendering consume the resulting checked passages. | The public Rust method and MCP/provider route do not exist. Existing MCP search still calls `context`. |
-| Request actions | Discover, Inspect, Follow and Verify are typed private actions with bounded validation. References are checked against the requested workspace and current source before use. Follow now accepts no refinement and returns the revalidated focal witness without a discovery query. | The new no-refinement runtime case is compile-checked but could not run because the unit-test binary cannot link against the local native library. |
+| Shared retrieval engine | `ZvecGrep::retrieve` is a public typed method backed by the existing retrieval pipeline. Direct MCP and the resident `IndexOperationProvider` delegate to that method; adapters do not retrieve or select evidence. | Compile-only integration passes. Runtime parity fixtures are present but cannot yet run because the local native library is missing eight symbols used by the Rust wrappers. |
+| Request actions and references | Discover, Inspect, Follow and Verify are public typed actions with bounded validation. Serialized references are untrusted locators. Each use checks the requested workspace, current scope and scan eligibility, then the shared evidence reader verifies the whole source and exact range. | Runtime tests for source exclusion, stale references and resident parity are compile-checked only. Non-UTF-8 reference paths fail closed as unsupported. |
 | Acquisition and context | Adaptive acquisition, selected-origin links, request-local source reuse, caller-held continuation, marginal context selection and explicit gaps are present. Direct focal witnesses are reserved during selection; deterministic cases cover C#, Markdown, controls and no-benefit stopping. | The scheduler currently rotates across subjects and uses a fixed gain/cost heuristic. It does not implement the full §4 per-entry turn ledger, componentwise reservations, follow-on fit check or direct-check protection veto. Existing fixtures prove basic rotation/stop behavior, not those full scheduling invariants. M1 receipts are deterministic development evidence, not independent real-workload or broad-family evidence. |
-| Evidence integrity | Whole-source hashes, range checks, request-local reuse/invalidation and safe opens are shared with the existing evidence implementation. Existing public evidence behavior was covered by the accepted full engine suite. | Windows replacement-race parity is not established. Recheck permission/scope behavior through both adapters and every reference action before exposure. |
-| Result and delivery | The engine has typed groups, links, passages, gaps, verification statuses and cumulative request usage. `output_bytes` equals the canonical engine renderer's bytes in current deterministic tests. | No transport serialization or host-visible payload test exists. Actual MCP encoded bytes, tokenized/delivered context, retries, failed-call cost and child work are not measured. Route/freshness observations and failure telemetry need a surface-level review. |
+| Evidence integrity | Whole-source hashes, range checks, request-local reuse/invalidation and safe opens are shared with the existing evidence implementation. All reference actions pass through current authorization and source revalidation. The private reader checks cancellation between bounded 64 KiB reads and charges bytes already consumed. | Windows replacement-race parity is not established. Runtime cancellation tests remain blocked by the native link issue. |
+| Result and delivery | The engine provides typed groups, links, passages, gaps, verification states, cumulative usage (including reference reauthorization attempts) and one canonical renderer. MCP returns that renderer as one text body and rejects a serialized `CallToolResult` above 1 MiB rather than clipping it. | The test verifies the adapter conversion and byte guard, not the complete host-delivered envelope. Tokenized delivery, retries, failed-call cost and child work are not measured. CPU, RAM and physical I/O remain unknown until local dogfood. |
 | Empty and failed outcomes | The result type distinguishes `Empty` from `Failed`. | `Empty` was unreachable because an observed zero-hit discovery was turned into a `MissingEvidence` gap. The private result builder now reserves `Empty` for a completed zero-hit search and keeps failed/unchecked outcomes distinct; a deterministic regression test covers both. |
-| Cancellation and deadline | The private RAG request now accepts a runtime-only token, checks it between actions and forwards it to Core queries. The MCP and resident adapters do not yet invoke this path. Evidence source loading is a synchronous whole-file read. | Propagate the host token through both adapters and make long source reads cooperatively interruptible without changing the public evidence API. Preserve the existing `CANCELLED` and `DEADLINE_EXCEEDED` error categories. |
+| Cancellation and deadline | Runtime-only cancellation stays out of JSON/schema. MCP supplies the request token; the resident provider supplies its shutdown token. The engine checks between actions, Core calls and 64 KiB evidence-read chunks. | A blocking OS read itself cannot be preempted mid-call. Verify request cancellation and daemon shutdown at runtime after the local native link is repaired. |
 | Source-derived query privacy | The original caller need may use the request's explicitly permitted remote route. Acquisition probes derived from checked source text and Inspect expansion now suppress that remote permission. | The policy test is compile-checked, not runtime-executed. Any future remote use of source-derived terms needs a separate explicit request-scoped consent rule; it must not inherit authorization implicitly. |
-| Direct/resident lifecycle | Direct MCP delegates to the engine. The resident provider adds activity admission, watcher refresh barriers, scheduling and shutdown for existing context search. | No retrieval method exists on `IndexOperationProvider`; there are no direct/resident retrieval parity tests. Do not implement retrieval in either adapter. |
-| Resource envelope | Request limits bound actions, hits, source checks, source count/bytes, intermediate bytes, retained bytes and engine-rendered output. Successful invocation wall time is recorded. | These limits are private trial values. There is no RAG CPU, peak/retained RAM, physical I/O, transport payload, token, aggregate concurrency or failed-call accounting receipt. Do not promote trial values as public defaults. |
+| Direct/resident lifecycle | `IndexOperationProvider` has a default-unsupported retrieval method; direct and resident implementations call the engine. Retrieval exposure is default-off and can be enabled with `--mcp-retrieval`. Resident `Wait` performs its barrier then repeats the engine's normal `Wait`, as approved. | Verify exact direct/resident behavior at runtime. Do not add a second retrieval implementation or a client-set refresh-completed flag. |
+| Resource envelope | Caller limits are bounded by engine service ceilings. Current request defaults include 12 actions, 16 evidence requests, 8 source files, 16 MiB source reads, 64 KiB intermediate text, 12 KiB retained source and 32 KiB engine-rendered output. MCP caps the serialized `CallToolResult` at 1 MiB. | These are implementation bounds, not qualified workload targets. CPU, peak/retained RAM, physical I/O, host-visible tokens, aggregate concurrency and failed-call cost still need local measurements. |
 | Generic contract and qualification | Markdown is an early same-contract probe. M1's accepted gate demonstrates utility over helper lookup under deterministic fixtures. | No dogfood on immutable real-workspace snapshots and no public-surface compatibility qualification have been run. Formal statistical qualification remains deferred. |
 
 The review found no need to reimplement Core search, extraction, source reading,
-refresh, or indexing. Private Follow-without-refinement, zero-hit status,
-action-boundary cancellation, and remote suppression for source-derived queries
-have local changes and compile-only tests. Remaining work includes the full
-fairness/direct-protection scheduler, cancellation during long source reads, a
-thin engine/host boundary, adapter rendering/accounting and independent
-real-workload evidence.
+refresh, or indexing. The public API, opt-in transport route, authorization
+boundary and direct/resident call paths are implemented. `cargo check` covers
+their production and test targets. Runtime verification remains blocked by the
+local native link issue described in the roadmap. Remaining engineering gaps
+include the full fairness/direct-protection scheduler, Windows replacement-race
+parity, host-delivered payload receipts, and independent real-workload evidence.
 
 ## 2. Typed Rust API proposal
 
@@ -83,9 +87,10 @@ engine path; otherwise refuse that mode. The engine must not rely on an
 untrusted serialized `issued` or `authorized` flag. A caller-held reference still
 gets current source and scope revalidation before its text is suppressed.
 
-Owner decision before exposure: confirm the default untrusted-locator model or
-whether a supported host requires issued-only handles. This affects reference
-trust and host state, so it is not an adapter implementation detail.
+Approved on 2026-12-28: references are stateless, untrusted locators. Every use
+reapplies workspace and current scope authorization, current file eligibility,
+whole-source verification and exact-range validation. No issued-reference
+capability or host-side remembered-handle requirement is added.
 
 ### Cancellation, limits and failures
 
@@ -107,8 +112,9 @@ per-item verification states or explicit gaps. Never turn an operational
 failure into an empty success or silently tail-clip a result.
 
 The request ledger stays in the engine and is cumulative across all actions.
-Count failed attempts, source bytes including whole-file verification, retained
-unique material and canonical rendered bytes. Adapter/harness telemetry adds
+Count reference reauthorization attempts, failed search and source attempts,
+source bytes including whole-file verification, retained unique material and
+canonical rendered bytes. Adapter/harness telemetry adds
 serialized bytes, host-visible text/tokens, retries, child calls and wall time
 through continuation. CPU, peak/retained RAM and physical I/O are measured by the
 local qualification harness, not inferred from result fields.
@@ -121,11 +127,11 @@ existing authorization/consent and runtime controls, calls the engine operation,
 and renders the canonical result. It must not search, read evidence, expand
 candidates, verify references, rerank, or select context itself.
 
-Default-off exposure is important for existing clients. Keep current Agent and
-Full tool lists unchanged unless the host is explicitly configured to expose the
-RAG capability and the client version is compatible. A requested capability that
-the host cannot serve returns an explicit unsupported error. Test exact tool
-lists in every opt-in state and preserve all existing MCP result rendering.
+Default-off exposure is important for existing clients. Current Agent and Full
+tool lists stay unchanged unless the host is explicitly configured with
+`--mcp-retrieval`. A requested capability that the host cannot serve returns an
+explicit unsupported error. Exact tool-list and canonical-body fixtures are
+present; their runtime execution remains pending the native link fix.
 
 The engine operation remains the only retrieval implementation. Add a
 default-unsupported retrieval entry to `IndexOperationProvider` so existing
@@ -135,12 +141,11 @@ workspace activity, request admission, refresh handling, shutdown and
 cancellation. It must not reproduce acquisition or context policy.
 
 For resident `Wait`, never let a client assert that a refresh barrier completed.
-Until a trusted internal engine/host handoff is agreed, the resident provider may
-wait at its existing barrier and then let the engine perform its normal `Wait`
-path again, accounting for the repeated work as required by Technical Spec §6.
-Avoid adding a public “already refreshed” boolean. Whether an opaque trusted
-handoff is warranted is a follow-up contract decision only if measured duplicate
-work is material.
+Per the 2026-12-28 approval, the resident provider waits at its existing barrier
+and then lets the engine perform its normal `Wait` path again, accounting for
+the repeated work as required by Technical Spec §6. No public “already
+refreshed” boolean is added. Revisit an opaque trusted handoff only if measured
+duplicate work is material.
 
 The canonical engine renderer owns source selection and order. MCP encodes one
 visible result with relative paths, actual covered lines, source boundaries,
@@ -157,8 +162,9 @@ Compatibility gates before exposure:
   unsupported method.
 - Unsupported request/reference versions fail closed with the existing typed
   error surface.
-- No new index, persistent session, model default, runtime, dependency or
-  implicit index setup is introduced.
+- No new runtime dependency package, persistent session, model default or
+  implicit index setup is introduced. The resident parity fixture uses the
+  already-present `hex` and `sha2` crates as dev-only dependencies.
 - No public capability is enabled in the installed runtime as part of this
   branch work.
 
@@ -302,19 +308,19 @@ separate formal qualification. If it fails, diagnose the first lost witness or
 avoidable cost and make the smallest policy change with measurable expected
 benefit.
 
-## 5. Owner decisions before public exposure
+## 5. Decisions and remaining owner gates
 
-1. Approve or revise the additive Rust type/method shape and public stability
-   boundary.
-2. Confirm stateless untrusted references with per-use authorization, or define
-   a host requirement for issued-only references.
-3. Approve the default-off MCP configuration and whether the resident path may
-   repeat `Wait` until a trusted refresh handoff exists.
-4. Approve a deployment profile and resource envelope after measured baseline
-   results are available.
-5. Approve numerical criteria and method only when formal qualification is
-   proposed; no statistical gate is required for the engineering preparation in
-   this document.
+Approved on 2026-12-28:
 
-No decision above blocks private-engine fixes, deterministic adapter fixtures,
-offline workload construction or local dogfood preparation.
+1. The additive typed Rust API shape in §2.
+2. Stateless untrusted references with per-use authorization and source
+   revalidation.
+3. Default-off MCP exposure; the resident path may repeat `Wait` temporarily.
+
+Still open for later review:
+
+1. Deployment profile and resource envelope, after matched local measurements.
+2. Numerical criteria and methodology if formal qualification is proposed.
+
+No statistical gate is required for engineering preparation. These open gates do
+not authorize an installed-runtime change, active-index mutation, merge or push.

@@ -1,15 +1,13 @@
-//! Private request/result contracts shared by the RAG pipeline and adapters.
-//!
-//! This module is crate-private until interface compatibility and reference
-//! trust requirements are reviewed.
+//! Typed requests and source-grounded results for intelligent retrieval.
 
 use std::path::PathBuf;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
     context::{
-        options::{ContextRouteMode, RefreshPolicy},
+        options::{ContextRouteMode, QueryFilter, RefreshPolicy},
         result::ContextReadView,
     },
     evidence::{EvidenceItem, EvidenceUsage},
@@ -28,31 +26,58 @@ const MAX_OUTPUT_ITEMS: usize = 32;
 const MAX_OUTPUT_BYTES: usize = 128 * 1024;
 const MAX_INTERMEDIATE_BYTES: usize = 256 * 1024;
 
-#[derive(Clone, Debug)]
-pub(crate) struct RetrievalRequest {
-    pub(crate) root: PathBuf,
-    pub(crate) scope: RetrievalScope,
-    pub(crate) action: RetrievalAction,
-    pub(crate) limits: RetrievalLimits,
-    pub(crate) routes: Vec<ContextRouteMode>,
-    pub(crate) refresh: Option<RefreshPolicy>,
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RetrievalRequest {
+    pub root: PathBuf,
+    #[serde(default)]
+    pub scope: RetrievalScope,
+    pub action: RetrievalAction,
+    #[serde(default)]
+    pub limits: RetrievalLimits,
+    #[serde(default = "default_retrieval_routes")]
+    pub routes: Vec<ContextRouteMode>,
+    #[serde(default)]
+    pub refresh: Option<RefreshPolicy>,
     /// Exact checked references whose content the caller still has available.
-    pub(crate) caller_held: Vec<RetrievalReference>,
+    #[serde(default)]
+    pub caller_held: Vec<RetrievalReference>,
     /// Request-scoped permission passed by the engine host; never encoded in a reference.
-    pub(crate) allow_remote: bool,
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub allow_remote: bool,
+    /// Destinations approved by the current host interaction; never serialized.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub authorized_remote: Vec<crate::authorization::IndexAuthorization>,
+    /// Model disclosed during the current host authorization interaction.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub authorization_model: Option<String>,
     /// Runtime-only cancellation propagated by the host; never serialized.
-    pub(crate) signal: Option<tokio_util::sync::CancellationToken>,
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub signal: Option<tokio_util::sync::CancellationToken>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct RetrievalScope {
+#[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct RetrievalScope {
     /// Relative path prefixes. An empty list means the whole authorized workspace.
-    pub(crate) paths: Vec<PathBuf>,
+    pub paths: Vec<PathBuf>,
+    /// Indexed file/entity filters from the existing context API.
+    #[serde(default)]
+    pub filter: QueryFilter,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) enum RetrievalAction {
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
+#[serde(
+    tag = "action",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum RetrievalAction {
     Discover {
         need: RetrievalNeed,
     },
@@ -66,20 +91,24 @@ pub(crate) enum RetrievalAction {
     },
     Verify {
         references: Vec<RetrievalReference>,
+        #[serde(default)]
         asserted_material: Vec<String>,
     },
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalNeed {
-    pub(crate) original: String,
-    pub(crate) anchors: Vec<String>,
-    pub(crate) emphasis: Vec<NeedRole>,
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RetrievalNeed {
+    pub original: String,
+    #[serde(default)]
+    pub anchors: Vec<String>,
+    #[serde(default)]
+    pub emphasis: Vec<NeedRole>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum NeedRole {
+pub enum NeedRole {
     Focal,
     Qualification,
     Effect,
@@ -88,37 +117,39 @@ pub(crate) enum NeedRole {
     Alternative,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalExtent {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalExtent {
     Exact,
     EnclosingUnit,
     NeighboringSource,
 }
 
 /// Self-contained source locator. Every field is untrusted when read back.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct RetrievalReference {
-    pub(crate) version: u16,
-    pub(crate) workspace: PathBuf,
-    pub(crate) scope: RetrievalScope,
-    pub(crate) relative_path: PathBuf,
-    pub(crate) source_sha256: String,
-    pub(crate) start_byte: usize,
-    pub(crate) end_byte: usize,
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RetrievalReference {
+    pub version: u16,
+    pub workspace: PathBuf,
+    pub scope: RetrievalScope,
+    pub relative_path: PathBuf,
+    pub source_sha256: String,
+    pub start_byte: usize,
+    pub end_byte: usize,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalLimits {
-    pub(crate) actions: usize,
-    pub(crate) hits_per_action: usize,
-    pub(crate) evidence_requests: usize,
-    pub(crate) source_files: usize,
-    pub(crate) source_bytes: usize,
-    pub(crate) intermediate_bytes: usize,
-    pub(crate) passages: usize,
-    pub(crate) retained_bytes: usize,
-    pub(crate) output_bytes: usize,
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RetrievalLimits {
+    pub actions: usize,
+    pub hits_per_action: usize,
+    pub evidence_requests: usize,
+    pub source_files: usize,
+    pub source_bytes: usize,
+    pub intermediate_bytes: usize,
+    pub passages: usize,
+    pub retained_bytes: usize,
+    pub output_bytes: usize,
 }
 
 impl Default for RetrievalLimits {
@@ -133,6 +164,30 @@ impl Default for RetrievalLimits {
             passages: 8,
             retained_bytes: 12 * 1024,
             output_bytes: 32 * 1024,
+        }
+    }
+}
+
+fn default_retrieval_routes() -> Vec<ContextRouteMode> {
+    vec![ContextRouteMode::Fts, ContextRouteMode::Vector]
+}
+
+impl RetrievalRequest {
+    /// Creates a bounded retrieval request with the normal local Core routes.
+    #[must_use]
+    pub fn new(root: impl Into<PathBuf>, action: RetrievalAction) -> Self {
+        Self {
+            root: root.into(),
+            scope: RetrievalScope::default(),
+            action,
+            limits: RetrievalLimits::default(),
+            routes: default_retrieval_routes(),
+            refresh: None,
+            caller_held: Vec::new(),
+            allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
+            signal: None,
         }
     }
 }
@@ -185,8 +240,8 @@ impl RetrievalRequest {
             )));
         }
         match &self.action {
-            RetrievalAction::Discover { need } => need.validate()?,
-            RetrievalAction::Follow {
+            RetrievalAction::Discover { need }
+            | RetrievalAction::Follow {
                 need: Some(need), ..
             } => need.validate()?,
             RetrievalAction::Follow { need: None, .. } => {}
@@ -272,14 +327,64 @@ impl RetrievalScope {
                 "retrieval scope paths must be bounded, normal and workspace-relative",
             ));
         }
+        if !self.paths.is_empty() && !self.filter.globs.is_empty() {
+            return Err(crate::EngineError::invalid_argument(
+                "retrieval path prefixes cannot be combined with ordered QueryFilter globs",
+            ));
+        }
+        let name_filter_is_bounded = |values: &[String]| {
+            values.len() <= MAX_SCOPE_PATHS
+                && values
+                    .iter()
+                    .all(|value| !value.trim().is_empty() && value.len() <= MAX_ANCHOR_BYTES)
+        };
+        let glob_is_invalid = self.filter.globs.iter().any(|rule| {
+            rule.pattern.is_empty()
+                || rule.pattern.len() > MAX_PATH_BYTES
+                || globset::GlobBuilder::new(&rule.pattern)
+                    .case_insensitive(rule.case_insensitive)
+                    .build()
+                    .is_err()
+        });
+        if self.filter.globs.len() > MAX_SCOPE_PATHS
+            || glob_is_invalid
+            || !name_filter_is_bounded(&self.filter.file_types)
+            || !name_filter_is_bounded(&self.filter.excluded_file_types)
+            || self.filter.included_formats.len() > MAX_SCOPE_PATHS
+            || self.filter.excluded_formats.len() > MAX_SCOPE_PATHS
+            || self.filter.categories.len() > MAX_SCOPE_PATHS
+            || self.filter.excluded_categories.len() > MAX_SCOPE_PATHS
+            || self.filter.symbol_types.len() > MAX_SCOPE_PATHS
+        {
+            return Err(crate::EngineError::invalid_argument(
+                "retrieval query filters exceed their bounded input limits",
+            ));
+        }
         Ok(())
     }
 }
 
 fn scope_bytes(scope: &RetrievalScope) -> usize {
-    scope.paths.iter().fold(0usize, |total, path| {
+    let paths = scope.paths.iter().fold(0usize, |total, path| {
         total.saturating_add(path.as_os_str().as_encoded_bytes().len())
-    })
+    });
+    let strings = scope
+        .filter
+        .file_types
+        .iter()
+        .chain(&scope.filter.excluded_file_types)
+        .fold(paths, |total, value| total.saturating_add(value.len()));
+    let globs = scope.filter.globs.iter().fold(strings, |total, rule| {
+        total.saturating_add(rule.pattern.len())
+    });
+    globs
+        .saturating_add(scope.filter.included_formats.len().saturating_mul(8))
+        .saturating_add(scope.filter.excluded_formats.len().saturating_mul(8))
+        .saturating_add(scope.filter.categories.len().saturating_mul(8))
+        .saturating_add(scope.filter.excluded_categories.len().saturating_mul(8))
+        .saturating_add(scope.filter.symbol_types.len().saturating_mul(8))
+        .saturating_add(usize::from(scope.filter.modified_after_epoch_ms.is_some()) * 8)
+        .saturating_add(usize::from(scope.filter.modified_before_epoch_ms.is_some()) * 8)
 }
 
 fn need_bytes(need: &RetrievalNeed) -> usize {
@@ -400,16 +505,18 @@ impl RetrievalLimits {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalStatus {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalStatus {
     Complete,
     Partial,
     Empty,
     Failed,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalStopReason {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalStopReason {
     NoUsefulAction,
     CallerChoice,
     ActionLimit,
@@ -417,25 +524,28 @@ pub(crate) enum RetrievalStopReason {
     CapabilityUnavailable,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalPassage {
-    pub(crate) id: String,
-    pub(crate) role: NeedRole,
-    pub(crate) form: RetrievalForm,
-    pub(crate) held: bool,
-    pub(crate) evidence: EvidenceItem,
-    pub(crate) reference: RetrievalReference,
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalPassage {
+    pub id: String,
+    pub role: NeedRole,
+    pub form: RetrievalForm,
+    pub held: bool,
+    pub evidence: EvidenceItem,
+    pub reference: RetrievalReference,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalForm {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalForm {
     Compact,
     Expanded,
 }
 
 /// Describes why a source relationship was retained; it does not certify behavior.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalLinkKind {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalLinkKind {
     DefinitionCandidate,
     QualificationContext,
     RelatedSupportCandidate,
@@ -444,8 +554,9 @@ pub(crate) enum RetrievalLinkKind {
 }
 
 /// Records what supports the relationship without upgrading a cue to a binding.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalLinkAuthority {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalLinkAuthority {
     /// A checked source interval supplied a name or explicit document reference.
     CheckedSourceCue,
     /// Both intervals came from the same verified revision and one structurally contains the other.
@@ -453,39 +564,43 @@ pub(crate) enum RetrievalLinkAuthority {
 }
 
 /// Says whether the related target is present in this result or was omitted.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalLinkDisposition {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalLinkDisposition {
     Included,
     CallerHeld,
     Omitted,
 }
 
 /// Directed, scoped evidence relationship between an origin passage and a target locator.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalLink {
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalLink {
     /// Selected origin passage ID.
-    pub(crate) from: String,
+    pub from: String,
     /// Selected target passage ID, or `None` when the checked target was omitted.
-    pub(crate) to: Option<String>,
+    pub to: Option<String>,
     /// Independently recheckable target locator, including for omitted targets.
-    pub(crate) target: RetrievalReference,
-    pub(crate) kind: RetrievalLinkKind,
-    pub(crate) authority: RetrievalLinkAuthority,
-    pub(crate) scope: RetrievalScope,
-    pub(crate) disposition: RetrievalLinkDisposition,
+    pub target: RetrievalReference,
+    pub kind: RetrievalLinkKind,
+    pub authority: RetrievalLinkAuthority,
+    pub scope: RetrievalScope,
+    pub disposition: RetrievalLinkDisposition,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalGroup {
-    pub(crate) id: String,
-    pub(crate) focal: Vec<String>,
-    pub(crate) supporting: Vec<String>,
-    pub(crate) required: Vec<String>,
-    pub(crate) alternatives: Vec<String>,
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalGroup {
+    pub id: String,
+    pub focal: Vec<String>,
+    pub supporting: Vec<String>,
+    pub required: Vec<String>,
+    pub alternatives: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalGapReason {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalGapReason {
     OutOfScope,
     UnavailableRoute,
     MissingEvidence,
@@ -496,35 +611,65 @@ pub(crate) enum RetrievalGapReason {
     OmittedSupport,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalGap {
-    pub(crate) subject: Option<String>,
-    pub(crate) reason: RetrievalGapReason,
-    pub(crate) detail: String,
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalGap {
+    pub subject: Option<String>,
+    pub reason: RetrievalGapReason,
+    pub detail: String,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalObservationSummary {
-    pub(crate) query: String,
-    pub(crate) freshness: Option<String>,
-    pub(crate) read_view: Option<ContextReadView>,
-    pub(crate) generation: Option<String>,
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalObservationSummary {
+    pub query: String,
+    /// Routes whose Core call completed for this observation.
+    pub routes: Vec<ContextRouteMode>,
+    pub freshness: Option<String>,
+    pub read_view: Option<ContextReadView>,
+    pub generation: Option<String>,
+    pub refresh_disposition: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) struct RetrievalUsage {
-    pub(crate) actions: usize,
-    pub(crate) queries: usize,
-    pub(crate) candidates: usize,
-    pub(crate) intermediate_bytes: usize,
-    pub(crate) retained_bytes: usize,
-    pub(crate) output_bytes: usize,
-    pub(crate) elapsed_micros: u64,
-    pub(crate) evidence: EvidenceUsage,
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalRefreshDisposition {
+    Off,
+    CurrentView,
+    Scheduled,
+    Idle,
+    Failed,
+    WaitSatisfied,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RetrievalVerificationStatus {
+impl RetrievalRefreshDisposition {
+    pub(crate) fn from_policy(policy: Option<RefreshPolicy>) -> Self {
+        match policy.unwrap_or(RefreshPolicy::Off) {
+            RefreshPolicy::Background => Self::CurrentView,
+            RefreshPolicy::Wait => Self::WaitSatisfied,
+            RefreshPolicy::Off => Self::Off,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RetrievalUsage {
+    pub actions: usize,
+    pub queries: usize,
+    /// Reference validation attempts, including rejected references.
+    pub reference_checks: usize,
+    pub candidates: usize,
+    pub intermediate_bytes: usize,
+    pub retained_bytes: usize,
+    pub output_bytes: usize,
+    pub elapsed_micros: u64,
+    pub evidence: EvidenceUsage,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetrievalVerificationStatus {
     Verified,
     Stale,
     Unavailable,
@@ -532,25 +677,37 @@ pub(crate) enum RetrievalVerificationStatus {
     Invalid,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalVerification {
-    pub(crate) reference: RetrievalReference,
-    pub(crate) status: RetrievalVerificationStatus,
-    pub(crate) failure: Option<RetrievalGapReason>,
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalVerification {
+    pub reference: RetrievalReference,
+    pub status: RetrievalVerificationStatus,
+    pub failure: Option<RetrievalGapReason>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RetrievalResult {
-    pub(crate) scope: RetrievalScope,
-    pub(crate) status: RetrievalStatus,
-    pub(crate) stop: RetrievalStopReason,
-    pub(crate) observations: Vec<RetrievalObservationSummary>,
-    pub(crate) groups: Vec<RetrievalGroup>,
-    pub(crate) links: Vec<RetrievalLink>,
-    pub(crate) passages: Vec<RetrievalPassage>,
-    pub(crate) verifications: Vec<RetrievalVerification>,
-    pub(crate) gaps: Vec<RetrievalGap>,
-    pub(crate) usage: RetrievalUsage,
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetrievalResult {
+    pub workspace_root: PathBuf,
+    pub scope: RetrievalScope,
+    pub refresh: RetrievalRefreshDisposition,
+    pub status: RetrievalStatus,
+    pub stop: RetrievalStopReason,
+    pub observations: Vec<RetrievalObservationSummary>,
+    pub groups: Vec<RetrievalGroup>,
+    pub links: Vec<RetrievalLink>,
+    pub passages: Vec<RetrievalPassage>,
+    pub verifications: Vec<RetrievalVerification>,
+    pub gaps: Vec<RetrievalGap>,
+    pub usage: RetrievalUsage,
+}
+
+impl RetrievalResult {
+    /// Renders the canonical caller-visible text for this result.
+    #[must_use]
+    pub fn render_text(&self) -> String {
+        crate::presentation::retrieval::render(self)
+    }
 }
 
 #[cfg(test)]
@@ -567,6 +724,8 @@ mod tests {
             refresh: Some(RefreshPolicy::Off),
             caller_held: Vec::new(),
             allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
             signal: None,
         }
     }
@@ -651,5 +810,38 @@ mod tests {
             asserted_material: vec!["one assertion".into()],
         });
         assert!(request.validate().is_err());
+    }
+
+    #[test]
+    fn serialized_request_never_carries_remote_permission_or_cancellation() {
+        let mut request = request(RetrievalAction::Discover {
+            need: need("find a source-backed behavior"),
+        });
+        request.allow_remote = true;
+        request.signal = Some(tokio_util::sync::CancellationToken::new());
+        let encoded = serde_json::to_value(&request).expect("serialize typed request");
+        assert!(encoded.get("allowRemote").is_none());
+        assert!(encoded.get("signal").is_none());
+
+        let decoded: RetrievalRequest =
+            serde_json::from_value(encoded).expect("deserialize untrusted wire request");
+        assert!(!decoded.allow_remote);
+        assert!(decoded.signal.is_none());
+        decoded.validate().expect("validate decoded request");
+    }
+
+    #[test]
+    fn public_request_schema_omits_runtime_authority_fields() {
+        let schema = schemars::schema_for!(RetrievalRequest);
+        let value = serde_json::to_value(schema).expect("serialize request schema");
+        let properties = value
+            .pointer("/properties")
+            .and_then(serde_json::Value::as_object)
+            .expect("request schema properties");
+        assert!(properties.contains_key("root"));
+        assert!(properties.contains_key("action"));
+        assert!(properties.contains_key("scope"));
+        assert!(!properties.contains_key("allowRemote"));
+        assert!(!properties.contains_key("signal"));
     }
 }

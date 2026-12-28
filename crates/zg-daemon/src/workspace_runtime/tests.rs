@@ -8,6 +8,7 @@ use std::{
 };
 
 use async_trait::async_trait;
+use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 use tokio::sync::mpsc;
 use zg_engine::{
@@ -17,6 +18,10 @@ use zg_engine::{
         options::{ScanRulesUpdate, WorkspaceChange as IndexChange},
     },
     api::info::InfoOptions,
+    api::retrieval::{
+        RetrievalAction, RetrievalReference, RetrievalRefreshDisposition, RetrievalRequest,
+        RetrievalVerificationStatus,
+    },
 };
 use zg_host_native::{
     HostError, TaskControl, WatchRequest, WorkspaceChange, WorkspaceChangeBatch,
@@ -311,6 +316,63 @@ async fn inspection_populates_runtime_memory_and_drop_removes_it() {
     assert!(IndexOperationProvider::runtime_snapshot(&manager, &root).is_none());
     manager.shutdown_all().await.expect("shutdown");
     engine.close();
+}
+
+#[tokio::test]
+async fn direct_and_resident_retrieval_share_reference_verification_semantics() {
+    use zg_transport_mcp::IndexOperationProvider;
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("repository root");
+    let relative_path = PathBuf::from("crates/zg-daemon/src/lib.rs");
+    let content = std::fs::read(&root.join(&relative_path)).expect("read project fixture");
+    let reference = RetrievalReference {
+        version: 1,
+        workspace: root.clone(),
+        scope: zg_engine::api::retrieval::RetrievalScope::default(),
+        relative_path,
+        source_sha256: hex::encode(Sha256::digest(&content)),
+        start_byte: 0,
+        end_byte: content.len(),
+    };
+    let mut request = RetrievalRequest::new(
+        root,
+        RetrievalAction::Verify {
+            references: vec![reference],
+            asserted_material: vec![String::from_utf8(content).expect("fixture UTF-8")],
+        },
+    );
+    request.refresh = Some(zg_engine::api::context::options::RefreshPolicy::Off);
+
+    let engine = Arc::new(zg_engine::ZvecGrep::new());
+    let direct = engine
+        .retrieve(request.clone())
+        .await
+        .expect("direct retrieval verification");
+    let manager = WorkspaceRuntimeManager::native(Arc::clone(&engine));
+    let resident = IndexOperationProvider::retrieve(&manager, &engine, request)
+        .await
+        .expect("resident retrieval verification");
+
+    assert_eq!(direct.status, resident.status);
+    assert_eq!(direct.verifications, resident.verifications);
+    assert_eq!(direct.usage.reference_checks, 1);
+    assert_eq!(
+        resident.usage.reference_checks,
+        direct.usage.reference_checks
+    );
+    assert_eq!(direct.refresh, RetrievalRefreshDisposition::Off);
+    assert_eq!(resident.refresh, RetrievalRefreshDisposition::Off);
+    assert_eq!(
+        resident.verifications[0].status,
+        RetrievalVerificationStatus::Verified
+    );
+    manager
+        .shutdown_all()
+        .await
+        .expect("shutdown runtime manager");
 }
 
 #[tokio::test]

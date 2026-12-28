@@ -212,7 +212,9 @@ pub(super) fn build_result(
         RetrievalStatus::Partial
     };
     let mut result = RetrievalResult {
+        workspace_root: root.to_path_buf(),
         scope: request.scope.clone(),
+        refresh: crate::api::retrieval::RetrievalRefreshDisposition::from_policy(request.refresh),
         status,
         stop: stop.unwrap_or(RetrievalStopReason::NoUsefulAction),
         observations,
@@ -702,6 +704,8 @@ mod tests {
             refresh: None,
             caller_held: Vec::new(),
             allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
             signal: None,
         };
         let entries = vec![NeedEntry {
@@ -712,9 +716,11 @@ mod tests {
         }];
         let empty_observation = crate::api::retrieval::RetrievalObservationSummary {
             query: "find this behavior".into(),
+            routes: vec![crate::api::context::options::ContextRouteMode::Fts],
             freshness: Some("current".into()),
             read_view: Some(crate::api::context::result::ContextReadView::Published),
             generation: None,
+            refresh_disposition: None,
         };
         let empty = build_result(
             &request,
@@ -901,6 +907,8 @@ mod tests {
             refresh: None,
             caller_held: Vec::new(),
             allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
             signal: None,
         };
         let entries = vec![
@@ -1020,6 +1028,8 @@ mod tests {
             refresh: None,
             caller_held: Vec::new(),
             allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
             signal: None,
         };
         let state = super::super::RequestState {

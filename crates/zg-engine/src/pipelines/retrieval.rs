@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::api::context::{
     ContextOptions,
-    options::{ContextRoute, ContextRouteMode, GlobRule, QueryFilter},
+    options::{ContextRoute, ContextRouteMode, GlobRule},
     result::{ContentRange, ContextItem},
 };
 use crate::api::evidence::{EvidenceItem, EvidenceReader, EvidenceRequest};
@@ -138,9 +138,13 @@ pub(crate) async fn run(
         }
         RetrievalAction::Follow { reference, need } => {
             check_cancelled(&request)?;
-            let reference = checked_reference(&request, &root, reference)?;
+            let reference =
+                checked_reference(service, &request, &root, reference, &mut state.usage).await?;
             state.usage.actions = 1;
-            let usable = match reader.read(&reference_request(&root, &reference)) {
+            let usable = match reader.read_with_cancellation(
+                &reference_request(&root, &reference),
+                request.signal.as_ref(),
+            )? {
                 Ok(evidence) => {
                     let order = state.next_order;
                     retain_candidate(
@@ -183,7 +187,8 @@ pub(crate) async fn run(
             }
         }
         RetrievalAction::Inspect { reference, extent } => {
-            let reference = checked_reference(&request, &root, reference)?;
+            let reference =
+                checked_reference(service, &request, &root, reference, &mut state.usage).await?;
             Box::pin(inspect_reference(
                 service,
                 &request,
@@ -200,13 +205,15 @@ pub(crate) async fn run(
             asserted_material,
         } => {
             let mut result = verify_references(
+                service,
                 &request,
                 &root,
                 references,
                 asserted_material,
                 &mut reader,
                 state,
-            )?;
+            )
+            .await?;
             result.usage.elapsed_micros =
                 u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             return Ok(result);
@@ -216,8 +223,8 @@ pub(crate) async fn run(
     state.usage.evidence = reader.usage();
     check_cancelled(&request)?;
     let entries = match &request.action {
-        RetrievalAction::Discover { need } => interpret_need(need),
-        RetrievalAction::Follow {
+        RetrievalAction::Discover { need }
+        | RetrievalAction::Follow {
             need: Some(need), ..
         } => interpret_need(need),
         RetrievalAction::Inspect { .. }
@@ -295,7 +302,7 @@ async fn run_discovery(
                 state.usage.actions = state.usage.actions.saturating_add(1);
                 let key = evidence_key(&evidence_request);
                 state.seen_evidence.insert(key);
-                match reader.read(&evidence_request) {
+                match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
                     Ok(evidence) => {
                         let roles = roles_for_checked_evidence(
                             &entries,
@@ -497,6 +504,16 @@ async fn search_and_acquire(
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
     let allow_remote = source_query_remote_allowed(request, !direct);
+    let authorized_remote = if direct {
+        request.authorized_remote.as_slice()
+    } else {
+        &[]
+    };
+    let authorization_model = if direct {
+        request.authorization_model.as_deref()
+    } else {
+        None
+    };
     let options = context_options(
         root,
         query,
@@ -505,7 +522,8 @@ async fn search_and_acquire(
         &request.routes,
         request.refresh,
         allow_remote,
-        None,
+        authorized_remote,
+        authorization_model,
     );
     let mut options = options;
     options.signal = request.signal.clone();
@@ -513,7 +531,9 @@ async fn search_and_acquire(
     check_cancelled(request)?;
     state.usage.actions = state.usage.actions.saturating_add(1);
     state.usage.queries = state.usage.queries.saturating_add(1);
-    state.observations.push(observation_summary(&result, query));
+    state
+        .observations
+        .push(observation_summary(&result, query, &request.routes));
     let items = if result.group_results.is_empty() {
         result.items.clone()
     } else {
@@ -561,7 +581,7 @@ async fn search_and_acquire(
         };
         let key = evidence_key(&evidence_request);
         if state.seen_evidence.insert(key.clone()) {
-            match reader.read(&evidence_request) {
+            match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
                 Ok(evidence) if evidence.content == item.content => {
                     let roles =
                         roles_for_checked_evidence(entries, subject, role, &evidence.content);
@@ -736,18 +756,13 @@ fn context_options(
     routes: &[ContextRouteMode],
     refresh: Option<crate::api::context::options::RefreshPolicy>,
     allow_remote: bool,
-    extra_path: Option<&Path>,
+    authorized_remote: &[crate::authorization::IndexAuthorization],
+    authorization_model: Option<&str>,
 ) -> ContextOptions {
-    let mut paths = scope.paths.clone();
-    if let Some(path) = extra_path
-        && !paths.iter().any(|existing| existing == path)
-    {
-        paths.push(path.to_path_buf());
+    let mut filter = scope.filter.clone();
+    if !scope.paths.is_empty() {
+        filter.globs = scope_globs(&scope.paths);
     }
-    let filter = QueryFilter {
-        globs: scope_globs(&paths),
-        ..QueryFilter::default()
-    };
     let hybrid = routes.len() == 2
         && routes.contains(&ContextRouteMode::Fts)
         && routes.contains(&ContextRouteMode::Vector);
@@ -771,6 +786,8 @@ fn context_options(
         refresh,
         filter,
         allow_remote,
+        authorized_remote: authorized_remote.to_vec(),
+        authorization_model: authorization_model.map(str::to_owned),
         ..ContextOptions::default()
     }
 }
@@ -833,6 +850,7 @@ fn escape_glob_literal(path: &str) -> String {
 fn observation_summary(
     result: &crate::api::context::ContextResult,
     query: &str,
+    routes: &[ContextRouteMode],
 ) -> RetrievalObservationSummary {
     let observation = result
         .workspace_index
@@ -840,9 +858,11 @@ fn observation_summary(
         .and_then(|index| index.observation.as_ref());
     RetrievalObservationSummary {
         query: query.to_owned(),
+        routes: routes.to_vec(),
         freshness: result.freshness.clone(),
         read_view: observation.map(|value| value.read_view),
         generation: observation.and_then(|value| value.storage_generation.clone()),
+        refresh_disposition: result.background_refresh.clone(),
     }
 }
 
@@ -908,11 +928,14 @@ fn reference_request(
     }
 }
 
-fn checked_reference(
+async fn checked_reference(
+    service: &EngineService,
     request: &RetrievalRequest,
     root: &Path,
     reference: &crate::api::retrieval::RetrievalReference,
+    usage: &mut RetrievalUsage,
 ) -> crate::EngineResult<crate::api::retrieval::RetrievalReference> {
+    usage.reference_checks = usage.reference_checks.saturating_add(1);
     if !path_in_scope(&reference.relative_path, &request.scope)
         || !path_in_scope(&reference.relative_path, &reference.scope)
     {
@@ -928,15 +951,69 @@ fn checked_reference(
             "retrieval reference is bound to another workspace",
         ));
     }
+    let relative_path = reference.relative_path.to_str().ok_or_else(|| {
+        crate::EngineError::unsupported(
+            "retrieval reference paths with non-UTF-8 names cannot be reauthorized",
+        )
+    })?;
+    let mut filter = request.scope.filter.clone();
+    if !request.scope.paths.is_empty() {
+        filter.globs = scope_globs(&request.scope.paths);
+    }
+    let eligible = service
+        .paths(crate::api::paths::PathsOptions {
+            query: relative_path.to_owned(),
+            root: Some(root.to_path_buf()),
+            limit: Some(2),
+            filter,
+            signal: request.signal.clone(),
+        })
+        .await?;
+    if !eligible
+        .paths
+        .iter()
+        .any(|path| path == &reference.relative_path)
+    {
+        return Err(crate::EngineError::permission_denied(
+            "retrieval reference is not eligible under the current workspace scan rules",
+        ));
+    }
     Ok(reference.clone())
 }
 
 fn path_in_scope(path: &Path, scope: &crate::api::retrieval::RetrievalScope) -> bool {
-    scope.paths.is_empty()
+    let prefix_matches = scope.paths.is_empty()
         || scope
             .paths
             .iter()
-            .any(|prefix| path == prefix || path.starts_with(prefix))
+            .any(|prefix| path == prefix || path.starts_with(prefix));
+    if !prefix_matches {
+        return false;
+    }
+    if scope.filter.globs.is_empty() {
+        return true;
+    }
+    let path_text = path.to_string_lossy().replace('\\', "/");
+    let has_positive = scope
+        .filter
+        .globs
+        .iter()
+        .any(|rule| !rule.pattern.starts_with('!'));
+    let mut included = !has_positive;
+    for rule in &scope.filter.globs {
+        let (exclude, pattern) = rule
+            .pattern
+            .strip_prefix('!')
+            .map_or((false, rule.pattern.as_str()), |pattern| (true, pattern));
+        let matches = globset::GlobBuilder::new(pattern)
+            .case_insensitive(rule.case_insensitive)
+            .build()
+            .is_ok_and(|glob| glob.compile_matcher().is_match(&*path_text));
+        if matches {
+            included = !exclude;
+        }
+    }
+    included
 }
 
 fn evidence_key(request: &EvidenceRequest) -> (PathBuf, String, usize, usize) {
@@ -946,6 +1023,28 @@ fn evidence_key(request: &EvidenceRequest) -> (PathBuf, String, usize, usize) {
         request.start_byte,
         request.end_byte,
     )
+}
+
+fn map_reference_check_error(
+    reference: &crate::api::retrieval::RetrievalReference,
+    error: crate::EngineError,
+) -> crate::EngineResult<RetrievalVerification> {
+    let (status, failure) = match error.code() {
+        crate::EngineError::INVALID_ARGUMENT | crate::EngineError::PERMISSION_DENIED => (
+            RetrievalVerificationStatus::OutOfScope,
+            RetrievalGapReason::OutOfScope,
+        ),
+        crate::EngineError::UNSUPPORTED => (
+            RetrievalVerificationStatus::Invalid,
+            RetrievalGapReason::UnsupportedCoordinates,
+        ),
+        _ => return Err(error),
+    };
+    Ok(RetrievalVerification {
+        reference: reference.clone(),
+        status,
+        failure: Some(failure),
+    })
 }
 
 fn retain_candidate(
@@ -1216,7 +1315,9 @@ async fn inspect_reference(
     state: &mut RequestState,
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
-    let exact = match reader.read(&reference_request(root, reference)) {
+    let exact = match reader
+        .read_with_cancellation(&reference_request(root, reference), request.signal.as_ref())?
+    {
         Ok(evidence) => evidence,
         Err(gap) => {
             state.gaps.push(map_evidence_gap(None, gap.code));
@@ -1257,9 +1358,6 @@ async fn inspect_reference(
         state.stop = Some(RetrievalStopReason::NoUsefulAction);
         return Ok(());
     }
-    let scope = crate::api::retrieval::RetrievalScope {
-        paths: vec![reference.relative_path.clone()],
-    };
     let query = exact.content.chars().take(128).collect::<String>();
     if query.trim().is_empty() {
         state.gaps.push(RetrievalGap {
@@ -1274,12 +1372,13 @@ async fn inspect_reference(
     let options = context_options(
         root,
         &query,
-        &scope,
+        &request.scope,
         request.limits.hits_per_action,
         &request.routes,
         request.refresh,
         source_query_remote_allowed(request, true),
-        Some(&reference.relative_path),
+        &[],
+        None,
     );
     let mut options = options;
     options.signal = request.signal.clone();
@@ -1289,7 +1388,7 @@ async fn inspect_reference(
     state.usage.queries = state.usage.queries.saturating_add(1);
     state
         .observations
-        .push(observation_summary(&result, &query));
+        .push(observation_summary(&result, &query, &request.routes));
     for item in result.items {
         check_cancelled(request)?;
         if item.relative_path != reference.relative_path {
@@ -1301,7 +1400,7 @@ async fn inspect_reference(
         if !extent_matches(&item.range, &exact.range, extent) {
             continue;
         }
-        match reader.read(&evidence_request) {
+        match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
             Ok(evidence) if evidence.content == item.content => {
                 let _ = retain_candidate(
                     request,
@@ -1379,7 +1478,8 @@ fn extent_matches(candidate: &ContentRange, exact: &ContentRange, extent: Retrie
     }
 }
 
-fn verify_references(
+async fn verify_references(
+    service: &EngineService,
     request: &RetrievalRequest,
     root: &Path,
     references: &[crate::api::retrieval::RetrievalReference],
@@ -1390,18 +1490,17 @@ fn verify_references(
     let mut refreshed_paths = HashSet::new();
     for (index, reference) in references.iter().enumerate() {
         check_cancelled(request)?;
-        let checked = checked_reference(request, root, reference);
+        let checked = checked_reference(service, request, root, reference, &mut state.usage).await;
         let verification = match checked {
-            Err(_) => RetrievalVerification {
-                reference: reference.clone(),
-                status: RetrievalVerificationStatus::OutOfScope,
-                failure: Some(RetrievalGapReason::OutOfScope),
-            },
+            Err(error) => map_reference_check_error(reference, error)?,
             Ok(reference) => {
                 if refreshed_paths.insert(reference.relative_path.clone()) {
                     let _ = reader.invalidate(&reference.relative_path);
                 }
-                match reader.read(&reference_request(root, &reference)) {
+                match reader.read_with_cancellation(
+                    &reference_request(root, &reference),
+                    request.signal.as_ref(),
+                )? {
                     Ok(item)
                         if asserted_material
                             .get(index)
@@ -1453,7 +1552,9 @@ fn verify_references(
         .iter()
         .all(|verification| verification.status == RetrievalVerificationStatus::Verified);
     let mut result = RetrievalResult {
+        workspace_root: root.to_path_buf(),
         scope: request.scope.clone(),
+        refresh: crate::api::retrieval::RetrievalRefreshDisposition::from_policy(request.refresh),
         status: if all_verified {
             RetrievalStatus::Complete
         } else {

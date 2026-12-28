@@ -18,7 +18,8 @@ mod toolset;
 pub use server::ZvecGrepMcpServer;
 pub use toolset::{
     IndexOperationError, IndexOperationProvider, IndexOperationResult, IndexOperationState,
-    IndexRuntimeSnapshot, McpToolset, ServerStatusProvider, ServerStatusSnapshot,
+    IndexRuntimeSnapshot, McpToolset, RETRIEVAL_TOOL_NAME, ServerStatusProvider,
+    ServerStatusSnapshot,
 };
 
 pub(crate) use inputs::IndexToolRequest;

@@ -189,6 +189,8 @@ fn request(root: &Path, action: RetrievalAction) -> RetrievalRequest {
         caller_held: Vec::new(),
         // This suite's embedding server binds only to 127.0.0.1.
         allow_remote: true,
+        authorized_remote: Vec::new(),
+        authorization_model: None,
         signal: None,
     }
 }
@@ -240,7 +242,8 @@ async fn discovery_only_control(
         &request.routes,
         request.refresh,
         request.allow_remote,
-        None,
+        &request.authorized_remote,
+        request.authorization_model.as_deref(),
     );
     let context = engine
         .context(options)
@@ -256,9 +259,11 @@ async fn discovery_only_control(
     let mut state = super::RequestState::default();
     state.usage.actions = 1;
     state.usage.queries = 1;
-    state
-        .observations
-        .push(super::observation_summary(&context, &query));
+    state.observations.push(super::observation_summary(
+        &context,
+        &query,
+        &request.routes,
+    ));
     let items = if context.group_results.is_empty() {
         context.items
     } else {
@@ -856,6 +861,7 @@ fn identifier_cues_prioritize_call_shaped_names_as_retrieval_hints() {
 fn path_scope_uses_component_boundaries() {
     let scope = RetrievalScope {
         paths: vec![std::path::PathBuf::from("src/Feature")],
+        ..RetrievalScope::default()
     };
     assert!(super::path_in_scope(
         Path::new("src/Feature/Worker.cs"),
@@ -871,6 +877,7 @@ fn path_scope_uses_component_boundaries() {
 fn source_path_scope_globs_keep_wildcards_literal() {
     let scope = RetrievalScope {
         paths: vec![std::path::PathBuf::from("src/Feature*")],
+        ..RetrievalScope::default()
     };
     let matcher = crate::file_selection::GlobMatcher::new(
         Path::new("/workspace"),
@@ -973,4 +980,30 @@ fn intermediate_evidence_budget_is_cumulative_across_candidates() {
     ));
     assert_eq!(state.usage.intermediate_bytes, 300);
     assert_eq!(state.gaps.len(), 1);
+}
+
+#[test]
+fn reference_reauthorization_propagates_cancellation_and_preserves_scope_denials() {
+    let reference = crate::api::retrieval::RetrievalReference {
+        version: 1,
+        workspace: "/workspace".into(),
+        scope: RetrievalScope::default(),
+        relative_path: "src/item.rs".into(),
+        source_sha256: "a".repeat(64),
+        start_byte: 0,
+        end_byte: 1,
+    };
+    let cancelled = super::map_reference_check_error(
+        &reference,
+        crate::EngineError::cancelled("request cancelled"),
+    )
+    .expect_err("cancellation is a request failure, not a per-reference status");
+    assert_eq!(cancelled.code(), crate::EngineError::CANCELLED);
+
+    let denied = super::map_reference_check_error(
+        &reference,
+        crate::EngineError::permission_denied("current scope excludes the source"),
+    )
+    .expect("scope denial is a typed verification result");
+    assert_eq!(denied.status, RetrievalVerificationStatus::OutOfScope);
 }

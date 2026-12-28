@@ -55,6 +55,18 @@ impl ContinuationState {
                     true,
                 )
             }
+            "zvec_grep_retrieve" => {
+                let input: zg_engine::api::retrieval::RetrievalRequest =
+                    serde_json::from_value(arguments.clone()).map_err(parse_error)?;
+                let options = super::retrieval_search_options(&input);
+                (
+                    match authorization::query_authorizations(&options) {
+                        Ok(targets) => targets,
+                        Err(error) => return Ok(Some(crate::error_result(&error).into())),
+                    },
+                    true,
+                )
+            }
             "zvec_grep_index" => {
                 let input: IndexInput =
                     serde_json::from_value(arguments.clone()).map_err(parse_error)?;

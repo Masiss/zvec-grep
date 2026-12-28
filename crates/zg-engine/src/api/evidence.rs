@@ -128,18 +128,19 @@ impl fmt::Display for EvidenceError {
 impl std::error::Error for EvidenceError {}
 
 /// Request-local accounting for source observations shared by private engine pipelines.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) struct EvidenceUsage {
-    pub(crate) requests: usize,
-    pub(crate) unique_sources: usize,
-    pub(crate) source_bytes_read: usize,
-    pub(crate) cached_source_reuses: usize,
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct EvidenceUsage {
+    pub requests: usize,
+    pub unique_sources: usize,
+    pub source_bytes_read: usize,
+    pub cached_source_reuses: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct SourceReadLimits {
     max_files: usize,
     max_bytes: usize,
+    signal: Option<tokio_util::sync::CancellationToken>,
 }
 
 /// A bounded reader shared by one private retrieval request.
@@ -203,75 +204,119 @@ impl EvidenceReader {
 
     /// Reads and verifies one source interval, reusing this request's source observation.
     pub(crate) fn read(&mut self, request: &EvidenceRequest) -> Result<EvidenceItem, EvidenceGap> {
+        match self.read_inner(request, None) {
+            Ok(result) => result,
+            Err(_) => Err(request_gap(
+                request,
+                EvidenceGapCode::OutOfRoot,
+                "source verification was interrupted".into(),
+            )),
+        }
+    }
+
+    /// Reads one interval while preserving cancellation as an engine failure.
+    pub(crate) fn read_with_cancellation(
+        &mut self,
+        request: &EvidenceRequest,
+        signal: Option<&tokio_util::sync::CancellationToken>,
+    ) -> crate::EngineResult<Result<EvidenceItem, EvidenceGap>> {
+        self.read_inner(request, signal)
+    }
+
+    fn read_inner(
+        &mut self,
+        request: &EvidenceRequest,
+        signal: Option<&tokio_util::sync::CancellationToken>,
+    ) -> crate::EngineResult<Result<EvidenceItem, EvidenceGap>> {
         self.usage.requests = self.usage.requests.saturating_add(1);
         if self.usage.requests > self.max_requests {
-            return Err(request_gap(
+            return Ok(Err(request_gap(
                 request,
                 EvidenceGapCode::RequestBudgetExceeded,
                 format!("request limit of {} was reached", self.max_requests),
-            ));
+            )));
         }
+        check_evidence_cancellation(signal)?;
         if request.project.trim().is_empty() {
-            return Err(request_gap(
+            return Ok(Err(request_gap(
                 request,
                 EvidenceGapCode::InvalidProject,
                 "project must not be empty".into(),
-            ));
+            )));
         }
-        let path = resolve_path(&self.root, &self.root_canonical, &request.relative_path).map_err(
-            |code| {
-                request_gap(
+        let path = match resolve_path(&self.root, &self.root_canonical, &request.relative_path) {
+            Ok(path) => path,
+            Err(code) => {
+                return Ok(Err(request_gap(
                     request,
                     code,
                     format!("path rejected: {}", request.relative_path.display()),
-                )
-            },
-        )?;
+                )));
+            }
+        };
         let source = acquire_source(
             &mut self.cache,
             &mut self.source_paths,
             &self.root_canonical,
             &path,
-            SourceReadLimits {
+            &SourceReadLimits {
                 max_files: self.max_source_files,
                 max_bytes: self.max_source_bytes,
+                signal: signal.cloned(),
             },
             &mut self.usage,
-        )
-        .map_err(|code| {
-            let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
-                format!("source acquisition limit reached: {}", path.display())
-            } else {
-                format!("cannot read: {}", path.display())
-            };
-            request_gap(request, code, detail)
-        })?;
+        );
+        let source = match source {
+            Ok(source) => source,
+            Err(AcquireSourceError::Cancelled) => {
+                return Err(crate::EngineError::cancelled(
+                    "retrieval request was cancelled during source verification",
+                ));
+            }
+            Err(AcquireSourceError::Gap(code)) => {
+                let detail = if code == EvidenceGapCode::SourceBudgetExceeded {
+                    format!("source acquisition limit reached: {}", path.display())
+                } else {
+                    format!("cannot read: {}", path.display())
+                };
+                return Ok(Err(request_gap(request, code, detail)));
+            }
+        };
+        check_evidence_cancellation(signal)?;
         if source.sha256 != request.expected_sha256.to_ascii_lowercase() {
-            return Err(request_gap(
+            return Ok(Err(request_gap(
                 request,
                 EvidenceGapCode::StaleHash,
                 format!(
                     "expected {}, found {}",
                     request.expected_sha256, source.sha256
                 ),
-            ));
+            )));
         }
         let Some(text) = source.text.as_deref() else {
-            return Err(request_gap(
+            return Ok(Err(request_gap(
                 request,
                 EvidenceGapCode::NotUtf8,
                 "source is not valid UTF-8".into(),
-            ));
+            )));
         };
-        let range = range_for(text, request)
-            .map_err(|code| request_gap(request, code, "requested byte range is invalid".into()))?;
-        Ok(EvidenceItem {
+        let range = match range_for(text, request) {
+            Ok(range) => range,
+            Err(code) => {
+                return Ok(Err(request_gap(
+                    request,
+                    code,
+                    "requested byte range is invalid".into(),
+                )));
+            }
+        };
+        Ok(Ok(EvidenceItem {
             project: request.project.clone(),
             relative_path: request.relative_path.clone(),
             source_sha256: source.sha256.clone(),
             range,
             content: text[request.start_byte..request.end_byte].to_owned(),
-        })
+        }))
     }
 
     /// Drops one cached source observation without refunding work or source admission.
@@ -297,6 +342,17 @@ fn request_gap(request: &EvidenceRequest, code: EvidenceGapCode, detail: String)
         relative_path: request.relative_path.clone(),
         detail,
     }
+}
+
+fn check_evidence_cancellation(
+    signal: Option<&tokio_util::sync::CancellationToken>,
+) -> crate::EngineResult<()> {
+    if signal.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+        return Err(crate::EngineError::cancelled(
+            "retrieval request was cancelled during source verification",
+        ));
+    }
+    Ok(())
 }
 
 /// Validates and assembles a bounded evidence pack.
@@ -404,41 +460,54 @@ pub fn assemble(
     })
 }
 
+enum AcquireSourceError {
+    Gap(EvidenceGapCode),
+    Cancelled,
+}
+
+enum CachedReadError {
+    Gap(EvidenceGapCode, usize),
+    Cancelled(usize),
+}
+
 fn acquire_source<'source>(
     cache: &'source mut HashMap<PathBuf, Result<CachedSource, EvidenceGapCode>>,
     source_paths: &mut HashSet<PathBuf>,
     root_canonical: &Path,
     path: &Path,
-    limits: SourceReadLimits,
+    limits: &SourceReadLimits,
     usage: &mut EvidenceUsage,
-) -> Result<&'source CachedSource, EvidenceGapCode> {
+) -> Result<&'source CachedSource, AcquireSourceError> {
     if cache.contains_key(path) {
         usage.cached_source_reuses = usage.cached_source_reuses.saturating_add(1);
+    } else if !source_paths.contains(path) && source_paths.len() >= limits.max_files {
+        cache.insert(
+            path.to_path_buf(),
+            Err(EvidenceGapCode::SourceBudgetExceeded),
+        );
     } else {
-        let read = if !source_paths.contains(path) && source_paths.len() >= limits.max_files {
-            Err(EvidenceGapCode::SourceBudgetExceeded)
-        } else {
-            source_paths.insert(path.to_path_buf());
-            let remaining = limits.max_bytes.saturating_sub(usage.source_bytes_read);
-            match CachedSource::read(root_canonical, path, remaining) {
-                Ok(source) => {
-                    usage.source_bytes_read =
-                        usage.source_bytes_read.saturating_add(source.bytes_read);
-                    Ok(source)
-                }
-                Err((code, bytes_read)) => {
-                    usage.source_bytes_read = usage.source_bytes_read.saturating_add(bytes_read);
-                    Err(code)
-                }
+        source_paths.insert(path.to_path_buf());
+        let remaining = limits.max_bytes.saturating_sub(usage.source_bytes_read);
+        match CachedSource::read(root_canonical, path, remaining, limits.signal.as_ref()) {
+            Ok(source) => {
+                usage.source_bytes_read = usage.source_bytes_read.saturating_add(source.bytes_read);
+                cache.insert(path.to_path_buf(), Ok(source));
             }
-        };
-        cache.insert(path.to_path_buf(), read);
+            Err(CachedReadError::Gap(code, bytes_read)) => {
+                usage.source_bytes_read = usage.source_bytes_read.saturating_add(bytes_read);
+                cache.insert(path.to_path_buf(), Err(code));
+            }
+            Err(CachedReadError::Cancelled(bytes_read)) => {
+                usage.source_bytes_read = usage.source_bytes_read.saturating_add(bytes_read);
+                return Err(AcquireSourceError::Cancelled);
+            }
+        }
     }
     cache
         .get(path)
-        .expect("source cache entry was inserted")
+        .ok_or(AcquireSourceError::Gap(EvidenceGapCode::OutOfRoot))?
         .as_ref()
-        .map_err(|code| *code)
+        .map_err(|code| AcquireSourceError::Gap(*code))
 }
 
 /// Revalidates every item against the current source before a final answer.
@@ -551,18 +620,22 @@ struct CachedSource {
 }
 
 impl CachedSource {
-    fn read(root: &Path, path: &Path, max_bytes: usize) -> Result<Self, (EvidenceGapCode, usize)> {
-        let file = open_evidence_file(root, path).map_err(|code| (code, 0))?;
-        let read_limit = u64::try_from(max_bytes)
-            .unwrap_or(u64::MAX - 1)
-            .saturating_add(1);
-        let mut bytes = Vec::new();
-        file.take(read_limit)
-            .read_to_end(&mut bytes)
-            .map_err(|_| (EvidenceGapCode::OutOfRoot, bytes.len()))?;
+    fn read(
+        root: &Path,
+        path: &Path,
+        max_bytes: usize,
+        signal: Option<&tokio_util::sync::CancellationToken>,
+    ) -> Result<Self, CachedReadError> {
+        let file = open_evidence_file(root, path).map_err(|code| CachedReadError::Gap(code, 0))?;
+        let read_limit = max_bytes.saturating_add(1);
+        let mut file = file.take(u64::try_from(read_limit).unwrap_or(u64::MAX));
+        let bytes = read_source_bytes(&mut file, max_bytes, signal)?;
         if bytes.len() > max_bytes {
             let bytes_read = bytes.len();
-            return Err((EvidenceGapCode::SourceBudgetExceeded, bytes_read));
+            return Err(CachedReadError::Gap(
+                EvidenceGapCode::SourceBudgetExceeded,
+                bytes_read,
+            ));
         }
         let bytes_read = bytes.len();
         let sha256 = hex::encode(Sha256::digest(&bytes));
@@ -573,6 +646,46 @@ impl CachedSource {
             bytes_read,
         })
     }
+}
+
+fn read_source_bytes(
+    reader: &mut impl Read,
+    max_bytes: usize,
+    signal: Option<&tokio_util::sync::CancellationToken>,
+) -> Result<Vec<u8>, CachedReadError> {
+    const CHUNK_BYTES: usize = 64 * 1024;
+    let read_limit = max_bytes.saturating_add(1);
+    let mut bytes = Vec::new();
+    let mut chunk = vec![0_u8; CHUNK_BYTES];
+    loop {
+        if signal.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+            return Err(CachedReadError::Cancelled(bytes.len()));
+        }
+        let remaining = read_limit.saturating_sub(bytes.len());
+        if remaining == 0 {
+            break;
+        }
+        let read = match reader.read(&mut chunk[..remaining.min(CHUNK_BYTES)]) {
+            Ok(read) => read,
+            Err(_) if signal.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) => {
+                return Err(CachedReadError::Cancelled(bytes.len()));
+            }
+            Err(_) => {
+                return Err(CachedReadError::Gap(
+                    EvidenceGapCode::OutOfRoot,
+                    bytes.len(),
+                ));
+            }
+        };
+        if read == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&chunk[..read]);
+    }
+    if signal.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+        return Err(CachedReadError::Cancelled(bytes.len()));
+    }
+    Ok(bytes)
 }
 
 /// Opens a resolved source path without following a replaced ancestor on Unix.
@@ -937,8 +1050,11 @@ mod tests {
         std::os::unix::fs::symlink(outside.path(), root.path().join("nested"))
             .expect("replace parent with symlink");
 
-        let (code, bytes) = match CachedSource::read(&canonical_root, &resolved, 1024) {
-            Err(error) => error,
+        let (code, bytes) = match CachedSource::read(&canonical_root, &resolved, 1024, None) {
+            Err(CachedReadError::Gap(code, bytes)) => (code, bytes),
+            Err(CachedReadError::Cancelled(_)) => {
+                panic!("un-cancelled test source read was cancelled")
+            }
             Ok(_) => panic!("anchored open must reject the replaced parent"),
         };
         assert!(matches!(
@@ -1263,12 +1379,45 @@ mod tests {
         let path = dir.path().join("large.cs");
         fs::write(&path, "123456").expect("valid evidence test fixture");
 
-        let error = match CachedSource::read(dir.path(), &path, 3) {
-            Err(error) => error,
+        let error = match CachedSource::read(dir.path(), &path, 3, None) {
+            Err(CachedReadError::Gap(code, bytes)) => (code, bytes),
+            Err(CachedReadError::Cancelled(_)) => {
+                panic!("un-cancelled test source read was cancelled")
+            }
             Ok(_) => panic!("source exceeds byte cap"),
         };
 
         assert_eq!(error.0, EvidenceGapCode::SourceBudgetExceeded);
         assert_eq!(error.1, 4, "reader checks one byte beyond the cap");
+    }
+
+    #[test]
+    fn cancellable_source_read_stops_between_chunks() {
+        struct CancelAfterRead {
+            inner: std::io::Cursor<Vec<u8>>,
+            signal: tokio_util::sync::CancellationToken,
+        }
+
+        impl Read for CancelAfterRead {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                let read = self.inner.read(buffer)?;
+                if read > 0 {
+                    self.signal.cancel();
+                }
+                Ok(read)
+            }
+        }
+
+        let signal = tokio_util::sync::CancellationToken::new();
+        let mut reader = CancelAfterRead {
+            inner: std::io::Cursor::new(vec![b'x'; 2 * 64 * 1024]),
+            signal: signal.clone(),
+        };
+        let error = read_source_bytes(&mut reader, 2 * 64 * 1024, Some(&signal))
+            .expect_err("second chunk should observe cancellation");
+        assert!(matches!(
+            error,
+            CachedReadError::Cancelled(bytes) if bytes == 64 * 1024
+        ));
     }
 }

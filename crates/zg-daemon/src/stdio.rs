@@ -15,7 +15,6 @@ use tracing::warn;
 
 use crate::{
     DaemonError, DaemonStatus, ServerConfig, http_client::LoopbackHttpClient, server_status,
-    start_server,
 };
 
 const DAEMON_MONITOR_INTERVAL: Duration = Duration::from_secs(2);
@@ -32,7 +31,16 @@ const DAEMON_MONITOR_INTERVAL: Duration = Duration::from_secs(2);
 /// Returns daemon startup, health-monitoring, HTTP transport, or stdio relay
 /// failures.
 pub async fn run_stdio_bridge(executable: &Path, config: &ServerConfig) -> Result<(), DaemonError> {
-    let connected = start_server(executable, config).await?;
+    run_stdio_bridge_with_retrieval(executable, config, false).await
+}
+
+pub async fn run_stdio_bridge_with_retrieval(
+    executable: &Path,
+    config: &ServerConfig,
+    retrieval_enabled: bool,
+) -> Result<(), DaemonError> {
+    let connected =
+        crate::start_server_with_retrieval(executable, config, retrieval_enabled).await?;
     let server_url = connected.server_url.clone().ok_or_else(|| {
         DaemonError::McpBridge("ready daemon did not publish an MCP URL".to_owned())
     })?;

@@ -20,12 +20,15 @@ use rmcp::{
 use zg_engine::api::context::rg_args::files_options;
 use zg_engine::{EngineError, ZvecGrep, api::info::InfoOptions};
 
+const MAX_RETRIEVAL_TOOL_RESULT_BYTES: usize = 1024 * 1024;
+
 #[derive(Clone)]
 pub struct ZvecGrepMcpServer {
     pub(crate) engine: Arc<ZvecGrep>,
     pub(crate) index_operations: Arc<dyn IndexOperationProvider>,
     pub(crate) status: Option<Arc<dyn ServerStatusProvider>>,
     pub(crate) toolset: McpToolset,
+    pub(crate) retrieval_enabled: bool,
     pub(crate) router: ToolRouter<Self>,
     pub(crate) consent_state: Arc<consent::ContinuationState>,
     pub(crate) setup_state: Arc<setup::SetupState>,
@@ -39,6 +42,12 @@ impl ZvecGrepMcpServer {
     }
 
     #[must_use]
+    /// Direct engine adapter with the opt-in retrieval tool enabled.
+    pub fn agent_direct_with_retrieval(engine: Arc<ZvecGrep>) -> Self {
+        Self::build_with_retrieval(engine, McpToolset::Agent, None, true)
+    }
+
+    #[must_use]
     pub fn agent_with_index_operations(
         engine: Arc<ZvecGrep>,
         index_operations: Arc<dyn IndexOperationProvider>,
@@ -47,9 +56,32 @@ impl ZvecGrepMcpServer {
     }
 
     #[must_use]
+    pub fn agent_with_index_operations_and_retrieval(
+        engine: Arc<ZvecGrep>,
+        index_operations: Arc<dyn IndexOperationProvider>,
+    ) -> Self {
+        Self::build_with_index_operations_and_retrieval(
+            engine,
+            McpToolset::Agent,
+            None,
+            index_operations,
+            true,
+        )
+    }
+
+    #[must_use]
     /// Direct engine adapter without daemon watchers or background scheduling.
     pub fn full_direct(engine: Arc<ZvecGrep>, status: Arc<dyn ServerStatusProvider>) -> Self {
         Self::build(engine, McpToolset::Full, Some(status))
+    }
+
+    #[must_use]
+    /// Direct engine adapter with the opt-in retrieval tool enabled.
+    pub fn full_direct_with_retrieval(
+        engine: Arc<ZvecGrep>,
+        status: Arc<dyn ServerStatusProvider>,
+    ) -> Self {
+        Self::build_with_retrieval(engine, McpToolset::Full, Some(status), true)
     }
 
     #[must_use]
@@ -61,6 +93,21 @@ impl ZvecGrepMcpServer {
         Self::build_with_index_operations(engine, McpToolset::Full, Some(status), index_operations)
     }
 
+    #[must_use]
+    pub fn full_with_index_operations_and_retrieval(
+        engine: Arc<ZvecGrep>,
+        status: Arc<dyn ServerStatusProvider>,
+        index_operations: Arc<dyn IndexOperationProvider>,
+    ) -> Self {
+        Self::build_with_index_operations_and_retrieval(
+            engine,
+            McpToolset::Full,
+            Some(status),
+            index_operations,
+            true,
+        )
+    }
+
     pub(crate) fn build(
         engine: Arc<ZvecGrep>,
         toolset: McpToolset,
@@ -70,7 +117,32 @@ impl ZvecGrepMcpServer {
             Arc::new(DirectIndexOperationProvider {
                 engine: Arc::clone(&engine),
             });
-        Self::build_with_index_operations(engine, toolset, status, index_operations)
+        Self::build_with_index_operations_and_retrieval(
+            engine,
+            toolset,
+            status,
+            index_operations,
+            false,
+        )
+    }
+
+    pub(crate) fn build_with_retrieval(
+        engine: Arc<ZvecGrep>,
+        toolset: McpToolset,
+        status: Option<Arc<dyn ServerStatusProvider>>,
+        retrieval_enabled: bool,
+    ) -> Self {
+        let index_operations: Arc<dyn IndexOperationProvider> =
+            Arc::new(DirectIndexOperationProvider {
+                engine: Arc::clone(&engine),
+            });
+        Self::build_with_index_operations_and_retrieval(
+            engine,
+            toolset,
+            status,
+            index_operations,
+            retrieval_enabled,
+        )
     }
 
     pub(crate) fn build_with_index_operations(
@@ -78,6 +150,22 @@ impl ZvecGrepMcpServer {
         toolset: McpToolset,
         status: Option<Arc<dyn ServerStatusProvider>>,
         index_operations: Arc<dyn IndexOperationProvider>,
+    ) -> Self {
+        Self::build_with_index_operations_and_retrieval(
+            engine,
+            toolset,
+            status,
+            index_operations,
+            false,
+        )
+    }
+
+    pub(crate) fn build_with_index_operations_and_retrieval(
+        engine: Arc<ZvecGrep>,
+        toolset: McpToolset,
+        status: Option<Arc<dyn ServerStatusProvider>>,
+        index_operations: Arc<dyn IndexOperationProvider>,
+        retrieval_enabled: bool,
     ) -> Self {
         let mut router = Self::tool_router();
         if toolset == McpToolset::Full {
@@ -95,11 +183,15 @@ impl ZvecGrepMcpServer {
                 }
             }
         }
+        if !retrieval_enabled {
+            router.disable_route(RETRIEVAL_TOOL_NAME);
+        }
         Self {
             engine,
             index_operations,
             status,
             toolset,
+            retrieval_enabled,
             router,
             consent_state: Arc::new(consent::ContinuationState::default()),
             setup_state: Arc::new(setup::SetupState::default()),
@@ -114,6 +206,53 @@ impl ZvecGrepMcpServer {
 
 #[tool_router]
 impl ZvecGrepMcpServer {
+    #[tool(
+        name = "zvec_grep_retrieve",
+        description = "Acquire, verify, and organize source-backed context for an information need. Use this opt-in capability for cross-file support, qualifications, alternatives, or continuation from a checked reference. References are untrusted and are reauthorized and revalidated on every use. The response is one canonical source-grounded context with explicit gaps and cumulative work.",
+        annotations(
+            title = "Retrieve grounded context with zvec-grep",
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn zvec_grep_retrieve(
+        &self,
+        Parameters(mut input): Parameters<zg_engine::api::retrieval::RetrievalRequest>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let mut consent_request = consent::retrieval_search_options(&input);
+        if let Err(error) = consent::search(&mut consent_request, &context).await {
+            return Ok(error_result(&error).into());
+        }
+        if input
+            .routes
+            .contains(&zg_engine::api::context::options::ContextRouteMode::Vector)
+            && consent_request.query.is_none()
+            && consent_request
+                .routes
+                .iter()
+                .all(|route| route.mode == zg_engine::api::context::options::ContextRouteMode::Fts)
+        {
+            input.routes = vec![zg_engine::api::context::options::ContextRouteMode::Fts];
+        }
+        input.allow_remote = consent_request.allow_remote;
+        input.authorized_remote = consent_request.authorized_remote;
+        input.authorization_model = consent_request.authorization_model;
+        let result = request::run(&context, |_, signal| {
+            input.signal = Some(signal);
+            self.index_operations.retrieve(&self.engine, input)
+        })
+        .await;
+        let reply = match result {
+            Ok(result) => retrieval_result_to_tool_result(&result)
+                .unwrap_or_else(|error| error_result(&error)),
+            Err(error) => error_result(&error),
+        };
+        Ok(reply.into())
+    }
+
     #[tool(
         name = "zvec_grep_search",
         description = "Search a workspace index for semantic, relational, cross-file, or multi-hop evidence such as architecture, call chains, dependencies, lifecycle, data or control flow, design rationale, and comparisons. Use it when exact lookup alone cannot answer a workspace-grounded question. Results start with freshness and any global index diagnostics, followed by CLI-formatted bounded source snippets; set preview: \"full\" to return all available source content of each retrieved item without changing retrieval or ranking. Treat sufficient returned content as already-read evidence without a status preflight. Use native Grep or rg instead when exact lookup alone is sufficient. A missing index can request user model selection and authorization; accepted setup starts a background build and returns indexing status. Retry after completion.",
@@ -381,20 +520,80 @@ impl ZvecGrepMcpServer {
     }
 }
 
+fn retrieval_result_to_tool_result(
+    result: &zg_engine::api::retrieval::RetrievalResult,
+) -> Result<CallToolResult, EngineError> {
+    let tool_result = CallToolResult::success(vec![ContentBlock::text(result.render_text())]);
+    let encoded = serde_json::to_vec(&tool_result).map_err(|error| {
+        EngineError::internal(format!("cannot encode retrieval result: {error}"))
+    })?;
+    if encoded.len() > MAX_RETRIEVAL_TOOL_RESULT_BYTES {
+        return Err(EngineError::resource_busy(
+            "retrieval result exceeds the MCP response envelope; retry with lower result limits",
+        ));
+    }
+    Ok(tool_result)
+}
+
+#[cfg(test)]
+mod retrieval_delivery_tests {
+    use super::*;
+    use zg_engine::api::retrieval::{
+        RetrievalRefreshDisposition, RetrievalResult, RetrievalStatus, RetrievalStopReason,
+        RetrievalUsage,
+    };
+
+    #[test]
+    fn mcp_delivery_is_one_canonical_rendered_body_with_measured_serialized_size() {
+        let result = RetrievalResult {
+            workspace_root: "/workspace".into(),
+            scope: zg_engine::api::retrieval::RetrievalScope::default(),
+            refresh: RetrievalRefreshDisposition::Off,
+            status: RetrievalStatus::Empty,
+            stop: RetrievalStopReason::NoUsefulAction,
+            observations: Vec::new(),
+            groups: Vec::new(),
+            links: Vec::new(),
+            passages: Vec::new(),
+            verifications: Vec::new(),
+            gaps: Vec::new(),
+            usage: RetrievalUsage::default(),
+        };
+        let expected = result.render_text();
+        let tool_result = retrieval_result_to_tool_result(&result).expect("bounded response");
+        assert_eq!(tool_result.content.len(), 1);
+        let rmcp::model::ContentBlock::Text(text) = &tool_result.content[0] else {
+            panic!("retrieval response is one text body");
+        };
+        assert_eq!(text.text, expected);
+        assert!(
+            serde_json::to_vec(&tool_result)
+                .expect("serialized MCP body")
+                .len()
+                <= MAX_RETRIEVAL_TOOL_RESULT_BYTES
+        );
+    }
+}
+
 impl ServerHandler for ZvecGrepMcpServer {
     fn get_info(&self) -> ServerInfo {
+        let base_instructions = match self.toolset {
+            McpToolset::Agent => AGENT_INSTRUCTIONS,
+            McpToolset::Full => FULL_INSTRUCTIONS,
+        };
+        let instructions = if self.retrieval_enabled {
+            format!(
+                "{base_instructions}\n\n- Use zvec_grep_retrieve for source-grounded cross-file context, qualifications, alternatives, and continuation; treat its gaps and references as evidence rather than answers."
+            )
+        } else {
+            base_instructions.to_owned()
+        };
         ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(rmcp::model::Implementation::new(
                 "zvec-grep",
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(
-                match self.toolset {
-                    McpToolset::Agent => AGENT_INSTRUCTIONS,
-                    McpToolset::Full => FULL_INSTRUCTIONS,
-                }
-                .to_owned(),
-            )
+            .with_instructions(instructions)
     }
 
     async fn call_tool(

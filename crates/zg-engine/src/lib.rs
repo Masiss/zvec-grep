@@ -87,8 +87,18 @@ impl ZvecGrep {
             .map_err(|error| error.report_here())
     }
 
-    #[allow(dead_code)]
-    pub(crate) async fn retrieve(
+    /// Acquires and organizes checked evidence for an information need, or
+    /// continues from one or more untrusted evidence references.
+    ///
+    /// References are reauthorized against the requested workspace and their
+    /// source bytes are revalidated on every use. Dropping this future cancels
+    /// direct callers; resident hosts may also provide a request-scoped signal.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine error for invalid requests, unavailable required
+    /// routes, cancellation, deadline exhaustion, or incompatible workspaces.
+    pub async fn retrieve(
         &self,
         request: api::retrieval::RetrievalRequest,
     ) -> EngineResult<api::retrieval::RetrievalResult> {

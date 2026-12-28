@@ -162,14 +162,19 @@ pub(crate) fn protocol_mismatch(expected: &str) -> Box<dyn Error> {
 pub(crate) async fn execute_server_plan(plan: ServerPlan) -> Result<(), Box<dyn Error>> {
     match plan {
         ServerPlan::Stdio(args) => {
+            let retrieval_enabled = args.mcp_retrieval;
             let config = server_config(args)?;
             let executable = std::env::current_exe()?;
-            zg_daemon::run_stdio_bridge(&executable, &config).await?;
+            zg_daemon::run_stdio_bridge_with_retrieval(&executable, &config, retrieval_enabled)
+                .await?;
         }
         ServerPlan::On(args) => {
+            let retrieval_enabled = args.mcp_retrieval;
             let config = server_config(args)?;
             let executable = std::env::current_exe()?;
-            let status = zg_daemon::start_server(&executable, &config).await?;
+            let status =
+                zg_daemon::start_server_with_retrieval(&executable, &config, retrieval_enabled)
+                    .await?;
             write_server_status(&status)?;
         }
         ServerPlan::Off(args) => {
@@ -212,17 +217,23 @@ pub(crate) async fn execute_server_plan(plan: ServerPlan) -> Result<(), Box<dyn 
             }
         }
         ServerPlan::Run(args) => {
+            let retrieval_enabled = args.mcp_retrieval;
             let config = server_config(args)?;
-            zg_daemon::run_server_with_logging(config, Arc::new(ZvecGrep::new()), |home| {
-                zg_observability::init(home).map_err(|error| {
-                    zg_daemon::DaemonError::InvalidObservabilityConfig(error.to_string())
-                })?;
-                let options = zg_engine::config::daemon_log_options()?;
-                let log = zg_daemon::rolling_log::RollingLog::open(home, options)?;
-                init_daemon_tracing(log, options.debug);
-                DAEMON_LOGGING.store(true, Ordering::Relaxed);
-                Ok(())
-            })
+            zg_daemon::run_server_with_logging_and_retrieval(
+                config,
+                Arc::new(ZvecGrep::new()),
+                retrieval_enabled,
+                |home| {
+                    zg_observability::init(home).map_err(|error| {
+                        zg_daemon::DaemonError::InvalidObservabilityConfig(error.to_string())
+                    })?;
+                    let options = zg_engine::config::daemon_log_options()?;
+                    let log = zg_daemon::rolling_log::RollingLog::open(home, options)?;
+                    init_daemon_tracing(log, options.debug);
+                    DAEMON_LOGGING.store(true, Ordering::Relaxed);
+                    Ok(())
+                },
+            )
             .await?;
         }
     }

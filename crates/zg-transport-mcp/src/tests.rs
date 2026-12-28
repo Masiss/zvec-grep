@@ -16,7 +16,7 @@ use crate::{
         SymbolTypeInput,
     },
     search_format::SearchPreview,
-    toolset::{AGENT_TOOL_NAME, FULL_TOOL_NAMES},
+    toolset::{AGENT_TOOL_NAME, FULL_TOOL_NAMES, RETRIEVAL_TOOL_NAME},
 };
 
 struct FixedStatus;
@@ -505,6 +505,54 @@ fn full_server_exposes_all_six_tools() {
             .get_info()
             .instructions
             .is_some_and(|instructions| instructions.contains("zvec_grep_index"))
+    );
+}
+
+#[test]
+fn retrieval_tool_is_default_off_and_only_exposed_by_explicit_opt_in() {
+    let agent = ZvecGrepMcpServer::agent_direct(Arc::new(ZvecGrep::new()));
+    assert_eq!(agent.listed_tools().len(), 1);
+    assert!(
+        agent
+            .listed_tools()
+            .iter()
+            .all(|tool| tool.name != RETRIEVAL_TOOL_NAME)
+    );
+
+    let full = ZvecGrepMcpServer::full_direct(Arc::new(ZvecGrep::new()), Arc::new(FixedStatus));
+    let full_names = full
+        .listed_tools()
+        .into_iter()
+        .map(|tool| tool.name.into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(full_names, FULL_TOOL_NAMES);
+
+    let retrieval_agent = ZvecGrepMcpServer::agent_direct_with_retrieval(Arc::new(ZvecGrep::new()));
+    let retrieval_agent_tools = retrieval_agent.listed_tools();
+    assert_eq!(retrieval_agent_tools.len(), 2);
+    let retrieval_tool = retrieval_agent_tools
+        .iter()
+        .find(|tool| tool.name == RETRIEVAL_TOOL_NAME)
+        .expect("opt-in retrieval tool");
+    let schema = serde_json::to_value(&retrieval_tool.input_schema).expect("retrieval schema");
+    assert!(schema["properties"].get("action").is_some());
+    assert!(schema["properties"].get("scope").is_some());
+    assert!(schema["properties"].get("allowRemote").is_none());
+    assert!(schema["properties"].get("signal").is_none());
+
+    let retrieval_full = ZvecGrepMcpServer::full_direct_with_retrieval(
+        Arc::new(ZvecGrep::new()),
+        Arc::new(FixedStatus),
+    );
+    assert_eq!(
+        retrieval_full.listed_tools().len(),
+        FULL_TOOL_NAMES.len() + 1
+    );
+    assert!(
+        retrieval_full
+            .listed_tools()
+            .iter()
+            .any(|tool| tool.name == RETRIEVAL_TOOL_NAME)
     );
 }
 

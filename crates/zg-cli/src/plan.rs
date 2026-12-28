@@ -394,6 +394,7 @@ pub(crate) fn server_plan(args: ServerArgs) -> Result<ServerPlan, CliError> {
                     })
                     .transpose()?,
             },
+            mcp_retrieval: args.mcp_retrieval,
             token_file: args.token_file,
         }));
     }
@@ -409,6 +410,7 @@ pub(crate) fn server_plan(args: ServerArgs) -> Result<ServerPlan, CliError> {
             if let Some(toolset) = args.mcp_toolset {
                 child.mcp_toolset = Some(toolset);
             }
+            child.mcp_retrieval |= args.mcp_retrieval;
             Ok(if run {
                 ServerPlan::Run(child)
             } else {
@@ -416,7 +418,7 @@ pub(crate) fn server_plan(args: ServerArgs) -> Result<ServerPlan, CliError> {
             })
         }
         ServerAction::Off(mut child) => {
-            if args.listen.is_some() || args.mcp_toolset.is_some() {
+            if args.listen.is_some() || args.mcp_toolset.is_some() || args.mcp_retrieval {
                 return Err(CliError::MissingServerAction);
             }
             child.home = child.home.or(args.home);
@@ -424,21 +426,33 @@ pub(crate) fn server_plan(args: ServerArgs) -> Result<ServerPlan, CliError> {
             Ok(ServerPlan::Off(child))
         }
         ServerAction::Status(mut child) => {
-            if args.listen.is_some() || args.mcp_toolset.is_some() || args.token_file.is_some() {
+            if args.listen.is_some()
+                || args.mcp_toolset.is_some()
+                || args.mcp_retrieval
+                || args.token_file.is_some()
+            {
                 return Err(CliError::MissingServerAction);
             }
             child.home = child.home.or(args.home);
             Ok(ServerPlan::Status(child))
         }
         ServerAction::Jobs(mut child) => {
-            if args.listen.is_some() || args.mcp_toolset.is_some() || args.token_file.is_some() {
+            if args.listen.is_some()
+                || args.mcp_toolset.is_some()
+                || args.mcp_retrieval
+                || args.token_file.is_some()
+            {
                 return Err(CliError::MissingServerAction);
             }
             child.home = child.home.or(args.home);
             Ok(ServerPlan::Jobs(child))
         }
         ServerAction::Cancel(mut child) => {
-            if args.listen.is_some() || args.mcp_toolset.is_some() || args.token_file.is_some() {
+            if args.listen.is_some()
+                || args.mcp_toolset.is_some()
+                || args.mcp_retrieval
+                || args.token_file.is_some()
+            {
                 return Err(CliError::MissingServerAction);
             }
             child.home = child.home.or(args.home);

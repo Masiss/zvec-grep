@@ -24,8 +24,10 @@ use std::{
     time::Duration,
 };
 
-pub use controller::{DaemonStatus, server_status, start_server, stop_server_with_token};
-pub use stdio::run_stdio_bridge;
+pub use controller::{
+    DaemonStatus, server_status, start_server, start_server_with_retrieval, stop_server_with_token,
+};
+pub use stdio::{run_stdio_bridge, run_stdio_bridge_with_retrieval};
 use thiserror::Error;
 use zg_engine::ErrorReport;
 use zg_engine::ZvecGrep;
@@ -366,7 +368,18 @@ pub async fn run_server_with_logging(
     engine: Arc<ZvecGrep>,
     init_logging: impl FnOnce(&Path) -> Result<(), DaemonError>,
 ) -> Result<(), DaemonError> {
-    runtime::run_server(config, engine, init_logging).await
+    run_server_with_logging_and_retrieval(config, engine, false, init_logging).await
+}
+
+/// Runs the daemon with the optional retrieval MCP tool exposed only when
+/// explicitly enabled. Existing callers keep the default-off behavior.
+pub async fn run_server_with_logging_and_retrieval(
+    config: ServerConfig,
+    engine: Arc<ZvecGrep>,
+    retrieval_enabled: bool,
+    init_logging: impl FnOnce(&Path) -> Result<(), DaemonError>,
+) -> Result<(), DaemonError> {
+    runtime::run_server(config, engine, retrieval_enabled, init_logging).await
 }
 
 #[must_use]

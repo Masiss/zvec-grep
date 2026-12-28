@@ -11,7 +11,11 @@ use rmcp::{
 };
 use zg_engine::{
     EngineError,
-    api::{context::ContextOptions, index::IndexOptions},
+    api::{
+        context::{ContextOptions, options::ContextRoute},
+        index::IndexOptions,
+        retrieval::{RetrievalAction, RetrievalRequest},
+    },
     authorization::{self, IndexAuthorization},
 };
 
@@ -82,6 +86,54 @@ pub(crate) async fn search(
         options.authorization_model = Some(targets[0].target.model.clone());
     }
     Ok(())
+}
+
+/// Builds only the caller-provided query metadata used by the existing consent
+/// policy. RAG source-derived probes are never included in this request.
+pub(crate) fn retrieval_search_options(request: &RetrievalRequest) -> ContextOptions {
+    let need = match &request.action {
+        RetrievalAction::Discover { need }
+        | RetrievalAction::Follow {
+            need: Some(need), ..
+        } => Some(need.original.as_str()),
+        RetrievalAction::Inspect { .. }
+        | RetrievalAction::Follow { need: None, .. }
+        | RetrievalAction::Verify { .. } => None,
+    };
+    let Some(need) = need else {
+        return ContextOptions {
+            root: Some(request.root.clone()),
+            auto_update: false,
+            ..ContextOptions::default()
+        };
+    };
+    let hybrid = request.routes.len() == 2
+        && request
+            .routes
+            .contains(&zg_engine::api::context::options::ContextRouteMode::Fts)
+        && request
+            .routes
+            .contains(&zg_engine::api::context::options::ContextRouteMode::Vector);
+    let routes = if hybrid {
+        Vec::new()
+    } else {
+        request
+            .routes
+            .iter()
+            .map(|mode| ContextRoute {
+                mode: *mode,
+                query: need.to_owned(),
+            })
+            .collect()
+    };
+    ContextOptions {
+        query: hybrid.then(|| need.to_owned()),
+        routes,
+        root: Some(request.root.clone()),
+        auto_update: false,
+        refresh: Some(zg_engine::api::context::options::RefreshPolicy::Off),
+        ..ContextOptions::default()
+    }
 }
 
 fn apply(

@@ -77,13 +77,18 @@ impl ServerStatusProvider for RuntimeStatusProvider {
 pub(crate) async fn run_server(
     config: ServerConfig,
     engine: Arc<ZvecGrep>,
+    mcp_retrieval_enabled: bool,
     init_logging: impl FnOnce(&std::path::Path) -> Result<(), DaemonError>,
 ) -> Result<(), DaemonError> {
     let idle_ttl = crate::configured_watcher_idle_timeout()?;
     let scheduler_options = zg_engine::config::daemon_scheduler_options()?;
     engine.enable_read_session_cache()?;
     let token = crate::resolve_token(config.token_file.as_deref())?;
-    let mut instance = InstanceLock::acquire(&config).await?;
+    let mut instance = if mcp_retrieval_enabled {
+        InstanceLock::acquire_with_retrieval(&config, true).await?
+    } else {
+        InstanceLock::acquire(&config).await?
+    };
     if let Err(error) = init_logging(&config.home) {
         instance.release().await?;
         return Err(error);
@@ -135,6 +140,7 @@ pub(crate) async fn run_server(
         shutdown.clone(),
         runtimes.clone(),
         token,
+        mcp_retrieval_enabled,
     );
 
     if let Err(error) = instance.mark_ready().await {
@@ -173,6 +179,7 @@ fn build_router(
     shutdown: CancellationToken,
     runtimes: WorkspaceRuntimeManager,
     token: Option<String>,
+    mcp_retrieval_enabled: bool,
 ) -> Router {
     let status: Arc<dyn ServerStatusProvider> = Arc::new(RuntimeStatusProvider {
         started: Instant::now(),
@@ -181,11 +188,23 @@ fn build_router(
         engine: Arc::clone(&engine),
     });
     let index_operations: Arc<dyn IndexOperationProvider> = Arc::new(runtimes.clone());
-    let mcp_server = match config.mcp_toolset.unwrap_or_default() {
-        McpToolset::Agent => {
+    let mcp_server = match (
+        config.mcp_toolset.unwrap_or_default(),
+        mcp_retrieval_enabled,
+    ) {
+        (McpToolset::Agent, false) => {
             ZvecGrepMcpServer::agent_with_index_operations(Arc::clone(&engine), index_operations)
         }
-        McpToolset::Full => ZvecGrepMcpServer::full_with_index_operations(
+        (McpToolset::Agent, true) => ZvecGrepMcpServer::agent_with_index_operations_and_retrieval(
+            Arc::clone(&engine),
+            index_operations,
+        ),
+        (McpToolset::Full, false) => ZvecGrepMcpServer::full_with_index_operations(
+            Arc::clone(&engine),
+            status,
+            index_operations,
+        ),
+        (McpToolset::Full, true) => ZvecGrepMcpServer::full_with_index_operations_and_retrieval(
             Arc::clone(&engine),
             status,
             index_operations,

@@ -91,6 +91,8 @@ struct DaemonInstanceRecord {
     ready: bool,
     #[serde(default = "legacy_full_toolset")]
     mcp_toolset: String,
+    #[serde(default)]
+    mcp_retrieval: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     daemon_protocol_version: Option<u32>,
     #[serde(default)]
@@ -225,6 +227,13 @@ pub(crate) struct InstanceLock {
 
 impl InstanceLock {
     pub(crate) async fn acquire(config: &ServerConfig) -> Result<Self, DaemonError> {
+        Self::acquire_with_retrieval(config, false).await
+    }
+
+    pub(crate) async fn acquire_with_retrieval(
+        config: &ServerConfig,
+        mcp_retrieval: bool,
+    ) -> Result<Self, DaemonError> {
         let daemon_dir = daemon_dir(&config.home);
         create_private_dir(&daemon_dir)?;
         let path = daemon_dir.join(INSTANCE_FILE);
@@ -239,6 +248,7 @@ impl InstanceLock {
             listen: config.listen.to_string(),
             ready: false,
             mcp_toolset: config.mcp_toolset.unwrap_or_default().to_string(),
+            mcp_retrieval,
             daemon_protocol_version: Some(DAEMON_PROTOCOL_VERSION),
             observability: zg_observability::config_from_env(&config.home)
                 .map_err(DaemonError::InvalidObservabilityConfig)?,
@@ -383,7 +393,15 @@ pub async fn start_server(
     executable: &Path,
     config: &ServerConfig,
 ) -> Result<DaemonStatus, DaemonError> {
-    match existing_server(config).await {
+    start_server_with_retrieval(executable, config, false).await
+}
+
+pub async fn start_server_with_retrieval(
+    executable: &Path,
+    config: &ServerConfig,
+    mcp_retrieval: bool,
+) -> Result<DaemonStatus, DaemonError> {
+    match existing_server(config, mcp_retrieval).await {
         Ok(Some(current)) => return Ok(current),
         Ok(None) => {}
         Err(error) => return Err(error),
@@ -394,7 +412,7 @@ pub async fn start_server(
     // bootstrap processes. The winner alone may spawn; waiters re-check state
     // after the claim is released and reuse the ready daemon.
     let startup = StartupLock::acquire(&config.home).await?;
-    let result = start_server_with_lock(executable, config).await;
+    let result = start_server_with_lock(executable, config, mcp_retrieval).await;
     let release = startup.release().await;
     match (result, release) {
         (Ok(status), Ok(())) => Ok(status),
@@ -402,14 +420,22 @@ pub async fn start_server(
     }
 }
 
-async fn existing_server(config: &ServerConfig) -> Result<Option<DaemonStatus>, DaemonError> {
+async fn existing_server(
+    config: &ServerConfig,
+    mcp_retrieval: bool,
+) -> Result<Option<DaemonStatus>, DaemonError> {
     let current = server_status(&config.home).await?;
     if current.running {
-        if let Some(requested_toolset) = config.mcp_toolset
-            && current.mcp_toolset.as_deref() != Some(requested_toolset.to_string().as_str())
-        {
+        let active = current.mcp_toolset.as_deref().unwrap_or("unknown");
+        let (active_toolset, active_retrieval) = active
+            .strip_suffix("+retrieval")
+            .map_or((active, false), |toolset| (toolset, true));
+        let toolset_mismatch = config
+            .mcp_toolset
+            .is_some_and(|requested| active_toolset != requested.to_string());
+        if toolset_mismatch || active_retrieval != mcp_retrieval {
             return Err(DaemonError::ToolsetMismatch {
-                active: current.mcp_toolset.unwrap_or_else(|| "unknown".to_owned()),
+                active: active.to_owned(),
             });
         }
         if current.ready {
@@ -423,13 +449,10 @@ async fn existing_server(config: &ServerConfig) -> Result<Option<DaemonStatus>, 
 async fn start_server_with_lock(
     executable: &Path,
     config: &ServerConfig,
+    mcp_retrieval: bool,
 ) -> Result<DaemonStatus, DaemonError> {
-    if let Some(record) = read_running_instance(&config.home).await? {
-        validate_daemon_protocol(record.pid, record.daemon_protocol_version)?;
-        return wait_until_ready(&config.home, None).await;
-    }
     let _token = crate::resolve_token(config.token_file.as_deref())?;
-    if let Some(current) = existing_server(config).await? {
+    if let Some(current) = existing_server(config, mcp_retrieval).await? {
         return Ok(current);
     }
 
@@ -457,6 +480,9 @@ async fn start_server_with_lock(
         .stdin(Stdio::null())
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
+    if mcp_retrieval {
+        command.arg("--mcp-retrieval");
+    }
     if let Some(file) = &config.token_file {
         command.arg("--token-file").arg(file);
     }

@@ -34,7 +34,11 @@ pub async fn server_status(home: &Path) -> Result<DaemonStatus, DaemonError> {
         ready: healthy && record.ready,
         pid: Some(record.pid),
         server_url: Some(record.server_url),
-        mcp_toolset: Some(record.mcp_toolset),
+        mcp_toolset: Some(if record.mcp_retrieval {
+            format!("{}+retrieval", record.mcp_toolset)
+        } else {
+            record.mcp_toolset
+        }),
         observability: record.observability,
     })
 }

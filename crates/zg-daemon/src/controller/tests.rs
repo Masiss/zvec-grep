@@ -46,6 +46,7 @@ async fn start_server_refuses_live_legacy_daemon_without_replacing_it() {
         listen: "127.0.0.1:7999".to_owned(),
         ready: true,
         mcp_toolset: "full".to_owned(),
+        mcp_retrieval: false,
         daemon_protocol_version: None,
         observability: None,
     };
@@ -140,6 +141,7 @@ async fn instance_lock_replaces_a_record_left_under_the_current_pid() {
         listen: "127.0.0.1:7999".to_owned(),
         ready: true,
         mcp_toolset: "full".to_owned(),
+        mcp_retrieval: false,
         daemon_protocol_version: None,
         observability: None,
     };

@@ -180,6 +180,9 @@ pub struct ServerArgs {
     pub home: Option<PathBuf>,
     #[arg(long, value_enum)]
     pub mcp_toolset: Option<McpToolset>,
+    /// Explicitly expose the opt-in grounded retrieval MCP tool.
+    #[arg(long = "mcp-retrieval")]
+    pub mcp_retrieval: bool,
     #[arg(long = "token-file", env = "ZVEC_GREP_SERVER_TOKEN_FILE")]
     pub token_file: Option<PathBuf>,
     #[command(subcommand)]
@@ -205,6 +208,9 @@ pub struct ServerStartArgs {
     pub home: Option<PathBuf>,
     #[arg(long, env = "ZVEC_GREP_MCP_TOOLSET", value_enum)]
     pub mcp_toolset: Option<McpToolset>,
+    /// Explicitly expose the opt-in grounded retrieval MCP tool.
+    #[arg(long = "mcp-retrieval")]
+    pub mcp_retrieval: bool,
     #[arg(long = "token-file")]
     pub token_file: Option<PathBuf>,
 }

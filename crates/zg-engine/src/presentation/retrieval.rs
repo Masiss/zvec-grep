@@ -9,21 +9,24 @@ use crate::api::retrieval::RetrievalResult;
 #[allow(clippy::too_many_lines)]
 pub(crate) fn render(result: &RetrievalResult) -> String {
     let mut output = String::new();
-    let _ = writeln!(
-        output,
-        "Scope: {}",
-        if result.scope.paths.is_empty() {
-            "workspace root".to_owned()
+    let scope_description = if result.scope.paths.is_empty() {
+        "workspace root".to_owned()
+    } else {
+        result
+            .scope
+            .paths
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let filter_description =
+        if result.scope.filter == crate::api::context::options::QueryFilter::default() {
+            String::new()
         } else {
-            result
-                .scope
-                .paths
-                .iter()
-                .map(|path| path.display().to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        }
-    );
+            format!(" · filter={:?}", result.scope.filter)
+        };
+    let _ = writeln!(output, "Scope: {scope_description}{filter_description}");
     let _ = writeln!(
         output,
         "RAG {:?} · stop {:?} · {} passages",
@@ -31,18 +34,24 @@ pub(crate) fn render(result: &RetrievalResult) -> String {
         result.stop,
         result.passages.len()
     );
+    let _ = writeln!(output, "Refresh disposition: {:?}", result.refresh);
     for observation in &result.observations {
         let _ = writeln!(
             output,
-            "Observed query: {:?} · freshness={} · view={} · generation={}",
+            "Observed query: {:?} · routes={:?} · freshness={} · view={} · generation={} · refresh={}",
             observation.query.chars().take(80).collect::<String>(),
+            observation.routes,
             observation.freshness.as_deref().unwrap_or("unknown"),
             observation.read_view.map_or("unknown", |view| match view {
                 crate::api::context::result::ContextReadView::Published => "published",
                 crate::api::context::result::ContextReadView::Updating => "updating",
                 crate::api::context::result::ContextReadView::Refreshed => "refreshed",
             }),
-            observation.generation.as_deref().unwrap_or("unknown")
+            observation.generation.as_deref().unwrap_or("unknown"),
+            observation
+                .refresh_disposition
+                .as_deref()
+                .unwrap_or("unknown")
         );
     }
     for group in &result.groups {
@@ -153,9 +162,10 @@ pub(crate) fn render(result: &RetrievalResult) -> String {
     }
     let _ = writeln!(
         output,
-        "work actions={} queries={} candidates={} source_reads={} source_bytes={} intermediate_bytes={} retained_bytes={} output_bytes={}",
+        "work actions={} queries={} reference_checks={} candidates={} source_reads={} source_bytes={} intermediate_bytes={} retained_bytes={} output_bytes={}",
         result.usage.actions,
         result.usage.queries,
+        result.usage.reference_checks,
         result.usage.candidates,
         result.usage.evidence.requests,
         result.usage.evidence.source_bytes_read,
@@ -174,7 +184,9 @@ mod tests {
     #[test]
     fn canonical_render_keeps_boundaries_status_references_and_gaps_visible() {
         let result = RetrievalResult {
+            workspace_root: "/workspace".into(),
             scope: crate::api::retrieval::RetrievalScope::default(),
+            refresh: crate::api::retrieval::RetrievalRefreshDisposition::Off,
             status: RetrievalStatus::Partial,
             stop: RetrievalStopReason::CallerChoice,
             observations: Vec::new(),

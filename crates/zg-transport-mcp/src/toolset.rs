@@ -14,10 +14,12 @@ use zg_engine::{
         context::{ContextOptions, ContextResult},
         index::IndexOptions,
         info::{InfoOptions, InfoResult},
+        retrieval::{RetrievalRequest, RetrievalResult},
     },
 };
 
 pub const AGENT_TOOL_NAME: &str = "zvec_grep_search";
+pub const RETRIEVAL_TOOL_NAME: &str = "zvec_grep_retrieve";
 pub const FULL_TOOL_NAMES: [&str; 6] = [
     "zvec_grep_index",
     "zvec_grep_index_drop",
@@ -173,6 +175,20 @@ pub trait IndexOperationProvider: Send + Sync {
         engine.context(request).await
     }
 
+    fn supports_retrieval(&self) -> bool {
+        false
+    }
+
+    async fn retrieve(
+        &self,
+        _engine: &ZvecGrep,
+        _request: RetrievalRequest,
+    ) -> Result<RetrievalResult, EngineError> {
+        Err(EngineError::unsupported(
+            "this MCP host does not provide the retrieval capability",
+        ))
+    }
+
     fn runtime_snapshot(&self, _root: &Path) -> Option<IndexRuntimeSnapshot> {
         None
     }
@@ -184,6 +200,18 @@ pub(crate) struct DirectIndexOperationProvider {
 
 #[async_trait]
 impl IndexOperationProvider for DirectIndexOperationProvider {
+    fn supports_retrieval(&self) -> bool {
+        true
+    }
+
+    async fn retrieve(
+        &self,
+        engine: &ZvecGrep,
+        request: RetrievalRequest,
+    ) -> Result<RetrievalResult, EngineError> {
+        engine.retrieve(request).await
+    }
+
     async fn submit_index(
         &self,
         options: IndexOptions,

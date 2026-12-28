@@ -4,6 +4,7 @@ pub use crate::domain::{FileCategory, FileFormat, GlobRule, SymbolType};
 
 use std::path::PathBuf;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub use crate::api::files::RgGlob;
@@ -13,7 +14,7 @@ pub struct ContextRoute {
     pub query: String,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContextRouteMode {
     Fts,
@@ -21,26 +22,40 @@ pub enum ContextRouteMode {
 }
 
 /// Temporary restrictions on indexed files and entities for one query.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct QueryFilter {
     /// Ripgrep type names, independently of extractor formats.
+    #[serde(alias = "fileTypes")]
     pub file_types: Vec<String>,
+    #[serde(alias = "excludedFileTypes")]
     pub excluded_file_types: Vec<String>,
     /// Ordered path rules relative to the workspace root.
     pub globs: Vec<GlobRule>,
     /// Included formats matched by the catalog's case-sensitive filename rules;
     /// empty means no inclusion restriction.
+    #[serde(alias = "includedFormats")]
+    #[schemars(with = "Vec<String>")]
     pub included_formats: Vec<FileFormat>,
     /// Excluded filename formats; exclusions take precedence.
+    #[serde(alias = "excludedFormats")]
+    #[schemars(with = "Vec<String>")]
     pub excluded_formats: Vec<FileFormat>,
     /// Categories selected through the catalog's filename rules.
+    #[serde(alias = "categories")]
+    #[schemars(with = "Vec<String>")]
     pub categories: Vec<FileCategory>,
     /// Excluded file-name categories; any match takes precedence over included categories.
+    #[serde(alias = "excludedCategories")]
+    #[schemars(with = "Vec<String>")]
     pub excluded_categories: Vec<FileCategory>,
     /// Inclusive bounds on the modification time recorded in the index.
+    #[serde(alias = "modifiedAfterEpochMs")]
     pub modified_after_epoch_ms: Option<u64>,
+    #[serde(alias = "modifiedBeforeEpochMs")]
     pub modified_before_epoch_ms: Option<u64>,
+    #[serde(alias = "symbolTypes")]
+    #[schemars(with = "Vec<String>")]
     pub symbol_types: Vec<SymbolType>,
 }
 
@@ -185,7 +200,7 @@ impl Default for ContextOptions {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RefreshPolicy {
     Background,

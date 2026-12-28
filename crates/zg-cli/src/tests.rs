@@ -853,6 +853,7 @@ fn server_options_before_the_action_reach_execution() {
         "127.0.0.1:8123",
         "--mcp-toolset",
         "full",
+        "--mcp-retrieval",
         "--token-file",
         "token",
         "run",
@@ -867,6 +868,19 @@ fn server_options_before_the_action_reach_execution() {
     assert_eq!(args.home, Some("state".into()));
     assert_eq!(args.token_file, Some("token".into()));
     assert_eq!(args.mcp_toolset, Some(super::McpToolset::Full));
+    assert!(args.mcp_retrieval);
+}
+
+#[test]
+fn server_retrieval_capability_defaults_off() {
+    let plan = Cli::try_parse_from(["zg", "--server", "run"])
+        .expect("parse")
+        .into_plan(std::env::temp_dir())
+        .expect("plan");
+    let CliPlan::Server(super::ServerPlan::Run(args)) = plan else {
+        panic!("server run")
+    };
+    assert!(!args.mcp_retrieval);
 }
 
 #[test]
