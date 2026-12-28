@@ -108,7 +108,7 @@ pub(crate) fn render(result: &RetrievalResult) -> String {
         };
         let _ = writeln!(
             output,
-            "--- {} · {:?} · {:?} · {} · sha256={} · ref=v{}:{}:{}-{}",
+            "--- {} · {:?} · {:?} · {} · sha256={} · ref=v{}:{}:{}-{} · held={}",
             passage.id,
             passage.role,
             passage.form,
@@ -117,11 +117,19 @@ pub(crate) fn render(result: &RetrievalResult) -> String {
             passage.reference.version,
             passage.reference.relative_path.display(),
             passage.reference.start_byte,
-            passage.reference.end_byte
+            passage.reference.end_byte,
+            passage.held
         );
-        output.push_str(&passage.evidence.content);
-        if !passage.evidence.content.ends_with('\n') {
-            output.push('\n');
+        if passage.held {
+            let _ = writeln!(
+                output,
+                "Caller-held source revalidated; content omitted from this response."
+            );
+        } else {
+            output.push_str(&passage.evidence.content);
+            if !passage.evidence.content.ends_with('\n') {
+                output.push('\n');
+            }
         }
     }
     for verification in &result.verifications {

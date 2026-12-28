@@ -30,21 +30,35 @@ pub(super) fn build_result(
         ..
     } = state;
     let candidates = merge_contained_candidates(candidates);
-    let selected = select_candidates(&candidates, entries, request.limits);
+    let caller_held = candidates
+        .iter()
+        .enumerate()
+        .filter_map(|(index, candidate)| {
+            candidate_is_caller_held(request, root, candidate).then_some(index)
+        })
+        .collect::<HashSet<_>>();
+    let selected = select_candidates_with_held(&candidates, entries, request.limits, &caller_held);
     let mut passages = Vec::new();
     let mut selected_ids: Vec<(usize, String)> = Vec::new();
     let mut used_bytes = 0usize;
 
     for candidate_index in selected {
         let candidate = &candidates[candidate_index];
-        let bytes = candidate.evidence.content.len();
+        let held = caller_held.contains(&candidate_index);
+        let bytes = if held {
+            0
+        } else {
+            candidate.evidence.content.len()
+        };
         if passages.len() >= request.limits.passages
             || bytes > request.limits.retained_bytes.saturating_sub(used_bytes)
         {
             continue;
         }
         let id = format!("P{}", passages.len() + 1);
-        used_bytes = used_bytes.saturating_add(bytes);
+        if !held {
+            used_bytes = used_bytes.saturating_add(bytes);
+        }
         let Some((start_byte, end_byte)) = offsets(&candidate.evidence.range) else {
             gaps.push(RetrievalGap {
                 subject: None,
@@ -54,11 +68,16 @@ pub(super) fn build_result(
             continue;
         };
         selected_ids.push((candidate_index, id.clone()));
+        let mut evidence = candidate.evidence.clone();
+        if held {
+            evidence.content.clear();
+        }
         passages.push(RetrievalPassage {
             id,
             role: primary_role(candidate),
             form: candidate.form,
-            evidence: candidate.evidence.clone(),
+            held,
+            evidence,
             reference: RetrievalReference {
                 version: 1,
                 workspace: root.to_path_buf(),
@@ -299,6 +318,25 @@ fn reference_for(
     })
 }
 
+fn candidate_is_caller_held(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    candidate: &Candidate,
+) -> bool {
+    let Some((start_byte, end_byte)) = offsets(&candidate.evidence.range) else {
+        return false;
+    };
+    request.caller_held.iter().any(|reference| {
+        reference.version == 1
+            && reference.workspace == root
+            && reference.scope == request.scope
+            && reference.relative_path == candidate.evidence.relative_path
+            && reference.source_sha256 == candidate.evidence.source_sha256
+            && reference.start_byte == start_byte
+            && reference.end_byte == end_byte
+    })
+}
+
 fn link_kind(role: NeedRole) -> RetrievalLinkKind {
     match role {
         NeedRole::Focal | NeedRole::RelatedSupport => RetrievalLinkKind::RelatedSupportCandidate,
@@ -431,6 +469,15 @@ fn select_candidates(
     entries: &[NeedEntry],
     limits: RetrievalLimits,
 ) -> Vec<usize> {
+    select_candidates_with_held(candidates, entries, limits, &HashSet::new())
+}
+
+fn select_candidates_with_held(
+    candidates: &[Candidate],
+    entries: &[NeedEntry],
+    limits: RetrievalLimits,
+    caller_held: &HashSet<usize>,
+) -> Vec<usize> {
     let mut selected = Vec::new();
     let mut selected_roles = HashSet::new();
     let mut used_bytes = 0usize;
@@ -448,7 +495,11 @@ fn select_candidates(
             .enumerate()
             .find(|(_, candidate)| candidate.subject == subject && candidate.direct);
         if let Some((index, candidate)) = candidate {
-            let bytes = candidate.evidence.content.len();
+            let bytes = if caller_held.contains(&index) {
+                0
+            } else {
+                candidate.evidence.content.len()
+            };
             if selected.len() < limits.passages
                 && bytes <= limits.retained_bytes.saturating_sub(used_bytes)
             {
@@ -471,7 +522,11 @@ fn select_candidates(
                 if !acquisition_dependency_met(candidate, &selected, candidates) {
                     return None;
                 }
-                let bytes = candidate.evidence.content.len();
+                let bytes = if caller_held.contains(index) {
+                    0
+                } else {
+                    candidate.evidence.content.len()
+                };
                 if bytes > limits.retained_bytes.saturating_sub(used_bytes) {
                     return None;
                 }
@@ -784,6 +839,7 @@ mod tests {
             limits: RetrievalLimits::default(),
             routes: vec![crate::api::context::options::ContextRouteMode::Fts],
             refresh: None,
+            caller_held: Vec::new(),
             allow_remote: false,
         };
         let entries = vec![
@@ -901,6 +957,7 @@ mod tests {
             },
             routes: vec![crate::api::context::options::ContextRouteMode::Fts],
             refresh: None,
+            caller_held: Vec::new(),
             allow_remote: false,
         };
         let state = super::super::RequestState {

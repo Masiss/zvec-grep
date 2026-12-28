@@ -186,6 +186,7 @@ fn request(root: &Path, action: RetrievalAction) -> RetrievalRequest {
             crate::api::context::options::ContextRouteMode::Vector,
         ],
         refresh: Some(RefreshPolicy::Off),
+        caller_held: Vec::new(),
         // This suite's embedding server binds only to 127.0.0.1.
         allow_remote: true,
     }
@@ -534,20 +535,54 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         "verification does not redeliver source text"
     );
 
+    let follow_action = RetrievalAction::Follow {
+        reference: helper.reference.clone(),
+        need: need("What does CountActive return?"),
+    };
     let continued = engine
-        .retrieve(request(
-            root,
-            RetrievalAction::Follow {
-                reference: helper.reference.clone(),
-                need: need("What does CountActive return?"),
-            },
-        ))
+        .retrieve(request(root, follow_action.clone()))
         .await
         .expect("continue from a checked reference");
-    assert!(!continued.passages.is_empty());
+    let continued_reference = continued
+        .passages
+        .iter()
+        .find(|passage| passage.reference.relative_path == Path::new("src/TenantQuota.cs"))
+        .expect("ordinary continuation returns the checked source text");
+    assert!(!continued_reference.held);
+    assert!(!continued_reference.evidence.content.is_empty());
+
+    let continued_reference = continued_reference.reference.clone();
+    let mut held_follow_request = request(
+        root,
+        RetrievalAction::Follow {
+            reference: continued_reference.clone(),
+            need: need("What does CountActive return?"),
+        },
+    );
+    held_follow_request.limits.retained_bytes = 1;
+    held_follow_request
+        .caller_held
+        .push(continued_reference.clone());
+    let continued_held = engine
+        .retrieve(held_follow_request)
+        .await
+        .expect("reuse exact caller-held evidence after revalidation");
+    let held_reference = continued_held
+        .passages
+        .iter()
+        .find(|passage| passage.reference == continued_reference)
+        .expect("held source remains addressable in the continued context");
+    assert!(held_reference.held);
+    assert!(held_reference.evidence.content.is_empty());
+    assert!(continued_held.usage.retained_bytes <= 1);
+    assert!(
+        crate::presentation::retrieval::render(&continued_held)
+            .contains("Caller-held source revalidated; content omitted")
+    );
     assert_eq!(
-        continued.passages[0].reference.relative_path,
-        Path::new("src/TenantQuota.cs")
+        continued_held.usage.output_bytes,
+        crate::presentation::retrieval::render(&continued_held).len(),
+        "held labels must be included in canonical output accounting"
     );
 
     let markdown = engine
@@ -728,6 +763,27 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     assert_eq!(
         stale.verifications[0].status,
         RetrievalVerificationStatus::Stale
+    );
+    let mut stale_follow_request = request(
+        root,
+        RetrievalAction::Follow {
+            reference: helper.reference.clone(),
+            need: need("What does CountActive return?"),
+        },
+    );
+    stale_follow_request
+        .caller_held
+        .push(helper.reference.clone());
+    let stale_follow = engine
+        .retrieve(stale_follow_request)
+        .await
+        .expect("stale caller-held continuation is a typed result");
+    assert!(stale_follow.passages.iter().all(|passage| !passage.held));
+    assert!(
+        stale_follow
+            .gaps
+            .iter()
+            .any(|gap| gap.reason == crate::api::retrieval::RetrievalGapReason::StaleSource)
     );
 }
 

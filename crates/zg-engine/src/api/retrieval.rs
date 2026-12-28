@@ -36,6 +36,8 @@ pub(crate) struct RetrievalRequest {
     pub(crate) limits: RetrievalLimits,
     pub(crate) routes: Vec<ContextRouteMode>,
     pub(crate) refresh: Option<RefreshPolicy>,
+    /// Exact checked references whose content the caller still has available.
+    pub(crate) caller_held: Vec<RetrievalReference>,
     /// Request-scoped permission passed by the engine host; never encoded in a reference.
     pub(crate) allow_remote: bool,
 }
@@ -153,6 +155,15 @@ impl RetrievalRequest {
         }
         self.scope.validate()?;
         self.limits.validate()?;
+        if self.caller_held.len() > MAX_REFERENCES {
+            return Err(crate::EngineError::invalid_argument(format!(
+                "at most {MAX_REFERENCES} caller-held references are accepted"
+            )));
+        }
+        for reference in &self.caller_held {
+            reference.validate()?;
+            validate_reference_extent(reference, self.limits.intermediate_bytes)?;
+        }
         if self.routes.is_empty()
             || self.routes.len() > 2
             || self
@@ -218,6 +229,7 @@ impl RetrievalRequest {
         let mut bytes = self.root.as_os_str().as_encoded_bytes().len();
         bytes = bytes.saturating_add(scope_bytes(&self.scope));
         bytes = bytes.saturating_add(self.routes.len());
+        bytes = bytes.saturating_add(self.caller_held.iter().map(reference_bytes).sum::<usize>());
         match &self.action {
             RetrievalAction::Discover { need } => bytes.saturating_add(need_bytes(need)),
             RetrievalAction::Inspect { reference, .. } => {
@@ -405,6 +417,7 @@ pub(crate) struct RetrievalPassage {
     pub(crate) id: String,
     pub(crate) role: NeedRole,
     pub(crate) form: RetrievalForm,
+    pub(crate) held: bool,
     pub(crate) evidence: EvidenceItem,
     pub(crate) reference: RetrievalReference,
 }
@@ -547,6 +560,7 @@ mod tests {
             limits: RetrievalLimits::default(),
             routes: vec![ContextRouteMode::Fts],
             refresh: Some(RefreshPolicy::Off),
+            caller_held: Vec::new(),
             allow_remote: false,
         }
     }
@@ -584,6 +598,18 @@ mod tests {
         });
         scoped.scope.paths.push(PathBuf::from("src/../outside"));
         assert!(scoped.validate().is_err());
+    }
+
+    #[test]
+    fn caller_held_references_are_validated_and_bounded() {
+        let mut held = request(RetrievalAction::Discover {
+            need: need("continue from checked evidence"),
+        });
+        held.caller_held.push(reference());
+        assert!(held.validate().is_ok());
+
+        held.caller_held = vec![reference(); MAX_REFERENCES + 1];
+        assert!(held.validate().is_err());
     }
 
     #[test]
