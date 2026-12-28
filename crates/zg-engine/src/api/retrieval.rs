@@ -415,6 +415,48 @@ pub(crate) enum RetrievalForm {
     Expanded,
 }
 
+/// Describes why a source relationship was retained; it does not certify behavior.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum RetrievalLinkKind {
+    DefinitionCandidate,
+    QualificationContext,
+    RelatedSupportCandidate,
+    PotentialEffect,
+    AlternativeCandidate,
+}
+
+/// Records what supports the relationship without upgrading a cue to a binding.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum RetrievalLinkAuthority {
+    /// A checked source interval supplied a name or explicit document reference.
+    CheckedSourceCue,
+    /// Both intervals came from the same verified revision and one structurally contains the other.
+    SameRevisionContext,
+}
+
+/// Says whether the related target is present in this result or was omitted.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum RetrievalLinkDisposition {
+    Included,
+    CallerHeld,
+    Omitted,
+}
+
+/// Directed, scoped evidence relationship between an origin passage and a target locator.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RetrievalLink {
+    /// Selected origin passage ID.
+    pub(crate) from: String,
+    /// Selected target passage ID, or `None` when the checked target was omitted.
+    pub(crate) to: Option<String>,
+    /// Independently recheckable target locator, including for omitted targets.
+    pub(crate) target: RetrievalReference,
+    pub(crate) kind: RetrievalLinkKind,
+    pub(crate) authority: RetrievalLinkAuthority,
+    pub(crate) scope: RetrievalScope,
+    pub(crate) disposition: RetrievalLinkDisposition,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RetrievalGroup {
     pub(crate) id: String,
@@ -459,6 +501,7 @@ pub(crate) struct RetrievalUsage {
     pub(crate) intermediate_bytes: usize,
     pub(crate) retained_bytes: usize,
     pub(crate) output_bytes: usize,
+    pub(crate) elapsed_micros: u64,
     pub(crate) evidence: EvidenceUsage,
 }
 
@@ -485,6 +528,7 @@ pub(crate) struct RetrievalResult {
     pub(crate) stop: RetrievalStopReason,
     pub(crate) observations: Vec<RetrievalObservationSummary>,
     pub(crate) groups: Vec<RetrievalGroup>,
+    pub(crate) links: Vec<RetrievalLink>,
     pub(crate) passages: Vec<RetrievalPassage>,
     pub(crate) verifications: Vec<RetrievalVerification>,
     pub(crate) gaps: Vec<RetrievalGap>,

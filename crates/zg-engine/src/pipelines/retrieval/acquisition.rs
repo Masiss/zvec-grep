@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use super::CandidateOrigin;
 use crate::api::{
     evidence::EvidenceRequest,
     retrieval::{NeedRole, RetrievalNeed},
@@ -26,6 +27,7 @@ pub(super) struct AcquisitionProposal {
     pub(super) subject: usize,
     pub(super) role: NeedRole,
     pub(super) work: AcquisitionWork,
+    pub(super) origin: Option<CandidateOrigin>,
     pub(super) explicit: bool,
     pub(super) expected_gain: u8,
     pub(super) estimated_cost: u8,
@@ -290,6 +292,7 @@ mod tests {
             work: AcquisitionWork::Search {
                 query: format!("subject-{subject}"),
             },
+            origin: None,
             explicit: false,
             expected_gain: gain,
             estimated_cost: cost,

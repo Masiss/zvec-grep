@@ -199,6 +199,107 @@ fn need(text: &str) -> RetrievalNeed {
     }
 }
 
+async fn discovery_only_control(
+    engine: &ZvecGrep,
+    request: RetrievalRequest,
+) -> crate::api::retrieval::RetrievalResult {
+    request.validate().expect("valid discovery control request");
+    let RetrievalAction::Discover { need } = &request.action else {
+        panic!("discovery-only control needs a Discover action");
+    };
+    let root = request.root.canonicalize().expect("resolve fixture root");
+    let entries = super::interpret_need(need);
+    let focal = entries
+        .iter()
+        .find(|entry| entry.role == NeedRole::Focal)
+        .expect("a discovery need has a focal entry");
+    let query = super::query_for(need, focal.anchor.as_deref());
+    let options = super::context_options(
+        &root,
+        &query,
+        &request.scope,
+        request.limits.hits_per_action,
+        &request.routes,
+        request.refresh,
+        request.allow_remote,
+        None,
+    );
+    let context = engine
+        .context(options)
+        .await
+        .expect("run Core discovery control");
+    let mut reader = crate::api::evidence::EvidenceReader::with_limits(
+        &root,
+        request.limits.evidence_requests,
+        request.limits.source_files,
+        request.limits.source_bytes,
+    )
+    .expect("create request-local evidence reader");
+    let mut state = super::RequestState::default();
+    state.usage.actions = 1;
+    state.usage.queries = 1;
+    state
+        .observations
+        .push(super::observation_summary(&context, &query));
+    let items = if context.group_results.is_empty() {
+        context.items
+    } else {
+        context
+            .group_results
+            .into_iter()
+            .flat_map(|group| group.items)
+            .collect()
+    };
+    state.usage.candidates = items.len();
+    for item in items {
+        if !super::path_in_scope(&item.relative_path, &request.scope) {
+            continue;
+        }
+        let Some(evidence_request) = super::context_item_request(&root, &item) else {
+            continue;
+        };
+        match reader.read(&evidence_request) {
+            Ok(evidence) if evidence.content == item.content => {
+                let roles = super::roles_for_checked_evidence(
+                    &entries,
+                    focal.subject,
+                    NeedRole::Focal,
+                    &evidence.content,
+                );
+                super::retain_candidate(
+                    &request,
+                    &mut state,
+                    super::Candidate {
+                        subject: focal.subject,
+                        roles,
+                        cues: super::expansion_cues(&evidence.relative_path, &evidence.content),
+                        origins: Vec::new(),
+                        evidence,
+                        direct: true,
+                        form: if super::offsets(&item.range) == super::offsets(&item.content_range)
+                        {
+                            crate::api::retrieval::RetrievalForm::Expanded
+                        } else {
+                            crate::api::retrieval::RetrievalForm::Compact
+                        },
+                        order: 0,
+                        unit_range: Some(item.range),
+                    },
+                );
+            }
+            Ok(_) => state.gaps.push(super::map_evidence_gap(
+                Some(&query),
+                crate::api::evidence::EvidenceGapCode::StaleCoordinates,
+            )),
+            Err(gap) => state
+                .gaps
+                .push(super::map_evidence_gap(Some(&query), gap.code)),
+        }
+    }
+    state.usage.evidence = reader.usage();
+    super::context::build_result(&request, &root, &entries, state)
+}
+
 #[tokio::test]
 async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation() {
     let workspace = tempfile::tempdir().expect("temporary workspace");
@@ -267,6 +368,21 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     )
     .expect("write audit effect target");
     fs::write(
+        root.join("src/ArchiveGate.cs"),
+        concat!(
+            "namespace Vault;\n",
+            "public class ArchiveGate\n",
+            "{\n",
+            "    public bool CanArchive(bool legalHold)\n",
+            "    {\n",
+            "        if (legalHold) return false;\n",
+            "        return true;\n",
+            "    }\n",
+            "}\n",
+        ),
+    )
+    .expect("write no-helper code fixture");
+    fs::write(
         root.join("docs/release.md"),
         concat!(
             "# Current release procedure\n",
@@ -305,14 +421,45 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
             need: csharp_need.clone(),
         },
     );
-    discovery_control.limits.actions = 1;
     discovery_control.limits.hits_per_action = 1;
-    let direct_only = engine
-        .retrieve(discovery_control)
-        .await
-        .expect("run equal-budget direct discovery control");
+    let direct_only = discovery_only_control(&engine, discovery_control).await;
     assert!(
         direct_only
+            .passages
+            .iter()
+            .all(|passage| passage.evidence.relative_path != Path::new("src/TenantQuota.cs"))
+    );
+
+    let current_csharp = engine
+        .context(crate::api::context::ContextOptions {
+            query: Some(csharp_need.original.clone()),
+            root: Some(root.to_path_buf()),
+            limit: Some(1),
+            auto_update: false,
+            refresh: Some(RefreshPolicy::Off),
+            allow_remote: true,
+            ..crate::api::context::ContextOptions::default()
+        })
+        .await
+        .expect("run current discovery for the C# condition task");
+    assert!(
+        current_csharp
+            .items
+            .iter()
+            .all(|item| item.relative_path != Path::new("src/TenantQuota.cs"))
+    );
+
+    let mut lexical_csharp_request = request(
+        root,
+        RetrievalAction::Discover {
+            need: csharp_need.clone(),
+        },
+    );
+    lexical_csharp_request.limits.hits_per_action = 1;
+    lexical_csharp_request.routes = vec![crate::api::context::options::ContextRouteMode::Fts];
+    let lexical_csharp = discovery_only_control(&engine, lexical_csharp_request).await;
+    assert!(
+        lexical_csharp
             .passages
             .iter()
             .all(|passage| passage.evidence.relative_path != Path::new("src/TenantQuota.cs"))
@@ -342,6 +489,12 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
             .content
             .contains("if (OrganizationPaused(organizationId))")
     );
+    assert!(csharp.links.iter().any(|link| {
+        link.to.as_deref() == Some(helper.id.as_str())
+            && link.kind == crate::api::retrieval::RetrievalLinkKind::RelatedSupportCandidate
+            && link.authority == crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue
+            && link.disposition == crate::api::retrieval::RetrievalLinkDisposition::Included
+    }));
     assert!(
         csharp.usage.queries >= 2,
         "acquisition must issue a follow-up query"
@@ -355,6 +508,7 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     );
     assert!(csharp.usage.retained_bytes <= 12 * 1024);
     assert!(csharp.usage.output_bytes <= 32 * 1024);
+    assert!(csharp.usage.elapsed_micros > 0);
     assert_eq!(
         csharp.usage.output_bytes,
         crate::presentation::retrieval::render(&csharp).len(),
@@ -374,6 +528,7 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         verified.verifications[0].status,
         RetrievalVerificationStatus::Verified
     );
+    assert!(verified.usage.elapsed_micros > 0);
     assert!(
         verified.passages.is_empty(),
         "verification does not redeliver source text"
@@ -456,20 +611,55 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     );
 
     let effect_need = need("What does Apply write when a reservation changes?");
+    let current_discovery = engine
+        .context(crate::api::context::ContextOptions {
+            query: Some(effect_need.original.clone()),
+            root: Some(root.to_path_buf()),
+            limit: Some(1),
+            auto_update: false,
+            refresh: Some(RefreshPolicy::Off),
+            allow_remote: true,
+            ..crate::api::context::ContextOptions::default()
+        })
+        .await
+        .expect("run the current discovery control");
+    assert!(
+        current_discovery
+            .items
+            .iter()
+            .all(|item| item.relative_path != Path::new("src/AuditLog.cs"))
+    );
+    let current_discovery_bytes = serde_json::to_vec(&current_discovery)
+        .expect("serialize current discovery control")
+        .len();
+    assert!(current_discovery_bytes <= 32 * 1024);
+
     let mut direct_effect_request = request(
         root,
         RetrievalAction::Discover {
             need: effect_need.clone(),
         },
     );
-    direct_effect_request.limits.actions = 1;
     direct_effect_request.limits.hits_per_action = 1;
-    let direct_effect = engine
-        .retrieve(direct_effect_request)
-        .await
-        .expect("run direct-only effect control");
+    let direct_effect = discovery_only_control(&engine, direct_effect_request).await;
     assert!(
         direct_effect
+            .passages
+            .iter()
+            .all(|passage| passage.evidence.relative_path != Path::new("src/AuditLog.cs"))
+    );
+
+    let mut lexical_effect_request = request(
+        root,
+        RetrievalAction::Discover {
+            need: effect_need.clone(),
+        },
+    );
+    lexical_effect_request.limits.hits_per_action = 1;
+    lexical_effect_request.routes = vec![crate::api::context::options::ContextRouteMode::Fts];
+    let lexical_effect = discovery_only_control(&engine, lexical_effect_request).await;
+    assert!(
+        lexical_effect
             .passages
             .iter()
             .all(|passage| passage.evidence.relative_path != Path::new("src/AuditLog.cs"))
@@ -495,6 +685,30 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
             .iter()
             .any(|group| { !group.focal.is_empty() && group.required.contains(&audit.id) })
     );
+    assert!(adaptive_effect.links.iter().any(|link| {
+        link.to.as_deref() == Some(audit.id.as_str())
+            && link.kind == crate::api::retrieval::RetrievalLinkKind::PotentialEffect
+            && link.authority == crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue
+            && link.disposition == crate::api::retrieval::RetrievalLinkDisposition::Included
+    }));
+
+    let no_helper = engine
+        .retrieve(request(
+            root,
+            RetrievalAction::Discover {
+                need: need("When does CanArchive return false?"),
+            },
+        ))
+        .await
+        .expect("retrieve a local condition without helper expansion");
+    assert!(no_helper.passages.iter().any(|passage| {
+        passage.evidence.relative_path == Path::new("src/ArchiveGate.cs")
+            && passage
+                .evidence
+                .content
+                .contains("if (legalHold) return false;")
+    }));
+    assert_eq!(no_helper.usage.queries, 1, "stop without a needless probe");
 
     fs::write(
         root.join("src/TenantQuota.cs"),
@@ -616,6 +830,7 @@ fn intermediate_evidence_budget_is_cumulative_across_candidates() {
         subject: 0,
         roles: vec![NeedRole::Focal],
         cues: super::expansion_cues(Path::new(path), content),
+        origins: Vec::new(),
         evidence: crate::api::evidence::EvidenceItem {
             project: "/workspace".into(),
             relative_path: path.into(),

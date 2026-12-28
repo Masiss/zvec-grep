@@ -14,9 +14,9 @@ use crate::api::context::{
 use crate::api::evidence::{EvidenceItem, EvidenceReader, EvidenceRequest};
 use crate::api::retrieval::{
     NeedRole, RetrievalAction, RetrievalExtent, RetrievalForm, RetrievalGap, RetrievalGapReason,
-    RetrievalGroup, RetrievalNeed, RetrievalObservationSummary, RetrievalRequest, RetrievalResult,
-    RetrievalStatus, RetrievalStopReason, RetrievalUsage, RetrievalVerification,
-    RetrievalVerificationStatus,
+    RetrievalGroup, RetrievalLinkAuthority, RetrievalNeed, RetrievalObservationSummary,
+    RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason, RetrievalUsage,
+    RetrievalVerification, RetrievalVerificationStatus,
 };
 use crate::service::EngineService;
 
@@ -37,6 +37,36 @@ pub(super) struct Candidate {
     pub(super) order: usize,
     pub(super) unit_range: Option<ContentRange>,
     pub(super) cues: Vec<String>,
+    pub(super) origins: Vec<CandidateOrigin>,
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(super) struct CandidateKey {
+    pub(super) subject: usize,
+    pub(super) relative_path: PathBuf,
+    pub(super) source_sha256: String,
+    pub(super) start_byte: usize,
+    pub(super) end_byte: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct CandidateOrigin {
+    pub(super) key: CandidateKey,
+    pub(super) role: NeedRole,
+    pub(super) authority: RetrievalLinkAuthority,
+}
+
+impl Candidate {
+    fn key(&self) -> Option<CandidateKey> {
+        let (start_byte, end_byte) = offsets(&self.evidence.range)?;
+        Some(CandidateKey {
+            subject: self.subject,
+            relative_path: self.evidence.relative_path.clone(),
+            source_sha256: self.evidence.source_sha256.clone(),
+            start_byte,
+            end_byte,
+        })
+    }
 }
 
 #[derive(Default)]
@@ -59,6 +89,7 @@ pub(crate) async fn run(
     service: &EngineService,
     request: RetrievalRequest,
 ) -> crate::EngineResult<RetrievalResult> {
+    let started = std::time::Instant::now();
     request.validate()?;
     let root = request
         .root
@@ -102,6 +133,7 @@ pub(crate) async fn run(
                             subject: 0,
                             roles: vec![NeedRole::Focal],
                             cues: expansion_cues(&evidence.relative_path, &evidence.content),
+                            origins: Vec::new(),
                             evidence,
                             direct: true,
                             form: RetrievalForm::Compact,
@@ -149,14 +181,17 @@ pub(crate) async fn run(
             references,
             asserted_material,
         } => {
-            return Ok(verify_references(
+            let mut result = verify_references(
                 &request,
                 &root,
                 references,
                 asserted_material,
                 &mut reader,
                 state,
-            ));
+            );
+            result.usage.elapsed_micros =
+                u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+            return Ok(result);
         }
     }
 
@@ -172,9 +207,13 @@ pub(crate) async fn run(
             priority: 100,
         }],
     };
-    Ok(context::build_result(&request, &root, &entries, state))
+    let mut result = context::build_result(&request, &root, &entries, state);
+    result.usage.elapsed_micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+    Ok(result)
 }
 
+// Keep the request-wide fairness, dispatch, and budget loop linear in one place.
+#[allow(clippy::too_many_lines)]
 async fn run_discovery(
     service: &EngineService,
     request: &RetrievalRequest,
@@ -204,6 +243,7 @@ async fn run_discovery(
                 &query,
                 entry.subject,
                 NeedRole::Focal,
+                None,
                 true,
                 reader,
                 state,
@@ -223,6 +263,7 @@ async fn run_discovery(
             break;
         };
         state.last_subject = Some(proposal.subject);
+        let origin = proposal.origin;
         match proposal.work {
             AcquisitionWork::Read(evidence_request) => {
                 state.usage.actions = state.usage.actions.saturating_add(1);
@@ -230,13 +271,25 @@ async fn run_discovery(
                 state.seen_evidence.insert(key);
                 match reader.read(&evidence_request) {
                     Ok(evidence) => {
+                        let roles = roles_for_checked_evidence(
+                            &entries,
+                            proposal.subject,
+                            proposal.role,
+                            &evidence.content,
+                        );
+                        let roles =
+                            roles_distinct_from_focal(proposal.subject, &evidence, roles, state);
+                        if roles.is_empty() {
+                            continue;
+                        }
                         if !retain_candidate(
                             request,
                             state,
                             Candidate {
                                 subject: proposal.subject,
-                                roles: vec![proposal.role],
+                                roles: roles.clone(),
                                 cues: expansion_cues(&evidence.relative_path, &evidence.content),
+                                origins: adjusted_origins(origin.clone(), &roles),
                                 evidence,
                                 direct: false,
                                 form: RetrievalForm::Expanded,
@@ -271,6 +324,7 @@ async fn run_discovery(
                     &query,
                     proposal.subject,
                     proposal.role,
+                    origin,
                     false,
                     reader,
                     state,
@@ -282,6 +336,8 @@ async fn run_discovery(
     Ok(())
 }
 
+// Structural and source-derived proposals share one deterministic bounded queue.
+#[allow(clippy::too_many_lines)]
 fn proposals_for(
     need: &RetrievalNeed,
     entries: &[NeedEntry],
@@ -319,6 +375,11 @@ fn proposals_for(
                     subject: candidate.subject,
                     role,
                     work: AcquisitionWork::Read(request),
+                    origin: candidate.key().map(|key| CandidateOrigin {
+                        key,
+                        role,
+                        authority: RetrievalLinkAuthority::SameRevisionContext,
+                    }),
                     explicit: entries.iter().any(|entry| {
                         entry.subject == candidate.subject
                             && entry.role == role
@@ -368,6 +429,11 @@ fn proposals_for(
                 work: AcquisitionWork::Search {
                     query: identifier.clone(),
                 },
+                origin: candidate.key().map(|key| CandidateOrigin {
+                    key,
+                    role,
+                    authority: RetrievalLinkAuthority::CheckedSourceCue,
+                }),
                 explicit: entries.iter().any(|entry| {
                     entry.subject == candidate.subject && entry.role == role && entry.priority > 80
                 }),
@@ -398,6 +464,7 @@ async fn search_and_acquire(
     query: &str,
     subject: usize,
     role: NeedRole,
+    origin: Option<CandidateOrigin>,
     direct: bool,
     reader: &mut EvidenceReader,
     state: &mut RequestState,
@@ -471,6 +538,7 @@ async fn search_and_acquire(
                     if roles.is_empty() {
                         continue;
                     }
+                    let origins = adjusted_origins(origin.clone(), &roles);
                     if !retain_candidate(
                         request,
                         state,
@@ -478,6 +546,7 @@ async fn search_and_acquire(
                             subject,
                             roles,
                             cues: expansion_cues(&evidence.relative_path, &evidence.content),
+                            origins,
                             evidence,
                             direct,
                             form: if offsets(&item.range) == offsets(&item.content_range) {
@@ -519,6 +588,7 @@ async fn search_and_acquire(
             if roles.is_empty() {
                 continue;
             }
+            let origins = adjusted_origins(origin.clone(), &roles);
             if !retain_candidate(
                 request,
                 state,
@@ -526,6 +596,7 @@ async fn search_and_acquire(
                     subject,
                     roles,
                     cues,
+                    origins,
                     evidence,
                     direct,
                     form: if offsets(&item.range) == offsets(&item.content_range) {
@@ -575,6 +646,20 @@ fn roles_for_checked_evidence(
         roles.push(NeedRole::Alternative);
     }
     roles
+}
+
+fn adjusted_origins(origin: Option<CandidateOrigin>, roles: &[NeedRole]) -> Vec<CandidateOrigin> {
+    origin
+        .map(|mut origin| {
+            if !roles.contains(&origin.role)
+                && let Some(role) = roles.iter().copied().find(|role| *role != NeedRole::Focal)
+            {
+                origin.role = role;
+            }
+            origin
+        })
+        .into_iter()
+        .collect()
 }
 
 fn roles_distinct_from_focal(
@@ -866,6 +951,11 @@ fn add_candidate(state: &mut RequestState, candidate: Candidate) {
                 existing.roles.push(role);
             }
         }
+        for origin in candidate.origins {
+            if !existing.origins.contains(&origin) {
+                existing.origins.push(origin);
+            }
+        }
         existing.direct |= candidate.direct;
         if existing.unit_range.is_none() {
             existing.unit_range = candidate.unit_range;
@@ -1103,6 +1193,13 @@ async fn inspect_reference(
         }
     };
     state.usage.actions = 1;
+    let exact_key = offsets(&exact.range).map(|(start_byte, end_byte)| CandidateKey {
+        subject: 0,
+        relative_path: exact.relative_path.clone(),
+        source_sha256: exact.source_sha256.clone(),
+        start_byte,
+        end_byte,
+    });
     if !retain_candidate(
         request,
         state,
@@ -1110,6 +1207,7 @@ async fn inspect_reference(
             subject: 0,
             roles: vec![NeedRole::Focal],
             cues: expansion_cues(&exact.relative_path, &exact.content),
+            origins: Vec::new(),
             evidence: exact.clone(),
             direct: true,
             form: RetrievalForm::Compact,
@@ -1171,6 +1269,15 @@ async fn inspect_reference(
                         subject: 0,
                         roles: vec![NeedRole::RelatedSupport],
                         cues: expansion_cues(&evidence.relative_path, &evidence.content),
+                        origins: exact_key
+                            .clone()
+                            .map(|key| CandidateOrigin {
+                                key,
+                                role: NeedRole::RelatedSupport,
+                                authority: RetrievalLinkAuthority::SameRevisionContext,
+                            })
+                            .into_iter()
+                            .collect(),
                         evidence,
                         direct: false,
                         form: RetrievalForm::Expanded,
@@ -1313,6 +1420,7 @@ fn verify_references(
         stop: RetrievalStopReason::NoUsefulAction,
         observations: Vec::new(),
         groups: Vec::<RetrievalGroup>::new(),
+        links: Vec::new(),
         passages: Vec::new(),
         verifications: state.verifications,
         gaps: state.gaps,

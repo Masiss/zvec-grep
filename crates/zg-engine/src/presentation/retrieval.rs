@@ -56,6 +56,31 @@ pub(crate) fn render(result: &RetrievalResult) -> String {
             group.alternatives.join(",")
         );
     }
+    for link in &result.links {
+        let _ = writeln!(
+            output,
+            "link {} -> {} kind={:?} authority={:?} disposition={:?} scope={} target={}#sha256:{}:{}-{}",
+            link.from,
+            link.to.as_deref().unwrap_or("omitted"),
+            link.kind,
+            link.authority,
+            link.disposition,
+            if link.scope.paths.is_empty() {
+                "workspace root".to_owned()
+            } else {
+                link.scope
+                    .paths
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            },
+            link.target.relative_path.display(),
+            link.target.source_sha256,
+            link.target.start_byte,
+            link.target.end_byte
+        );
+    }
     for passage in &result.passages {
         let range = match &passage.evidence.range {
             crate::api::context::result::ContentRange::Text {
@@ -152,6 +177,23 @@ mod tests {
                 required: vec!["P2".into()],
                 alternatives: Vec::new(),
             }],
+            links: vec![crate::api::retrieval::RetrievalLink {
+                from: "P1".into(),
+                to: Some("P2".into()),
+                target: crate::api::retrieval::RetrievalReference {
+                    version: 1,
+                    workspace: "/workspace".into(),
+                    scope: crate::api::retrieval::RetrievalScope::default(),
+                    relative_path: "src/target.cs".into(),
+                    source_sha256: "a".repeat(64),
+                    start_byte: 10,
+                    end_byte: 20,
+                },
+                kind: crate::api::retrieval::RetrievalLinkKind::PotentialEffect,
+                authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+                scope: crate::api::retrieval::RetrievalScope::default(),
+                disposition: crate::api::retrieval::RetrievalLinkDisposition::Included,
+            }],
             passages: Vec::new(),
             verifications: Vec::new(),
             gaps: vec![crate::api::retrieval::RetrievalGap {
@@ -164,6 +206,8 @@ mod tests {
         let rendered = render(&result);
         assert!(rendered.contains("RAG Partial"));
         assert!(rendered.contains("required=[P2]"));
+        assert!(rendered.contains("link P1 -> P2 kind=PotentialEffect"));
+        assert!(rendered.contains("authority=CheckedSourceCue"));
         assert!(rendered.contains("OmittedSupport"));
     }
 }

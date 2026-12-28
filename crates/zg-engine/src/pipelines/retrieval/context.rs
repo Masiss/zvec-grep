@@ -3,11 +3,14 @@
 use std::collections::HashSet;
 
 use crate::api::retrieval::{
-    NeedRole, RetrievalGap, RetrievalGapReason, RetrievalGroup, RetrievalLimits, RetrievalPassage,
-    RetrievalReference, RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason,
+    NeedRole, RetrievalGap, RetrievalGapReason, RetrievalGroup, RetrievalLimits, RetrievalLink,
+    RetrievalLinkDisposition, RetrievalLinkKind, RetrievalPassage, RetrievalReference,
+    RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason,
 };
 
 use super::{Candidate, acquisition::NeedEntry};
+
+const MAX_RESULT_LINKS: usize = 64;
 
 // Selection, omission accounting, and status are intentionally finalized together.
 #[allow(clippy::too_many_lines)]
@@ -129,6 +132,15 @@ pub(super) fn build_result(
         }
     }
 
+    let (links, links_truncated) = build_links(root, &request.scope, &candidates, &selected_ids);
+    if links_truncated {
+        gaps.push(RetrievalGap {
+            subject: request.action.need_text().map(str::to_owned),
+            reason: RetrievalGapReason::OmittedSupport,
+            detail: "relationship records exceeded the bounded link allowance".into(),
+        });
+    }
+
     let alternative_subjects = entries
         .iter()
         .filter(|entry| entry.role == NeedRole::Alternative)
@@ -185,6 +197,7 @@ pub(super) fn build_result(
         stop: stop.unwrap_or(RetrievalStopReason::NoUsefulAction),
         observations,
         groups,
+        links,
         passages,
         verifications,
         gaps,
@@ -192,6 +205,108 @@ pub(super) fn build_result(
     };
     enforce_output_budget(&mut result, request.limits.output_bytes);
     result
+}
+
+fn build_links(
+    root: &std::path::Path,
+    scope: &crate::api::retrieval::RetrievalScope,
+    candidates: &[Candidate],
+    selected_ids: &[(usize, String)],
+) -> (Vec<RetrievalLink>, bool) {
+    let mut links = Vec::new();
+    let mut truncated = false;
+    for (target_index, target_candidate) in candidates.iter().enumerate() {
+        if target_candidate.origins.is_empty() {
+            continue;
+        }
+        let Some(target) = reference_for(root, scope, &target_candidate.evidence) else {
+            continue;
+        };
+        let target_id = selected_ids
+            .iter()
+            .find(|(candidate_index, _)| *candidate_index == target_index)
+            .map(|(_, id)| id.clone());
+        for origin in &target_candidate.origins {
+            let Some(from) = selected_ids.iter().find_map(|(candidate_index, id)| {
+                candidate_covers_origin(&candidates[*candidate_index], &origin.key)
+                    .then(|| id.clone())
+            }) else {
+                continue;
+            };
+            if target_id.as_ref() == Some(&from) {
+                continue;
+            }
+            if links.len() >= MAX_RESULT_LINKS {
+                truncated = true;
+                continue;
+            }
+            links.push(RetrievalLink {
+                from,
+                to: target_id.clone(),
+                target: target.clone(),
+                kind: link_kind(origin.role),
+                authority: origin.authority,
+                scope: scope.clone(),
+                disposition: if target_id.is_some() {
+                    RetrievalLinkDisposition::Included
+                } else {
+                    RetrievalLinkDisposition::Omitted
+                },
+            });
+        }
+    }
+    (links, truncated)
+}
+
+fn candidate_covers_origin(candidate: &Candidate, origin: &super::CandidateKey) -> bool {
+    if candidate.subject != origin.subject
+        || candidate.evidence.relative_path != origin.relative_path
+        || candidate.evidence.source_sha256 != origin.source_sha256
+    {
+        return false;
+    }
+    offsets(&candidate.evidence.range)
+        .is_some_and(|(start, end)| start <= origin.start_byte && end >= origin.end_byte)
+}
+
+fn acquisition_dependency_met(
+    candidate: &Candidate,
+    selected: &[usize],
+    candidates: &[Candidate],
+) -> bool {
+    candidate.origins.is_empty()
+        || candidate.origins.iter().any(|origin| {
+            selected
+                .iter()
+                .any(|index| candidate_covers_origin(&candidates[*index], &origin.key))
+        })
+}
+
+fn reference_for(
+    root: &std::path::Path,
+    scope: &crate::api::retrieval::RetrievalScope,
+    evidence: &crate::api::evidence::EvidenceItem,
+) -> Option<RetrievalReference> {
+    let (start_byte, end_byte) = offsets(&evidence.range)?;
+    Some(RetrievalReference {
+        version: 1,
+        workspace: root.to_path_buf(),
+        scope: scope.clone(),
+        relative_path: evidence.relative_path.clone(),
+        source_sha256: evidence.source_sha256.clone(),
+        start_byte,
+        end_byte,
+    })
+}
+
+fn link_kind(role: NeedRole) -> RetrievalLinkKind {
+    match role {
+        NeedRole::Focal | NeedRole::RelatedSupport => RetrievalLinkKind::RelatedSupportCandidate,
+        NeedRole::Definition => RetrievalLinkKind::DefinitionCandidate,
+        NeedRole::Qualification => RetrievalLinkKind::QualificationContext,
+        NeedRole::Effect => RetrievalLinkKind::PotentialEffect,
+        NeedRole::Alternative => RetrievalLinkKind::AlternativeCandidate,
+    }
 }
 
 pub(super) fn enforce_output_budget(result: &mut RetrievalResult, max_bytes: usize) {
@@ -206,6 +321,20 @@ pub(super) fn enforce_output_budget(result: &mut RetrievalResult, max_bytes: usi
             return;
         }
 
+        if result.links.pop().is_some() {
+            if !result.gaps.iter().any(|gap| {
+                gap.reason == RetrievalGapReason::OmittedSupport
+                    && gap.detail == "a relationship record did not fit the result envelope"
+            }) {
+                result.gaps.push(RetrievalGap {
+                    subject: None,
+                    reason: RetrievalGapReason::OmittedSupport,
+                    detail: "a relationship record did not fit the result envelope".into(),
+                });
+            }
+            continue;
+        }
+
         if let Some(removed) = result.passages.pop() {
             let id = removed.id;
             let required = result
@@ -217,6 +346,32 @@ pub(super) fn enforce_output_budget(result: &mut RetrievalResult, max_bytes: usi
                 group.supporting.retain(|passage| passage != &id);
                 group.required.retain(|passage| passage != &id);
                 group.alternatives.retain(|passage| passage != &id);
+            }
+            let mut removed_origin_link = false;
+            result.links.retain_mut(|link| {
+                if link.from == id {
+                    removed_origin_link = true;
+                    false
+                } else {
+                    if link.to.as_deref() == Some(&id) {
+                        link.to = None;
+                        link.disposition = RetrievalLinkDisposition::Omitted;
+                    }
+                    true
+                }
+            });
+            if removed_origin_link
+                && !result.gaps.iter().any(|gap| {
+                    gap.reason == RetrievalGapReason::OmittedSupport
+                        && gap.detail
+                            == "a relationship lost its visible origin at the result boundary"
+                })
+            {
+                result.gaps.push(RetrievalGap {
+                    subject: None,
+                    reason: RetrievalGapReason::OmittedSupport,
+                    detail: "a relationship lost its visible origin at the result boundary".into(),
+                });
             }
             if required
                 && !result
@@ -244,6 +399,7 @@ pub(super) fn enforce_output_budget(result: &mut RetrievalResult, max_bytes: usi
         }
 
         result.groups.clear();
+        result.links.clear();
         result.observations.clear();
         result.verifications.clear();
         result.gaps = vec![RetrievalGap {
@@ -312,6 +468,9 @@ fn select_candidates(
             .enumerate()
             .filter_map(|(position, index)| {
                 let candidate = &candidates[*index];
+                if !acquisition_dependency_met(candidate, &selected, candidates) {
+                    return None;
+                }
                 let bytes = candidate.evidence.content.len();
                 if bytes > limits.retained_bytes.saturating_sub(used_bytes) {
                     return None;
@@ -408,6 +567,11 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
                     item.roles.push(role);
                 }
             }
+            for origin in candidate.origins {
+                if !item.origins.contains(&origin) {
+                    item.origins.push(origin);
+                }
+            }
             item.direct |= candidate.direct;
             item.order = item.order.min(candidate.order);
             continue;
@@ -425,6 +589,11 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
             for role in &old.roles {
                 if !expanded.roles.contains(role) {
                     expanded.roles.push(*role);
+                }
+            }
+            for origin in &old.origins {
+                if !expanded.origins.contains(origin) {
+                    expanded.origins.push(origin.clone());
                 }
             }
             expanded.direct |= old.direct;
@@ -660,6 +829,99 @@ mod tests {
     }
 
     #[test]
+    fn derived_support_is_not_selected_without_its_origin() {
+        let mut target = test_candidate(0, NeedRole::RelatedSupport, "target", false, 1);
+        target.origins.push(super::super::CandidateOrigin {
+            key: super::super::CandidateKey {
+                subject: 0,
+                relative_path: "origin.cs".into(),
+                source_sha256: "a".repeat(64),
+                start_byte: 0,
+                end_byte: 6,
+            },
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+            },
+        ];
+        assert!(select_candidates(&[target], &entries, RetrievalLimits::default()).is_empty());
+    }
+
+    #[test]
+    fn omitted_derived_support_keeps_a_directional_link_and_target_reference() {
+        let source = test_candidate(0, NeedRole::Focal, "f", true, 0);
+        let source_key = source.key().expect("source byte identity");
+        let mut target = test_candidate(0, NeedRole::RelatedSupport, "target details", false, 1);
+        target.origins.push(super::super::CandidateOrigin {
+            key: source_key,
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+            },
+        ];
+        let request = RetrievalRequest {
+            root: "/workspace".into(),
+            scope: crate::api::retrieval::RetrievalScope::default(),
+            action: crate::api::retrieval::RetrievalAction::Discover {
+                need: crate::api::retrieval::RetrievalNeed {
+                    original: "how does the source connect?".into(),
+                    anchors: Vec::new(),
+                    emphasis: Vec::new(),
+                },
+            },
+            limits: RetrievalLimits {
+                passages: 2,
+                retained_bytes: 1,
+                output_bytes: 2048,
+                ..RetrievalLimits::default()
+            },
+            routes: vec![crate::api::context::options::ContextRouteMode::Fts],
+            refresh: None,
+            allow_remote: false,
+        };
+        let state = super::super::RequestState {
+            candidates: vec![source, target],
+            ..super::super::RequestState::default()
+        };
+        let result = build_result(&request, &request.root, &entries, state);
+        assert_eq!(result.links.len(), 1);
+        assert_eq!(result.links[0].from, "P1");
+        assert!(result.links[0].to.is_none());
+        assert_eq!(
+            result.links[0].disposition,
+            crate::api::retrieval::RetrievalLinkDisposition::Omitted
+        );
+        assert_eq!(
+            result.links[0].target.relative_path,
+            std::path::Path::new("1.cs")
+        );
+    }
+
+    #[test]
     fn context_merges_contained_focal_evidence_into_expanded_source_without_duplicate_text() {
         let mut owner = test_candidate(0, NeedRole::Qualification, "whole owner", false, 1);
         owner.form = RetrievalForm::Expanded;
@@ -702,6 +964,7 @@ mod tests {
             subject,
             roles: vec![role],
             cues: Vec::new(),
+            origins: Vec::new(),
             evidence: EvidenceItem {
                 project: "workspace".into(),
                 relative_path: format!("{order}.cs").into(),
