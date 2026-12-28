@@ -1,41 +1,67 @@
 # RAG public integration and dogfooding proposal
 
-**Status: interface decisions approved; implementation and dogfood preparation in progress.**
+**Status: public integration is implemented and Linux runtime-verified against an isolated native SDK. This remains an internal integration checkpoint, not public deployment or product acceptance.**
 On 2026-12-28 the owner approved the additive typed Rust API shape in this
 proposal, stateless untrusted references with per-use reauthorization, and an
 opt-in/default-off MCP tool. The resident path may repeat `Wait` temporarily;
-the duplicated work must remain visible in accounting. No installed runtime has
-been changed. The M1 checkpoint is `f0f3aa05`; the current public integration
-checkpoint is `9a382ea7` on `work/rag-intelligence`. This proposal does not
-replace the accepted
-[Architecture Proposal](RAG-ARCHITECTURE-PROPOSAL.md) or
-[Technical Specification](RAG-TECHNICAL-SPEC.md). Those remain the behavior
-authorities. This document records the surface decisions and the tests needed to
-make that behavior usable through Rust and MCP.
+the duplicated work remains visible in accounting. The runtime implementation
+receipt is `b562d017` and the indexed direct/resident parity receipt is `5f8df2c3`
+on `work/rag-intelligence`; the accepted M1
+checkpoint is `f0f3aa05`, and the public-surface implementation checkpoint is
+`9a382ea7`. No installed runtime or active index has been changed. The
+[Architecture Proposal](RAG-ARCHITECTURE-PROPOSAL.md) and
+[Technical Specification](RAG-TECHNICAL-SPEC.md) remain behavior authorities.
+This document records integration evidence and the M2 diagnostic plan.
 
 ## 1. Implementation review against the Technical Specification
 
 | Contract area | Current implementation | Gap or evidence still needed |
 |---|---|---|
-| Shared retrieval engine | `ZvecGrep::retrieve` is a public typed method backed by the existing retrieval pipeline. Direct MCP and the resident `IndexOperationProvider` delegate to that method; adapters do not retrieve or select evidence. | Compile-only integration passes. Runtime parity fixtures are present but cannot yet run because the local native library is missing eight symbols used by the Rust wrappers. |
-| Request actions and references | Discover, Inspect, Follow and Verify are public typed actions with bounded validation. Serialized references are untrusted locators. Each use checks the requested workspace, current scope and scan eligibility, then the shared evidence reader verifies the whole source and exact range. | Runtime tests for source exclusion, stale references and resident parity are compile-checked only. Non-UTF-8 reference paths fail closed as unsupported. |
-| Acquisition and context | Adaptive acquisition, selected-origin links, request-local source reuse, caller-held continuation, marginal context selection and explicit gaps are present. Direct focal witnesses are reserved during selection; deterministic cases cover C#, Markdown, controls and no-benefit stopping. | The scheduler currently rotates across subjects and uses a fixed gain/cost heuristic. It does not implement the full §4 per-entry turn ledger, componentwise reservations, follow-on fit check or direct-check protection veto. Existing fixtures prove basic rotation/stop behavior, not those full scheduling invariants. M1 receipts are deterministic development evidence, not independent real-workload or broad-family evidence. |
-| Evidence integrity | Whole-source hashes, range checks, request-local reuse/invalidation and safe opens are shared with the existing evidence implementation. All reference actions pass through current authorization and source revalidation. The private reader checks cancellation between bounded 64 KiB reads and charges bytes already consumed. | Windows replacement-race parity is not established. Runtime cancellation tests remain blocked by the native link issue. |
-| Result and delivery | The engine provides typed groups, links, passages, gaps, verification states, cumulative usage (including reference reauthorization attempts) and one canonical renderer. MCP returns that renderer as one text body and rejects a serialized `CallToolResult` above 1 MiB rather than clipping it. | The test verifies the adapter conversion and byte guard, not the complete host-delivered envelope. Tokenized delivery, retries, failed-call cost and child work are not measured. CPU, RAM and physical I/O remain unknown until local dogfood. |
-| Empty and failed outcomes | The result type distinguishes `Empty` from `Failed`. | `Empty` was unreachable because an observed zero-hit discovery was turned into a `MissingEvidence` gap. The private result builder now reserves `Empty` for a completed zero-hit search and keeps failed/unchecked outcomes distinct; a deterministic regression test covers both. |
-| Cancellation and deadline | Runtime-only cancellation stays out of JSON/schema. MCP supplies the request token; the resident provider supplies its shutdown token. The engine checks between actions, Core calls and 64 KiB evidence-read chunks. | A blocking OS read itself cannot be preempted mid-call. Verify request cancellation and daemon shutdown at runtime after the local native link is repaired. |
-| Source-derived query privacy | The original caller need may use the request's explicitly permitted remote route. Acquisition probes derived from checked source text and Inspect expansion now suppress that remote permission. | The policy test is compile-checked, not runtime-executed. Any future remote use of source-derived terms needs a separate explicit request-scoped consent rule; it must not inherit authorization implicitly. |
-| Direct/resident lifecycle | `IndexOperationProvider` has a default-unsupported retrieval method; direct and resident implementations call the engine. Retrieval exposure is default-off and can be enabled with `--mcp-retrieval`. Resident `Wait` performs its barrier then repeats the engine's normal `Wait`, as approved. | Verify exact direct/resident behavior at runtime. Do not add a second retrieval implementation or a client-set refresh-completed flag. |
-| Resource envelope | Caller limits are bounded by engine service ceilings. Current request defaults include 12 actions, 16 evidence requests, 8 source files, 16 MiB source reads, 64 KiB intermediate text, 12 KiB retained source and 32 KiB engine-rendered output. MCP caps the serialized `CallToolResult` at 1 MiB. | These are implementation bounds, not qualified workload targets. CPU, peak/retained RAM, physical I/O, host-visible tokens, aggregate concurrency and failed-call cost still need local measurements. |
-| Generic contract and qualification | Markdown is an early same-contract probe. M1's accepted gate demonstrates utility over helper lookup under deterministic fixtures. | No dogfood on immutable real-workspace snapshots and no public-surface compatibility qualification have been run. Formal statistical qualification remains deferred. |
+| Shared retrieval engine | `ZvecGrep::retrieve` is the sole retrieval implementation. Direct MCP and the resident `IndexOperationProvider` delegate to it. | Engine, public Rust API, MCP and daemon runtime tests now execute on Linux with an isolated native SDK. No adapter retrieval implementation was added. |
+| Request actions and references | Discover, Inspect, Follow and Verify use bounded typed requests. References are untrusted locators; every use checks the current workspace, scope and scan eligibility and revalidates the whole source and exact range. | Public API runtime coverage verifies an excluded source is `OutOfScope`; Windows replacement-race parity remains unqualified. |
+| Acquisition and context | Scheduler tracks per-subject and per-entry turns, compares componentwise work reservations, protects a pending direct check and keeps the check when a probe is affordable. Exact evidence shared across subjects renders once; identical gaps are deduplicated without collapsing distinct subjects. | Six deterministic scheduler/context counterexamples pass. Rust dogfood shows candidate churn and evidence-limit partial results on three broad needs; M2 work must reduce this avoidable work or justify different limits from measured useful witnesses. |
+| Evidence integrity | Existing evidence reader is reused for safe opens, whole-source hash verification, exact range checks, request-local reuse/invalidation, cancellation and cumulative accounting. Public evidence behavior remains unchanged. | Unix replacement-race regression passes. Windows parity is a platform-specific qualification gate; retrieval exposure is disabled there until safe source access is qualified. |
+| Result and delivery | Typed groups, links, passages, gaps, verification status, cumulative usage and one canonical renderer remain engine-owned. MCP caps a serialized `CallToolResult` at 1 MiB. | RMCP duplex test receives one checked source text block: 495 text bytes and 557 serialized response bytes. Full Discovery delivery through an external host/model and host token truncation remain unmeasured. |
+| Empty, failed and cancellation outcomes | `Empty` is reserved for completed zero-hit discovery. Runtime cancellation stays out of schema and is passed by MCP/resident callers; engine checks between operations and 64 KiB source-read chunks. | Engine and MCP cancellation regressions pass. A blocking OS read cannot be preempted mid-call; process-tree shutdown and Windows cancellation parity remain unqualified. |
+| Source-derived query privacy | Caller-provided search text can use only currently authorized routes. Queries derived from checked source text and Inspect expansion suppress inherited remote permission. | Deterministic policy and local FTS-only runtime probes pass. No private workspace text was sent to an external service. |
+| Direct/resident lifecycle | MCP retrieval is default-off and `--mcp-retrieval` opt-in. Direct and resident providers call the same engine. Resident `Wait` still repeats the engine `Wait`, as approved. | Indexed retrieval parity now passes for `Off`, `Background` and `Wait` on a disposable loopback-embedded fixture. Groups, links, passages and evidence counters match. `Background` disposition intentionally reflects resident scheduling state. |
+| Resource bounds | Defaults remain 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source reads, 64 KiB intermediate text, 12 KiB retained source and 32 KiB rendered output. MCP has a 1 MiB serialized-response ceiling. | These are implementation ceilings, not qualified workload targets. Dogfood measured request counters and process RSS/I/O; concurrent host-level and token accounting remain open. |
+| Generic contract and qualification | A six-file local snapshot includes Rust and the Technical Specification Markdown. The generic Markdown need completes with one checked passage under the same contract. | The pilot is first-party, FTS-only and four hand-selected needs with three repetitions. It does not qualify C#, all Markdown, semantic/vector retrieval or a broad generic family. Formal statistical qualification is deferred. |
 
 The review found no need to reimplement Core search, extraction, source reading,
-refresh, or indexing. The public API, opt-in transport route, authorization
-boundary and direct/resident call paths are implemented. `cargo check` covers
-their production and test targets. Runtime verification remains blocked by the
-local native link issue described in the roadmap. Remaining engineering gaps
-include the full fairness/direct-protection scheduler, Windows replacement-race
-parity, host-delivered payload receipts, and independent real-workload evidence.
+refresh or indexing. The changes are at the shared engine scheduler/context
+boundary and transport authorization boundary. The runtime evidence below is
+Linux-local only; it does not enable the installed runtime or alter an active
+index.
+
+### Native SDK restoration receipt
+
+The runtime blocker came from the `zvec-rust-sys 0.8.1` bundled library selected
+when `ZVEC_LIB_DIR` was unset. It lacked these eight wrapper symbols:
+`zvec_doc_set_fts_group_key`, `zvec_collection_options_set_enable_wal`,
+`zvec_doc_add_string_parts`, `zvec_collection_build_indexes`,
+`zvec_collection_maintenance_plan`, `zvec_maint_plan_free`,
+`zvec_collection_optimize_segments`, and `zvec_collection_seal`. With
+`ZVEC_LIB_DIR` unset, Cargo loaded
+`.tmp/cargo-target/debug/build/zvec-rust-sys-953093b5d147ede1/out/zvec-prebuilt/libzvec_c_api.so`.
+No matching profile existed in `~/.cache/zvec-grep/native-v2`; the older
+`dist/native/linux-x86_64` artifact also failed the current verifier. The
+pinned native source is
+`8f6d600db769dcabf92f7af11a8242453b7ae5bf`. Patch 0125 is a zero-context patch,
+so `native/build.sh` now applies the existing patch stack with
+`git apply --unidiff-zero`; patch content and ABI are unchanged.
+
+The Linux host uses glibc 2.44. The isolated Docker build used Ubuntu 20.04,
+GCC 10 and CMake 3.31.6. `objdump` shows the resulting artifact needs GLIBC only
+through 2.30. The artifact at `.tmp/native-sdk/linux-x86_64` passes
+`native/verify.sh` and exports every required symbol. Build profile fingerprint
+`1ef7fe1c6d0c28b08acd58bf6355ccf416691ceb894f0a4a5a09619d07918ae1`, source-tree key
+`a860ce2ecce3111c33bab58e6bc63b5f06aeaba8b96e4dc66a351f226528946e`, build
+configuration key `314ea7db990d8b66af81129a062a834d399fae36b9b2b2662beae7d63f9c9120`,
+stamped package digest `bee044025116fa445de48d9e4f4a6854e5d1f9ecd299bda2a10d599409d87448`, and
+library SHA-256 `bb69f0c9febce62c898ed4a1df2418497c2d54ece08dbec9c4d13b59e5032997`.
+Cargo was pointed only at this isolated SDK under `.tmp`; no installed library
+was overwritten.
 
 ## 2. Typed Rust API proposal
 
@@ -259,13 +285,82 @@ concurrency on the same fixed workload. A small run is useful for finding
 mechanism and integration failures; it does not establish stable tails or
 competitive superiority.
 
+### First local diagnostic receipt
+
+The frozen snapshot is commit `b562d017`, six files, SHA-256
+`6f5cdfd61adfec9ddbd5f0b2e75d418d8246361ceb3e8351e41c345eb206127c`:
+`server.rs`, MCP `request.rs`, the typed retrieval API, retrieval pipeline,
+resident operations, and `RAG-TECHNICAL-SPEC.md`. It was indexed only in a
+disposable `.tmp` workspace. A loopback deterministic stub for `qwen/text-embedding-v4` built the index;
+all measured searches were FTS-only and used no embedding model. The endpoint was loopback-only and no source
+text left the workspace. Candidate controls used the same generated query and
+8-hit limit. Core API payloads and RAG's 32 KiB canonical-render limit were not
+identical envelopes, so these are mechanism diagnostics rather than matched
+payload qualification.
+
+Each task ran three warm repetitions after the scratch index was built. Values
+below are medians; `n=3` is too small for stable p95 claims.
+
+| Need family | Core FTS (ms) | Adaptive RAG (ms) | Initial RAG work | Result |
+|---|---:|---:|---|---|
+| Rust MCP cancellation and consent | 32.8 | 243.0 | 11 queries, 65 candidates, 16 evidence requests, 139,063 source bytes, 5 unique sources, 7,106 retained bytes, 11,125 rendered bytes | Partial; resource and omission gaps. Added the checked request and resident-operation witnesses. |
+| Rust resident freshness | 26.2 | 212.8 | 11 queries, 63 candidates, 12 evidence requests, 203,729 source bytes, 5 unique sources, 7,002 retained bytes, 11,492 rendered bytes | Partial; resource and omission gaps. |
+| Rust reference trust | 26.0 | 160.6 | 7 queries, 48 candidates, 16 evidence requests, 222,107 source bytes, 5 unique sources, 8,294 retained bytes, 12,366 rendered bytes | Partial; one qualification omission and resource gaps. |
+| Markdown evidence instrument | 24.2 | 37.6 | 1 query, 8 candidates, 8 evidence requests, 230,318 source bytes, 6 unique sources, 1,212 retained bytes, 1,953 rendered bytes | Complete; one checked Markdown passage, no gaps. |
+
+All three Rust requests reached the 16-request ceiling or the 64 KiB
+intermediate ceiling; the two largest used 64,674 and 65,424 intermediate bytes.
+Those positive needs did not return every requested support set, so they do not
+pass an M2 task gate under the current defaults. The Markdown task completed
+without role-specific anchors or code-only types. This is evidence for a useful
+generic probe, not a Markdown-family claim.
+
+A caller-held continuation revalidated its full source and returned a `held`
+reference without redelivering source text. Across the first response plus that
+follow-up, cumulative source bytes read were 147,274 (MCP), 232,951 (freshness),
+283,518 (reference trust), and 321,573 (Markdown). The corresponding totals
+were 12/12/8/2 actions, 17/13/17/9 evidence requests and 11/11/7/1 queries.
+Per-call unique-source sums were 6/6/6/7; those values can include the same
+source again on continuation because every untrusted reference is revalidated.
+
+The direct test process included indexing, 12 Core queries, 12 Discover requests
+and 4 continuation requests. `/usr/bin/time` measured 3.19 s user CPU, 0.38 s system CPU, 4.40 s wall, 197,848 KiB high-water
+RSS, 13,459,456 physical read bytes and 40,906,752 physical write bytes. Most
+physical writes came from constructing the disposable index. The host reported
+20 online CPUs, 8,997,940 KiB available memory and no cgroup memory or CPU cap;
+co-tenant headroom is not defined. Per-call RSS boundaries were sampled, while
+per-call peak RSS and allocator/native peaks remain unknown. The small RMCP wire
+fixture separately received 495 text bytes in a 557-byte serialized response;
+it validates real transport delivery for Inspect, not a full adaptive Discovery
+response through a host model.
+
+The diagnostic supports two routine fixes: identical gap records are emitted
+once per subject, and identical verified spans shared by multiple subjects are
+rendered and charged once while both groups point to the same passage. It also
+shows acquisition churn: the three broad Rust needs required 7–11 queries for
+3–4 selected passages. M2 should target this avoidable work before raising
+request ceilings. No C# conclusion, superiority claim or stable tail estimate
+follows from this six-file run.
+
 ### M2 envelope and acceptance criteria
 
 Do not copy an earlier absolute MiB, latency or improvement threshold into M2.
 Stage 3's warm-query figures and Stage 3.1's cycle-end PSS figures are different
-Core operations and cannot set a RAG per-request budget. First capture a matched
-current-ZG baseline and measurement repeatability for each supported host and
-concurrency level `c`.
+Core operations and cannot set a RAG per-request budget. The first local pilot
+provides measured Core/RAG medians, but three repetitions and no isolated
+per-request peak-RSS sample do not establish stable latency or memory margins.
+Capture matched current-ZG baselines and repeatability for every supported host
+and concurrency level `c` before fixing those margins.
+
+For the next engineering gate, keep the existing numerical request ceilings as
+hard limits: 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source
+reads, 64 KiB intermediate text, 12 KiB retained text, 32 KiB canonical output
+and 1 MiB serialized MCP response. A positive fixed task fails if a required
+verified witness or qualifier is missing from its first caller-visible response,
+even when the engine returns a truthful `Partial` result. A negative task passes
+only when it returns a meaningful, truthful limitation and stops without
+fabricated support. An explicit resource gap is not a pass when its required
+support set was still affordable within the stated ceiling.
 
 Let `H(c)` be memory available to the service after system/co-tenant headroom and
 `U(c)` a conservative matched current-ZG peak at that load. The candidate's
