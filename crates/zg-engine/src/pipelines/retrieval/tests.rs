@@ -1122,10 +1122,13 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         core_options.queries.clear();
 
         let mut core_times = Vec::new();
+        let mut control_times = Vec::new();
         let mut rag_times = Vec::new();
         let mut core_samples = Vec::new();
+        let mut control_samples = Vec::new();
         let mut rag_samples = Vec::new();
         let mut core_paths = None;
+        let mut first_control = None;
         let mut first_rag = None;
         for _ in 0..3 {
             let before = linux_process_measurement();
@@ -1159,6 +1162,38 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             request.allow_remote = false;
             let before = linux_process_measurement();
             let started = Instant::now();
+            let control = Box::pin(discovery_only_control(&engine, request.clone())).await;
+            let wall_micros = started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            control_times.push(wall_micros);
+            control_samples.push(json!({
+                "wall_micros": wall_micros,
+                "status": control.status,
+                "stop": control.stop,
+                "usage": {
+                    "actions": control.usage.actions,
+                    "queries": control.usage.queries,
+                    "candidates": control.usage.candidates,
+                    "evidence_requests": control.usage.evidence.requests,
+                    "unique_sources": control.usage.evidence.unique_sources,
+                    "source_bytes_read": control.usage.evidence.source_bytes_read,
+                    "cached_source_reuses": control.usage.evidence.cached_source_reuses,
+                    "intermediate_bytes": control.usage.intermediate_bytes,
+                    "retained_bytes": control.usage.retained_bytes,
+                    "output_bytes": control.usage.output_bytes,
+                },
+                "passages": control.passages.iter().map(|passage| json!({
+                    "path": passage.evidence.relative_path,
+                    "role": passage.role,
+                    "source_bytes": passage.evidence.content.len(),
+                })).collect::<Vec<_>>(),
+                "gap_reasons": control.gaps.iter().map(|gap| format!("{:?}", gap.reason)).collect::<Vec<_>>(),
+                "process_delta": linux_process_delta(&before, &after),
+            }));
+            first_control.get_or_insert(control);
+
+            let before = linux_process_measurement();
+            let started = Instant::now();
             let result = Box::pin(engine.retrieve(request))
                 .await
                 .expect("adaptive source-grounded retrieval");
@@ -1190,6 +1225,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             first_rag.get_or_insert(result);
         }
 
+        let first_control = first_control.expect("first verified discovery-only result");
         let first_rag = first_rag.expect("first adaptive result");
         let (continuation, continuation_usage) = if let Some(passage) = first_rag.passages.first() {
             let mut request = request(
@@ -1246,10 +1282,24 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "id": id,
             "query": query,
             "core_wall_micros": core_times,
+            "discovery_only_wall_micros": control_times,
             "rag_wall_micros": rag_times,
             "core_paths": core_paths,
             "core_samples": core_samples,
+            "discovery_only_samples": control_samples,
             "rag_samples": rag_samples,
+            "discovery_only_result": {
+                "groups": first_control.groups,
+                "passages": first_control.passages.iter().map(|passage| json!({
+                    "path": passage.evidence.relative_path,
+                    "role": passage.role,
+                    "source_bytes": passage.evidence.content.len(),
+                })).collect::<Vec<_>>(),
+                "gap_reasons": first_control.gaps.iter().map(|gap| json!({
+                    "reason": gap.reason,
+                    "subject": gap.subject,
+                })).collect::<Vec<_>>(),
+            },
             "first_result": {
                 "groups": first_rag.groups.iter().map(|group| json!({
                     "focal": group.focal,
