@@ -854,6 +854,11 @@ fn identifier_cues_prioritize_call_shaped_names_as_retrieval_hints() {
             .map(String::as_str),
         Some("CountActive")
     );
+    assert_eq!(
+        super::identifier_cues("consent::search(&mut options)"),
+        vec!["consent::search"],
+        "qualified module calls remain discriminating retrieval cues"
+    );
     assert!(super::identifier_cues(&format!("{}()", "A".repeat(257))).is_empty());
 }
 
@@ -1116,12 +1121,47 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
 
     const SOURCES: &[&str] = &[
         "crates/zg-transport-mcp/src/server.rs",
+        "crates/zg-transport-mcp/src/toolset.rs",
+        "crates/zg-transport-mcp/src/consent.rs",
+        "crates/zg-transport-mcp/src/consent/continuation.rs",
         "crates/zg-transport-mcp/src/request.rs",
         "crates/zg-engine/src/api/retrieval.rs",
         "crates/zg-engine/src/pipelines/retrieval.rs",
         "crates/zg-daemon/src/workspace_runtime/operations.rs",
         "docs/rag/RAG-TECHNICAL-SPEC.md",
     ];
+    const MCP_REQUIRED: &[(&str, &[&str])] = &[
+        (
+            "crates/zg-transport-mcp/src/request.rs",
+            &["child_token", "signal"],
+        ),
+        (
+            "crates/zg-transport-mcp/src/server.rs",
+            &["RetrievalAction::Discover", "consent::search"],
+        ),
+    ];
+    const FRESHNESS_REQUIRED: &[(&str, &[&str])] = &[
+        (
+            "crates/zg-engine/src/api/retrieval.rs",
+            &["RefreshPolicy::Off", "RefreshPolicy::Background", "Wait"],
+        ),
+        (
+            "crates/zg-daemon/src/workspace_runtime/operations.rs",
+            &[
+                "RefreshPolicy::Off",
+                "RefreshPolicy::Background",
+                "wait_for_search_refresh",
+            ],
+        ),
+    ];
+    const REFERENCE_TRUST_REQUIRED: &[(&str, &[&str])] = &[(
+        "crates/zg-engine/src/pipelines/retrieval.rs",
+        &["checked_reference", "source_sha256", "revalidate"],
+    )];
+    const MARKDOWN_REQUIRED: &[(&str, &[&str])] = &[(
+        "docs/rag/RAG-TECHNICAL-SPEC.md",
+        &["Enforceable work", "cumulative", "host-visible"],
+    )];
     let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -1165,31 +1205,35 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "How does the MCP retrieval handler propagate cancellation and when does it request remote query consent?",
             vec!["zvec_grep_retrieve", "request::run", "CancellationToken"],
             vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+            MCP_REQUIRED,
         ),
         (
             "rust_resident_freshness",
             "How does resident retrieval handle Off, Background and Wait freshness policies?",
             vec!["RefreshPolicy", "Wait", "engine.retrieve"],
             vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+            FRESHNESS_REQUIRED,
         ),
         (
             "rust_reference_trust",
             "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?",
             vec!["source_sha256", "revalidate", "scope"],
             vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+            REFERENCE_TRUST_REQUIRED,
         ),
         (
             "markdown_evidence_instrument",
             "What should be measured to assess investigation value, host-visible context and cumulative work?",
             Vec::new(),
             Vec::new(),
+            MARKDOWN_REQUIRED,
         ),
     ];
     let snapshot_sha256 = hex::encode(Sha256::digest(
         serde_json::to_vec(&snapshot).expect("encode immutable source snapshot manifest"),
     ));
     let mut records = Vec::new();
-    for (id, original, anchors, emphasis) in cases {
+    for (id, original, anchors, emphasis, required_witnesses) in cases {
         let task_need = RetrievalNeed {
             original: original.to_owned(),
             anchors: anchors.iter().map(|anchor| (*anchor).to_owned()).collect(),
@@ -1201,6 +1245,27 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             .find(|entry| entry.role == NeedRole::Focal)
             .expect("focal need entry");
         let query = super::query_for(&task_need, focal.anchor.as_deref());
+        let witness_receipt = |passages: &[crate::api::retrieval::RetrievalPassage],
+                               rendered: &str| {
+            required_witnesses
+                .iter()
+                .map(|(path, markers)| {
+                    let delivered = passages.iter().any(|passage| {
+                        passage.evidence.relative_path == Path::new(path)
+                            && markers
+                                .iter()
+                                .all(|marker| passage.evidence.content.contains(marker))
+                            && rendered.contains(&passage.evidence.content)
+                    });
+                    json!({"path": path, "markers": markers, "delivered": delivered})
+                })
+                .collect::<Vec<_>>()
+        };
+        let all_witnesses_delivered = |receipt: &[Value]| {
+            receipt
+                .iter()
+                .all(|witness| witness["delivered"].as_bool() == Some(true))
+        };
         let mut core_options = ContextOptions {
             root: Some(root.to_path_buf()),
             routes: vec![ContextRoute {
@@ -1261,10 +1326,15 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             let wall_micros = started.elapsed().as_micros();
             let after = linux_process_measurement();
             control_times.push(wall_micros);
+            let control_text = control.render_text();
+            let control_witnesses = witness_receipt(&control.passages, &control_text);
+            let all_control_witnesses = all_witnesses_delivered(&control_witnesses);
             control_samples.push(json!({
                 "wall_micros": wall_micros,
                 "status": control.status,
                 "stop": control.stop,
+                "required_witnesses": control_witnesses,
+                "all_required_witnesses_delivered": all_control_witnesses,
                 "usage": {
                     "actions": control.usage.actions,
                     "queries": control.usage.queries,
@@ -1295,6 +1365,9 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             let wall_micros = started.elapsed().as_micros();
             let after = linux_process_measurement();
             rag_times.push(wall_micros);
+            let rendered_text = result.render_text();
+            let rag_witnesses = witness_receipt(&result.passages, &rendered_text);
+            let all_rag_witnesses = all_witnesses_delivered(&rag_witnesses);
             rag_samples.push(json!({
                 "wall_micros": wall_micros,
                 "usage": {
@@ -1312,6 +1385,8 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 },
                 "status": result.status,
                 "stop": result.stop,
+                "required_witnesses": rag_witnesses,
+                "all_required_witnesses_delivered": all_rag_witnesses,
                 "query_sequence": result
                     .observations
                     .iter()
@@ -1319,7 +1394,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                     .collect::<Vec<_>>(),
                 "passage_count": result.passages.len(),
                 "gap_reasons": result.gaps.iter().map(|gap| format!("{:?}", gap.reason)).collect::<Vec<_>>(),
-                "canonical_render_bytes": result.render_text().len(),
+                "canonical_render_bytes": rendered_text.len(),
                 "process_delta": linux_process_delta(&before, &after),
             }));
             first_rag.get_or_insert(result);
@@ -1378,6 +1453,13 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "retained_bytes": first_rag.usage.retained_bytes + continuation_usage.retained_bytes,
             "rendered_output_bytes": first_rag.usage.output_bytes + continuation_usage.output_bytes,
         });
+        let first_control_rendered = first_control.render_text();
+        let first_control_witnesses =
+            witness_receipt(&first_control.passages, &first_control_rendered);
+        let first_control_all = all_witnesses_delivered(&first_control_witnesses);
+        let first_rag_rendered = first_rag.render_text();
+        let first_rag_witnesses = witness_receipt(&first_rag.passages, &first_rag_rendered);
+        let first_rag_all = all_witnesses_delivered(&first_rag_witnesses);
         records.push(json!({
             "id": id,
             "query": query,
@@ -1389,6 +1471,9 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "discovery_only_samples": control_samples,
             "rag_samples": rag_samples,
             "discovery_only_result": {
+                "required_witnesses": first_control_witnesses,
+                "all_required_witnesses_delivered": first_control_all,
+                "rendered_text": first_control_rendered,
                 "groups": first_control.groups,
                 "passages": first_control.passages.iter().map(|passage| json!({
                     "path": passage.evidence.relative_path,
@@ -1401,6 +1486,8 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 })).collect::<Vec<_>>(),
             },
             "first_result": {
+                "required_witnesses": first_rag_witnesses,
+                "all_required_witnesses_delivered": first_rag_all,
                 "groups": first_rag.groups.iter().map(|group| json!({
                     "focal": group.focal,
                     "supporting": group.supporting,
@@ -1427,7 +1514,8 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                     "reason": gap.reason,
                     "subject": gap.subject,
                 })).collect::<Vec<_>>(),
-                "canonical_render_bytes": first_rag.render_text().len(),
+                "canonical_render_bytes": first_rag_rendered.len(),
+                "rendered_text": first_rag_rendered,
             },
             "continuation": continuation,
             "cumulative_investigation": cumulative,

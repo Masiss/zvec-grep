@@ -1332,23 +1332,50 @@ fn identifier_cues(text: &str) -> Vec<String> {
         let Some(word) = text.get(start..cursor) else {
             continue;
         };
-        if word.len() < 3
-            || word.len() > MAX_DERIVED_CUE_BYTES
-            || STOP.iter().any(|stop| word.eq_ignore_ascii_case(stop))
-            || (!word.chars().any(char::is_uppercase) && !word.contains('_'))
+        let mut cue = word.to_owned();
+        let mut cue_end = cursor;
+        while text
+            .get(cue_end..)
+            .is_some_and(|remaining| remaining.starts_with("::"))
         {
+            let segment_start = cue_end + 2;
+            let mut segment_end = segment_start;
+            while segment_end < bytes.len()
+                && (bytes[segment_end].is_ascii_alphanumeric() || bytes[segment_end] == b'_')
+            {
+                segment_end += 1;
+            }
+            if segment_end == segment_start {
+                break;
+            }
+            let Some(segment) = text.get(segment_start..segment_end) else {
+                break;
+            };
+            cue.push_str("::");
+            cue.push_str(segment);
+            cue_end = segment_end;
+        }
+        let leaf = cue.rsplit("::").next().unwrap_or(word);
+        let qualified = cue != word;
+        let suffix = text[cue_end..].trim_start();
+        let call_shaped = suffix.starts_with('(');
+        if cue.len() < 3
+            || cue.len() > MAX_DERIVED_CUE_BYTES
+            || STOP.iter().any(|stop| leaf.eq_ignore_ascii_case(stop))
+            || (!qualified && !word.chars().any(char::is_uppercase) && !word.contains('_'))
+        {
+            cursor = cue_end;
             continue;
         }
-        let suffix = text[cursor..].trim_start();
-        let call_shaped = suffix.starts_with('(');
-        cues.push((!call_shaped, start, word.to_owned()));
+        cues.push((!call_shaped, !qualified, start, cue));
+        cursor = cue_end;
     }
-    cues.sort_by_key(|(call_rank, order, _)| (*call_rank, *order));
+    cues.sort_by_key(|(call_rank, qualified_rank, order, _)| (*call_rank, *qualified_rank, *order));
     let mut seen = HashSet::new();
     cues.into_iter()
-        .filter(|(_, _, word)| seen.insert(word.clone()))
+        .filter(|(_, _, _, word)| seen.insert(word.clone()))
         .take(4)
-        .map(|(_, _, word)| word)
+        .map(|(_, _, _, word)| word)
         .collect()
 }
 
