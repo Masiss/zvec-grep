@@ -5,8 +5,9 @@ On 2026-12-28 the owner approved the additive typed Rust API shape in this
 proposal, stateless untrusted references with per-use reauthorization, and an
 opt-in/default-off MCP tool. The resident path may repeat `Wait` temporarily;
 the duplicated work remains visible in accounting. The runtime implementation
-receipt is `b562d017` and the indexed direct/resident parity receipt is `5f8df2c3`
-on `work/rag-intelligence`; the accepted M1
+receipt is `b562d017`, the indexed direct/resident parity receipt is `5f8df2c3`,
+and the same-pool discovery-only control is `ee26e7df` on `work/rag-intelligence`;
+the accepted M1
 checkpoint is `f0f3aa05`, and the public-surface implementation checkpoint is
 `9a382ea7`. No installed runtime or active index has been changed. The
 [Architecture Proposal](RAG-ARCHITECTURE-PROPOSAL.md) and
@@ -291,22 +292,28 @@ The frozen snapshot is commit `b562d017`, six files, SHA-256
 `6f5cdfd61adfec9ddbd5f0b2e75d418d8246361ceb3e8351e41c345eb206127c`:
 `server.rs`, MCP `request.rs`, the typed retrieval API, retrieval pipeline,
 resident operations, and `RAG-TECHNICAL-SPEC.md`. It was indexed only in a
-disposable `.tmp` workspace. A loopback deterministic stub for `qwen/text-embedding-v4` built the index;
-all measured searches were FTS-only and used no embedding model. The endpoint was loopback-only and no source
-text left the workspace. Candidate controls used the same generated query and
-8-hit limit. Core API payloads and RAG's 32 KiB canonical-render limit were not
-identical envelopes, so these are mechanism diagnostics rather than matched
-payload qualification.
+disposable `.tmp` workspace. A loopback deterministic stub for
+`qwen/text-embedding-v4` built the index; measured searches were FTS-only and did
+not use query embeddings. No source text left the workspace.
+
+The Core, verified discovery-only and adaptive arms use the same generated
+query and 8-hit per-query limit. Discovery-only verifies the first candidate
+pool and runs the same context selector; adaptive adds source-driven candidate
+pools. The discovery-only-to-adaptive delta diagnoses added acquisition, while
+Core-to-discovery-only shows what verification and context selection do to the
+same initial pool. Core API payloads and RAG's 32 KiB canonical-render limit are
+not identical envelopes, and task labels have no independent grading, so this
+is mechanism attribution rather than matched product qualification.
 
 Each task ran three warm repetitions after the scratch index was built. Values
 below are medians; `n=3` is too small for stable p95 claims.
 
-| Need family | Core FTS (ms) | Adaptive RAG (ms) | Initial RAG work | Result |
-|---|---:|---:|---|---|
-| Rust MCP cancellation and consent | 32.8 | 243.0 | 11 queries, 65 candidates, 16 evidence requests, 139,063 source bytes, 5 unique sources, 7,106 retained bytes, 11,125 rendered bytes | Partial; resource and omission gaps. Added the checked request and resident-operation witnesses. |
-| Rust resident freshness | 26.2 | 212.8 | 11 queries, 63 candidates, 12 evidence requests, 203,729 source bytes, 5 unique sources, 7,002 retained bytes, 11,492 rendered bytes | Partial; resource and omission gaps. |
-| Rust reference trust | 26.0 | 160.6 | 7 queries, 48 candidates, 16 evidence requests, 222,107 source bytes, 5 unique sources, 8,294 retained bytes, 12,366 rendered bytes | Partial; one qualification omission and resource gaps. |
-| Markdown evidence instrument | 24.2 | 37.6 | 1 query, 8 candidates, 8 evidence requests, 230,318 source bytes, 6 unique sources, 1,212 retained bytes, 1,953 rendered bytes | Complete; one checked Markdown passage, no gaps. |
+| Need family | Core FTS p50 (ms) | Verified discovery-only p50 (ms) | Adaptive RAG p50 (ms) | Initial adaptive work | Result |
+|---|---:|---:|---:|---|---|
+| Rust MCP cancellation and consent | 30.8 | 42.6 | 229.9 | 11 queries, 65 candidates, 16 evidence requests, 139,063 source bytes, 5 unique sources, 7,106 retained bytes, 11,125 rendered bytes | Partial; adaptive adds checked MCP request and resident-operation witnesses over discovery-only, with resource and omission gaps. |
+| Rust resident freshness | 24.1 | 35.7 | 205.3 | 11 queries, 63 candidates, 12 evidence requests, 203,729 source bytes, 5 unique sources, 7,002 retained bytes, 11,492 rendered bytes | Partial; adaptive adds checked support but still omits resident-operation evidence and reaches resource gaps. |
+| Rust reference trust | 25.6 | 39.2 | 152.1 | 7 queries, 48 candidates, 16 evidence requests, 222,107 source bytes, 5 unique sources, 8,294 retained bytes, 12,366 rendered bytes | Partial; adaptive adds engine inspection/cancellation evidence to the Markdown-only discovery control, with an omitted relationship and resource gaps. |
+| Markdown evidence instrument | 22.5 | 33.6 | 33.6 | 1 query, 8 candidates, 8 evidence requests, 230,318 source bytes, 6 unique sources, 1,212 retained bytes, 1,953 rendered bytes | Complete; same checked Markdown passage in discovery-only and adaptive, with no additional acquisition. |
 
 All three Rust requests reached the 16-request ceiling or the 64 KiB
 intermediate ceiling; the two largest used 64,674 and 65,424 intermediate bytes.
@@ -323,16 +330,17 @@ were 12/12/8/2 actions, 17/13/17/9 evidence requests and 11/11/7/1 queries.
 Per-call unique-source sums were 6/6/6/7; those values can include the same
 source again on continuation because every untrusted reference is revalidated.
 
-The direct test process included indexing, 12 Core queries, 12 Discover requests
-and 4 continuation requests. `/usr/bin/time` measured 3.19 s user CPU, 0.38 s system CPU, 4.40 s wall, 197,848 KiB high-water
-RSS, 13,459,456 physical read bytes and 40,906,752 physical write bytes. Most
-physical writes came from constructing the disposable index. The host reported
-20 online CPUs, 8,997,940 KiB available memory and no cgroup memory or CPU cap;
-co-tenant headroom is not defined. Per-call RSS boundaries were sampled, while
-per-call peak RSS and allocator/native peaks remain unknown. The small RMCP wire
-fixture separately received 495 text bytes in a 557-byte serialized response;
-it validates real transport delivery for Inspect, not a full adaptive Discovery
-response through a host model.
+The direct test process included indexing, 12 Core queries, 12 discovery-only
+controls, 12 adaptive Discover requests and 4 continuation requests.
+`/usr/bin/time` measured 3.31 s user CPU, 0.33 s system CPU, 3.86 s wall,
+198,160 KiB high-water RSS, 5,165,056 filesystem input bytes and 43,597,824
+filesystem output bytes. Most writes came from constructing the disposable
+index. The host reported 20 online CPUs, 8,997,940 KiB available memory and no
+cgroup memory or CPU cap; co-tenant headroom is not defined. Per-call RSS
+boundaries were sampled, while per-call peak RSS and allocator/native peaks
+remain unknown. The small RMCP wire fixture separately received 495 text bytes
+in a 557-byte serialized response; it validates real transport delivery for
+Inspect, not a full adaptive Discovery response through a host model.
 
 The diagnostic supports two routine fixes: identical gap records are emitted
 once per subject, and identical verified spans shared by multiple subjects are
