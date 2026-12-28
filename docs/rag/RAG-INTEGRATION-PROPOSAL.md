@@ -488,7 +488,12 @@ from four to five queries. That run's reference-trust adaptive p50 moved from
 76.6 to 88.8 ms while source bytes rose from 281,830 to 303,691. The small
 repeat count is noisy, but it provides no utility gain; the filter was removed
 and no production policy change was retained. The existing qualified-call cue
-policy remains the production baseline.
+policy remains the production baseline. A second bounded trial allowed all four
+already extracted candidate cues instead of two. It retained the same four
+queries and 32 candidates for reference trust and delivered the same 0/2
+groups; the cue sequence still began with `is_empty`. This parameter change was
+also reverted. The failure is not fixed by increasing the per-candidate cue
+count under the current scheduler and envelope.
 
 ### M2 envelope and acceptance criteria
 
