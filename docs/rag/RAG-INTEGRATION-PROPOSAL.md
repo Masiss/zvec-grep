@@ -5,8 +5,9 @@ On 2026-12-28 the owner approved the additive typed Rust API shape in this
 proposal, stateless untrusted references with per-use reauthorization, and an
 opt-in/default-off MCP tool. The resident path may repeat `Wait` temporarily;
 the duplicated work must remain visible in accounting. No installed runtime has
-been changed. Current implementation work is on `work/rag-intelligence`, after
-the M1 checkpoint at `f0f3aa05`. This proposal does not replace the accepted
+been changed. The M1 checkpoint is `f0f3aa05`; the current public integration
+checkpoint is `9a382ea7` on `work/rag-intelligence`. This proposal does not
+replace the accepted
 [Architecture Proposal](RAG-ARCHITECTURE-PROPOSAL.md) or
 [Technical Specification](RAG-TECHNICAL-SPEC.md). Those remain the behavior
 authorities. This document records the surface decisions and the tests needed to
