@@ -40,6 +40,8 @@ pub(crate) struct RetrievalRequest {
     pub(crate) caller_held: Vec<RetrievalReference>,
     /// Request-scoped permission passed by the engine host; never encoded in a reference.
     pub(crate) allow_remote: bool,
+    /// Runtime-only cancellation propagated by the host; never serialized.
+    pub(crate) signal: Option<tokio_util::sync::CancellationToken>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -60,7 +62,7 @@ pub(crate) enum RetrievalAction {
     },
     Follow {
         reference: RetrievalReference,
-        need: RetrievalNeed,
+        need: Option<RetrievalNeed>,
     },
     Verify {
         references: Vec<RetrievalReference>,
@@ -138,7 +140,8 @@ impl Default for RetrievalLimits {
 impl RetrievalAction {
     pub(crate) fn need_text(&self) -> Option<&str> {
         match self {
-            Self::Discover { need } | Self::Follow { need, .. } => Some(&need.original),
+            Self::Discover { need } => Some(&need.original),
+            Self::Follow { need, .. } => need.as_ref().map(|need| need.original.as_str()),
             Self::Inspect { .. } | Self::Verify { .. } => None,
         }
     }
@@ -182,9 +185,11 @@ impl RetrievalRequest {
             )));
         }
         match &self.action {
-            RetrievalAction::Discover { need } | RetrievalAction::Follow { need, .. } => {
-                need.validate()?;
-            }
+            RetrievalAction::Discover { need } => need.validate()?,
+            RetrievalAction::Follow {
+                need: Some(need), ..
+            } => need.validate()?,
+            RetrievalAction::Follow { need: None, .. } => {}
             RetrievalAction::Inspect { reference, .. } => {
                 reference.validate()?;
                 validate_reference_extent(reference, self.limits.intermediate_bytes)?;
@@ -237,7 +242,7 @@ impl RetrievalRequest {
             }
             RetrievalAction::Follow { reference, need } => bytes
                 .saturating_add(reference_bytes(reference))
-                .saturating_add(need_bytes(need)),
+                .saturating_add(need.as_ref().map_or(0, need_bytes)),
             RetrievalAction::Verify {
                 references,
                 asserted_material,
@@ -562,6 +567,7 @@ mod tests {
             refresh: Some(RefreshPolicy::Off),
             caller_held: Vec::new(),
             allow_remote: false,
+            signal: None,
         }
     }
 

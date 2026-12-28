@@ -189,6 +189,7 @@ fn request(root: &Path, action: RetrievalAction) -> RetrievalRequest {
         caller_held: Vec::new(),
         // This suite's embedding server binds only to 127.0.0.1.
         allow_remote: true,
+        signal: None,
     }
 }
 
@@ -198,6 +199,22 @@ fn need(text: &str) -> RetrievalNeed {
         anchors: Vec::new(),
         emphasis: Vec::new(),
     }
+}
+
+#[test]
+fn source_derived_queries_do_not_inherit_remote_authorization() {
+    let request = request(
+        Path::new("/workspace"),
+        RetrievalAction::Discover {
+            need: need("find the original caller-provided query"),
+        },
+    );
+    assert!(super::source_query_remote_allowed(&request, false));
+    assert!(!super::source_query_remote_allowed(&request, true));
+
+    let mut local_only = request;
+    local_only.allow_remote = false;
+    assert!(!super::source_query_remote_allowed(&local_only, false));
 }
 
 async fn discovery_only_control(
@@ -415,6 +432,21 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         .expect("index independent C# and Markdown fixtures");
     assert_eq!(indexed.files_failed, 0);
 
+    let signal = tokio_util::sync::CancellationToken::new();
+    signal.cancel();
+    let mut cancelled_request = request(
+        root,
+        RetrievalAction::Discover {
+            need: need("find a source-backed behavior"),
+        },
+    );
+    cancelled_request.signal = Some(signal);
+    let cancellation = engine
+        .retrieve(cancelled_request)
+        .await
+        .expect_err("a cancelled retrieval must fail before discovery");
+    assert_eq!(cancellation.code(), crate::EngineError::CANCELLED);
+
     let csharp_need = need("How does Recount obtain its count when the organization is closed?");
     let mut discovery_control = request(
         root,
@@ -535,9 +567,31 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         "verification does not redeliver source text"
     );
 
+    let continuation_without_refinement = engine
+        .retrieve(request(
+            root,
+            RetrievalAction::Follow {
+                reference: helper.reference.clone(),
+                need: None,
+            },
+        ))
+        .await
+        .expect("revalidate and retain a referenced witness without a new need");
+    assert_eq!(continuation_without_refinement.usage.actions, 1);
+    assert_eq!(continuation_without_refinement.usage.queries, 0);
+    assert!(
+        continuation_without_refinement
+            .passages
+            .iter()
+            .any(|passage| {
+                passage.reference == helper.reference
+                    && passage.evidence.content == helper.evidence.content
+            })
+    );
+
     let follow_action = RetrievalAction::Follow {
         reference: helper.reference.clone(),
-        need: need("What does CountActive return?"),
+        need: Some(need("What does CountActive return?")),
     };
     let continued = engine
         .retrieve(request(root, follow_action.clone()))
@@ -556,7 +610,7 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         root,
         RetrievalAction::Follow {
             reference: continued_reference.clone(),
-            need: need("What does CountActive return?"),
+            need: Some(need("What does CountActive return?")),
         },
     );
     held_follow_request.limits.retained_bytes = 1;
@@ -768,7 +822,7 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         root,
         RetrievalAction::Follow {
             reference: helper.reference.clone(),
-            need: need("What does CountActive return?"),
+            need: Some(need("What does CountActive return?")),
         },
     );
     stale_follow_request

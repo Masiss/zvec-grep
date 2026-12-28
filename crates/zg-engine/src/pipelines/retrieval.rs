@@ -83,6 +83,19 @@ struct RequestState {
     verifications: Vec<RetrievalVerification>,
 }
 
+fn check_cancelled(request: &RetrievalRequest) -> crate::EngineResult<()> {
+    if request
+        .signal
+        .as_ref()
+        .is_some_and(tokio_util::sync::CancellationToken::is_cancelled)
+    {
+        return Err(crate::EngineError::cancelled(
+            "retrieval request was cancelled",
+        ));
+    }
+    Ok(())
+}
+
 // This is the orchestration boundary for one request and keeps its phases in order.
 #[allow(clippy::too_many_lines)]
 pub(crate) async fn run(
@@ -91,6 +104,7 @@ pub(crate) async fn run(
 ) -> crate::EngineResult<RetrievalResult> {
     let started = std::time::Instant::now();
     request.validate()?;
+    check_cancelled(&request)?;
     let root = request
         .root
         .canonicalize()
@@ -109,6 +123,7 @@ pub(crate) async fn run(
     .map_err(|error| crate::EngineError::invalid_argument(error.to_string()))?;
     let mut state = RequestState::default();
 
+    check_cancelled(&request)?;
     match &request.action {
         RetrievalAction::Discover { need } => {
             Box::pin(run_discovery(
@@ -122,7 +137,9 @@ pub(crate) async fn run(
             .await?;
         }
         RetrievalAction::Follow { reference, need } => {
+            check_cancelled(&request)?;
             let reference = checked_reference(&request, &root, reference)?;
+            state.usage.actions = 1;
             let usable = match reader.read(&reference_request(&root, &reference)) {
                 Ok(evidence) => {
                     let order = state.next_order;
@@ -152,7 +169,8 @@ pub(crate) async fn run(
                     false
                 }
             };
-            if usable {
+            check_cancelled(&request)?;
+            if usable && let Some(need) = need {
                 Box::pin(run_discovery(
                     service,
                     &request,
@@ -188,7 +206,7 @@ pub(crate) async fn run(
                 asserted_material,
                 &mut reader,
                 state,
-            );
+            )?;
             result.usage.elapsed_micros =
                 u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             return Ok(result);
@@ -196,11 +214,15 @@ pub(crate) async fn run(
     }
 
     state.usage.evidence = reader.usage();
+    check_cancelled(&request)?;
     let entries = match &request.action {
-        RetrievalAction::Discover { need } | RetrievalAction::Follow { need, .. } => {
-            interpret_need(need)
-        }
-        RetrievalAction::Inspect { .. } | RetrievalAction::Verify { .. } => vec![NeedEntry {
+        RetrievalAction::Discover { need } => interpret_need(need),
+        RetrievalAction::Follow {
+            need: Some(need), ..
+        } => interpret_need(need),
+        RetrievalAction::Inspect { .. }
+        | RetrievalAction::Verify { .. }
+        | RetrievalAction::Follow { need: None, .. } => vec![NeedEntry {
             subject: 0,
             role: NeedRole::Focal,
             anchor: None,
@@ -222,6 +244,7 @@ async fn run_discovery(
     reader: &mut EvidenceReader,
     state: &mut RequestState,
 ) -> crate::EngineResult<()> {
+    check_cancelled(request)?;
     let entries = interpret_need(need);
     let focal_entries = entries
         .iter()
@@ -229,6 +252,7 @@ async fn run_discovery(
         .cloned()
         .collect::<Vec<_>>();
     for entry in focal_entries {
+        check_cancelled(request)?;
         if state.usage.actions >= request.limits.actions {
             state.stop = Some(RetrievalStopReason::ActionLimit);
             break;
@@ -253,6 +277,7 @@ async fn run_discovery(
     }
 
     loop {
+        check_cancelled(request)?;
         if state.usage.actions >= request.limits.actions {
             state.stop = Some(RetrievalStopReason::ActionLimit);
             break;
@@ -262,6 +287,7 @@ async fn run_discovery(
             state.stop = Some(RetrievalStopReason::NoUsefulAction);
             break;
         };
+        check_cancelled(request)?;
         state.last_subject = Some(proposal.subject);
         let origin = proposal.origin;
         match proposal.work {
@@ -469,6 +495,8 @@ async fn search_and_acquire(
     reader: &mut EvidenceReader,
     state: &mut RequestState,
 ) -> crate::EngineResult<()> {
+    check_cancelled(request)?;
+    let allow_remote = source_query_remote_allowed(request, !direct);
     let options = context_options(
         root,
         query,
@@ -476,10 +504,13 @@ async fn search_and_acquire(
         request.limits.hits_per_action,
         &request.routes,
         request.refresh,
-        request.allow_remote,
+        allow_remote,
         None,
     );
+    let mut options = options;
+    options.signal = request.signal.clone();
     let result = Box::pin(service.context(options)).await?;
+    check_cancelled(request)?;
     state.usage.actions = state.usage.actions.saturating_add(1);
     state.usage.queries = state.usage.queries.saturating_add(1);
     state.observations.push(observation_summary(&result, query));
@@ -742,6 +773,10 @@ fn context_options(
         allow_remote,
         ..ContextOptions::default()
     }
+}
+
+fn source_query_remote_allowed(request: &RetrievalRequest, source_derived: bool) -> bool {
+    request.allow_remote && !source_derived
 }
 
 fn context_item_matches_anchor(item: &ContextItem, anchor: &str) -> bool {
@@ -1180,6 +1215,7 @@ async fn inspect_reference(
     reader: &mut EvidenceReader,
     state: &mut RequestState,
 ) -> crate::EngineResult<()> {
+    check_cancelled(request)?;
     let exact = match reader.read(&reference_request(root, reference)) {
         Ok(evidence) => evidence,
         Err(gap) => {
@@ -1234,6 +1270,7 @@ async fn inspect_reference(
         });
         return Ok(());
     }
+    check_cancelled(request)?;
     let options = context_options(
         root,
         &query,
@@ -1241,16 +1278,20 @@ async fn inspect_reference(
         request.limits.hits_per_action,
         &request.routes,
         request.refresh,
-        request.allow_remote,
+        source_query_remote_allowed(request, true),
         Some(&reference.relative_path),
     );
+    let mut options = options;
+    options.signal = request.signal.clone();
     let result = Box::pin(service.context(options)).await?;
+    check_cancelled(request)?;
     state.usage.actions = state.usage.actions.saturating_add(1);
     state.usage.queries = state.usage.queries.saturating_add(1);
     state
         .observations
         .push(observation_summary(&result, &query));
     for item in result.items {
+        check_cancelled(request)?;
         if item.relative_path != reference.relative_path {
             continue;
         }
@@ -1345,9 +1386,10 @@ fn verify_references(
     asserted_material: &[String],
     reader: &mut EvidenceReader,
     mut state: RequestState,
-) -> RetrievalResult {
+) -> crate::EngineResult<RetrievalResult> {
     let mut refreshed_paths = HashSet::new();
     for (index, reference) in references.iter().enumerate() {
+        check_cancelled(request)?;
         let checked = checked_reference(request, root, reference);
         let verification = match checked {
             Err(_) => RetrievalVerification {
@@ -1427,7 +1469,7 @@ fn verify_references(
         usage: state.usage,
     };
     context::enforce_output_budget(&mut result, request.limits.output_bytes);
-    result
+    Ok(result)
 }
 
 #[cfg(test)]

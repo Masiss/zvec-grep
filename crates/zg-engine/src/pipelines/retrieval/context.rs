@@ -188,7 +188,8 @@ pub(super) fn build_result(
         }
     }
 
-    if passages.is_empty() && gaps.is_empty() {
+    let empty_search = !observations.is_empty() && usage.queries > 0 && usage.candidates == 0;
+    if passages.is_empty() && gaps.is_empty() && !empty_search {
         gaps.push(RetrievalGap {
             subject: request.action.need_text().map(str::to_owned),
             reason: RetrievalGapReason::MissingEvidence,
@@ -683,6 +684,65 @@ fn offsets(range: &crate::api::context::result::ContentRange) -> Option<(usize, 
 mod tests {
     use super::*;
     use crate::api::retrieval::RetrievalForm;
+
+    #[test]
+    fn zero_hit_search_is_empty_while_unchecked_empty_state_is_failed() {
+        let request = RetrievalRequest {
+            root: "/workspace".into(),
+            scope: crate::api::retrieval::RetrievalScope::default(),
+            action: crate::api::retrieval::RetrievalAction::Discover {
+                need: crate::api::retrieval::RetrievalNeed {
+                    original: "find this behavior".into(),
+                    anchors: Vec::new(),
+                    emphasis: Vec::new(),
+                },
+            },
+            limits: RetrievalLimits::default(),
+            routes: vec![crate::api::context::options::ContextRouteMode::Fts],
+            refresh: None,
+            caller_held: Vec::new(),
+            allow_remote: false,
+            signal: None,
+        };
+        let entries = vec![NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+        }];
+        let empty_observation = crate::api::retrieval::RetrievalObservationSummary {
+            query: "find this behavior".into(),
+            freshness: Some("current".into()),
+            read_view: Some(crate::api::context::result::ContextReadView::Published),
+            generation: None,
+        };
+        let empty = build_result(
+            &request,
+            std::path::Path::new("/workspace"),
+            &entries,
+            super::super::RequestState {
+                observations: vec![empty_observation],
+                usage: crate::api::retrieval::RetrievalUsage {
+                    queries: 1,
+                    ..crate::api::retrieval::RetrievalUsage::default()
+                },
+                ..super::super::RequestState::default()
+            },
+        );
+        assert_eq!(empty.status, RetrievalStatus::Empty);
+        assert!(empty.gaps.is_empty());
+
+        let failed = build_result(
+            &request,
+            std::path::Path::new("/workspace"),
+            &entries,
+            super::super::RequestState::default(),
+        );
+        assert_eq!(failed.status, RetrievalStatus::Failed);
+        assert_eq!(failed.gaps.len(), 1);
+        assert_eq!(failed.gaps[0].reason, RetrievalGapReason::MissingEvidence);
+    }
+
     #[test]
     fn context_prioritizes_focal_and_closes_required_witnesses_before_extra_support() {
         let entries = vec![
@@ -841,6 +901,7 @@ mod tests {
             refresh: None,
             caller_held: Vec::new(),
             allow_remote: false,
+            signal: None,
         };
         let entries = vec![
             NeedEntry {
@@ -959,6 +1020,7 @@ mod tests {
             refresh: None,
             caller_held: Vec::new(),
             allow_remote: false,
+            signal: None,
         };
         let state = super::super::RequestState {
             candidates: vec![source, target],
