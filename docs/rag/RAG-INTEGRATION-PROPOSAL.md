@@ -428,9 +428,10 @@ under the same evidence cap. The trace still shows generic cues such as
 `Parameters`, `FnOnce`, `Some`, `is_none` and `unwrap_or`. Reference trust still
 does not surface `checked_reference` at the current cap. The measured gains do
 not justify raising a default: the remaining failure is target acquisition,
-not insufficient envelope headroom. Full adaptive MCP host delivery,
-model-visible token accounting and concurrent process-tree peaks remain
-unmeasured.
+not insufficient envelope headroom. At this nine-source checkpoint, adaptive
+MCP wire delivery, model-visible token accounting and concurrent process-tree
+peaks were unmeasured; the later ten-source section records the direct MCP
+wire test.
 
 ### Ten-source reference-trust expansion and latest receipt
 
@@ -469,10 +470,16 @@ Process high-water RSS was 205,648 KiB including index construction and all
 queries; index construction took 1,770 ms. Warm per-call RSS boundaries were
 158,152–160,508 KiB. Those are process samples, not per-call peaks or an
 operational concurrency envelope. Canonical first-response bodies ranged from
-1,952 to 11,483 bytes; the actual external adaptive-MCP host/model payload and
-model-visible tokens remain unmeasured. The separate wire fixture still proves
-actual delivery for a checked Inspect response only (495 text bytes, 557
-serialized bytes).
+1,952 to 11,483 bytes. A separate RMCP client/server wire test now runs adaptive
+Discovery against the same ten-source fixture three times. Every host response
+contains both cancellation and consent witness groups; text bodies are 10,471
+bytes and serialized `CallToolResponse` values are 10,684 bytes on all three
+calls. Warm transport p50 is 129,984 µs (samples: 129,984, 141,948 and 124,571
+µs). Index construction uses a loopback-only mock embedding endpoint; measured
+retrieval is FTS-only. This verifies the actual direct MCP protocol boundary.
+External host/model truncation, tokenization, retries, failed-call costs and
+child work remain unmeasured. The earlier Inspect wire fixture also passes
+(495 text bytes, 557 serialized bytes).
 
 One low-cost policy experiment filtered the observed generic `is_empty` cue.
 On the same ten-source task, acquisition instead spent its extra query on
@@ -511,7 +518,7 @@ negative tasks must contain zero fabricated supported relationships. Every
 request must remain within the exact counter ceilings below. This ten-source
 pilot currently fails the reference-trust positive task at 0/2 groups. Keep
 per-family paired latency and host-token ratios as measured outputs until a
-matched baseline and full adapter delivery exist. The current adaptive/Core
+matched baseline and external host/model delivery exist. The current adaptive/Core
 warm p50 ratios are about 4.3x, 6.1x, 4.1x and 1.4x for the three Rust tasks and
 Markdown respectively, so the Technical Specification's 1.10 wall-time ratio
 candidate is not supported by this baseline and is not adopted as an M2

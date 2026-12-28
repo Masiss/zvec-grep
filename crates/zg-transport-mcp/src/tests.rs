@@ -1,6 +1,14 @@
 use std::{
+    fs,
+    io::{Read, Write},
+    net::{SocketAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread::{self, JoinHandle},
+    time::Duration,
 };
 
 use rmcp::ServerHandler;
@@ -1310,6 +1318,108 @@ fn digest_hex(digest: &[u8]) -> String {
     encoded
 }
 
+struct LocalEmbeddingServer {
+    address: SocketAddr,
+    stopping: Arc<AtomicBool>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl LocalEmbeddingServer {
+    fn start() -> std::io::Result<Self> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        listener.set_nonblocking(true)?;
+        let address = listener.local_addr()?;
+        let stopping = Arc::new(AtomicBool::new(false));
+        let worker = thread::spawn({
+            let stopping = Arc::clone(&stopping);
+            move || {
+                while !stopping.load(Ordering::Acquire) {
+                    match listener.accept() {
+                        Ok((stream, _)) => serve_local_embeddings(stream).expect("mock response"),
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(2));
+                        }
+                        Err(error) => panic!("mock listener: {error}"),
+                    }
+                }
+            }
+        });
+        Ok(Self {
+            address,
+            stopping,
+            worker: Some(worker),
+        })
+    }
+}
+
+impl Drop for LocalEmbeddingServer {
+    fn drop(&mut self) {
+        self.stopping.store(true, Ordering::Release);
+        if let Some(worker) = self.worker.take() {
+            let joined = worker.join();
+            if !thread::panicking() {
+                assert!(joined.is_ok(), "mock embedding worker must exit cleanly");
+            }
+        }
+    }
+}
+
+fn serve_local_embeddings(mut stream: TcpStream) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+    let mut request = Vec::new();
+    let mut buffer = [0; 4096];
+    let (body_start, body_len) = loop {
+        let count = stream.read(&mut buffer)?;
+        if count == 0 {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        request.extend_from_slice(&buffer[..count]);
+        if let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+            let header = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+            let length = header
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length:"))
+                .ok_or(std::io::ErrorKind::InvalidData)?
+                .trim()
+                .parse::<usize>()
+                .map_err(|_| std::io::ErrorKind::InvalidData)?;
+            break (end + 4, length);
+        }
+    };
+    while request.len() < body_start + body_len {
+        let count = stream.read(&mut buffer)?;
+        if count == 0 {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        request.extend_from_slice(&buffer[..count]);
+    }
+    let body: serde_json::Value =
+        serde_json::from_slice(&request[body_start..body_start + body_len])?;
+    let dimension = usize::try_from(body["dimensions"].as_u64().unwrap_or(1024))
+        .map_err(|_| std::io::ErrorKind::InvalidData)?
+        .max(1);
+    let inputs = body["input"]
+        .as_array()
+        .ok_or(std::io::ErrorKind::InvalidData)?;
+    let data = inputs
+        .iter()
+        .enumerate()
+        .map(|(index, _)| {
+            let mut embedding = vec![0.0_f32; dimension];
+            embedding[index % dimension] = 1.0;
+            serde_json::json!({"index": index, "embedding": embedding})
+        })
+        .collect::<Vec<_>>();
+    let response = serde_json::to_vec(&serde_json::json!({"data": data}))?;
+    write!(
+        stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        response.len()
+    )?;
+    stream.write_all(&response)
+}
+
 #[tokio::test]
 async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
     use rmcp::{ServiceExt, model::CallToolRequestParams};
@@ -1404,4 +1514,161 @@ async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
     })
     .await
     .expect("host-delivery protocol test terminates");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // Keep the isolated index and actual host-wire receipt together.
+async fn adaptive_discovery_delivers_checked_rust_witnesses_through_the_mcp_host_wire() {
+    use rmcp::{ServiceExt, model::CallToolRequestParams};
+    use zg_engine::api::{
+        context::options::ContextRouteMode,
+        index::{
+            IndexOptions,
+            options::{Device, EmbeddingModelSpec},
+        },
+        retrieval::{NeedRole, RetrievalAction, RetrievalNeed, RetrievalRequest},
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), Box::pin(async {
+        const SOURCES: &[&str] = &[
+            "crates/zg-transport-mcp/src/server.rs",
+            "crates/zg-transport-mcp/src/toolset.rs",
+            "crates/zg-transport-mcp/src/consent.rs",
+            "crates/zg-transport-mcp/src/consent/continuation.rs",
+            "crates/zg-transport-mcp/src/request.rs",
+            "crates/zg-engine/src/api/retrieval.rs",
+            "crates/zg-engine/src/api/evidence.rs",
+            "crates/zg-engine/src/pipelines/retrieval.rs",
+            "crates/zg-daemon/src/workspace_runtime/operations.rs",
+            "docs/rag/RAG-TECHNICAL-SPEC.md",
+        ];
+        let temporary = tempfile::tempdir().expect("isolated Rust/Markdown workspace");
+        let root = fs::canonicalize(temporary.path()).expect("canonical workspace");
+        let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for relative in SOURCES {
+            let source = repository.join(relative);
+            let destination = root.join(relative);
+            fs::create_dir_all(destination.parent().expect("source parent"))
+                .expect("create source parent");
+            fs::copy(source, destination).expect("copy local dogfood source");
+        }
+
+        // The isolated endpoint only builds a disposable index; measured RAG
+        // discovery below is FTS-only and no source text leaves this process.
+        let embedding = LocalEmbeddingServer::start().expect("loopback embedding fixture");
+        let engine = Arc::new(ZvecGrep::new());
+        let indexed = engine
+            .index(IndexOptions {
+                root: Some(root.clone()),
+                rebuild: true,
+                embedding: Some(EmbeddingModelSpec {
+                    reference: "qwen/text-embedding-v4".into(),
+                    revision: None,
+                    cache_dir: None,
+                    endpoint: None,
+                    device: Device::Cpu,
+                }),
+                endpoint: Some(format!("http://{}/embeddings", embedding.address)),
+                embedding_concurrency: Some(2),
+                allow_remote: true,
+                api_key: Some("local-test-only".into()),
+                ..IndexOptions::default()
+            })
+            .await
+            .expect("build isolated disposable index");
+        assert_eq!(indexed.files_failed, 0, "all source files indexed");
+
+        let server = ZvecGrepMcpServer::agent_direct_with_retrieval(Arc::clone(&engine));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move {
+            server
+                .serve(server_io)
+                .await
+                .expect("MCP server")
+                .waiting()
+                .await
+        });
+        let client = ().serve(client_io).await.expect("MCP client");
+        let mut wall_micros = Vec::new();
+        let mut delivered_text_bytes = Vec::new();
+        let mut serialized_response_bytes = Vec::new();
+        for _ in 0..3 {
+            let mut input = RetrievalRequest::new(
+                &root,
+                RetrievalAction::Discover {
+                    need: RetrievalNeed {
+                        original: "How does the MCP retrieval handler propagate cancellation and when does it request remote query consent?".into(),
+                        anchors: vec![
+                            "zvec_grep_retrieve".into(),
+                            "request::run".into(),
+                            "CancellationToken".into(),
+                        ],
+                        emphasis: vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+                    },
+                },
+            );
+            input.routes = vec![ContextRouteMode::Fts];
+            input.allow_remote = false;
+            input.refresh = Some(zg_engine::api::context::options::RefreshPolicy::Off);
+            let mut request = CallToolRequestParams::new(RETRIEVAL_TOOL_NAME);
+            request.arguments = serde_json::to_value(input)
+                .expect("typed retrieval request")
+                .as_object()
+                .cloned();
+            let started = std::time::Instant::now();
+            let reply = client.call_tool(request).await.expect("host tool call");
+            wall_micros.push(started.elapsed().as_micros());
+            assert!(!reply.is_error.unwrap_or(false), "host response: {reply:?}");
+            assert_eq!(reply.content.len(), 1, "one canonical host text block");
+            let ContentBlock::Text(text) = &reply.content[0] else {
+                panic!("adaptive retrieval context is delivered as text");
+            };
+            let delivered_passage = |path: &str, markers: &[&str]| {
+                text.text.split("--- P").skip(1).any(|passage| {
+                    passage.contains(path) && markers.iter().all(|marker| passage.contains(marker))
+                })
+            };
+            let request_witness = delivered_passage(
+                "crates/zg-transport-mcp/src/request.rs",
+                &["child_token", "signal"],
+            );
+            let consent_witness = delivered_passage(
+                "crates/zg-transport-mcp/src/server.rs",
+                &["RetrievalAction::Discover", "consent::search"],
+            );
+            assert!(
+                request_witness,
+                "MCP host body omitted request cancellation witness: {}",
+                text.text
+            );
+            assert!(
+                consent_witness,
+                "MCP host body omitted server consent witness: {}",
+                text.text
+            );
+            delivered_text_bytes.push(text.text.len());
+            serialized_response_bytes.push(
+                serde_json::to_vec(&reply)
+                    .expect("serialize host response")
+                    .len(),
+            );
+            assert!(text.text.len() <= 32 * 1024);
+            assert!(serialized_response_bytes.last().copied().unwrap_or_default() <= 1024 * 1024);
+        }
+        let mut sorted_wall_micros = wall_micros.clone();
+        sorted_wall_micros.sort_unstable();
+        println!(
+            "MCP_RAG_ADAPTIVE_DELIVERY warm_wall_micros={wall_micros:?} p50_wall_micros={} text_bytes={delivered_text_bytes:?} serialized_bytes={serialized_response_bytes:?} witnesses=2/2_each",
+            sorted_wall_micros[1]
+        );
+
+        client.cancel().await.expect("close MCP client");
+        task.await
+            .expect("MCP server task")
+            .expect("server shutdown");
+        engine.close();
+    }))
+    .await
+    .expect("adaptive host-delivery test terminates");
 }
