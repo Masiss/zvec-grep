@@ -368,54 +368,69 @@ pressure, C# helper acquisition and context witness selection. The focused
 retrieval suite passes 26 tests with one ignored diagnostic; the full engine
 suite passes 955 with 34 ignored.
 
-Two policy experiments were rejected from counterexamples. Appending the full
-original question to a source cue caused the C# helper regression to lose its
-checked complementary passage, so source-derived probes keep the existing cue
-query. A global two-cue-per-subject cap reduced one Rust task from 11 to 6
-queries but removed its resident-operation witness. A per-candidate frequency
-tie-break likewise failed to improve all three Rust tasks. The retained cue
-selection is unchanged; the next intelligence work must improve discriminating
-leads without suppressing a useful branch.
+Several policy experiments were rejected. Appending the full original question
+to a source cue caused the C# helper regression to lose its checked
+complementary passage, so probes keep the existing cue query. A global
+two-cue-per-subject cap removed a resident-operation witness. A frequency
+tie-break did not improve all three needs. Allowing every unqualified
+lower-case call added noisy `tool` and `retrieve` probes and displaced useful
+context. The retained policy recognizes a Rust module-qualified call such as
+`consent::retrieval_search_options` as a discriminating cue and orders
+qualified call paths ahead of generic call names. This is still a small
+development policy supported by a four-need diagnostic, not a generic-language
+qualification.
 
-The final matched follow-up used the same six-source Rust/Markdown snapshot,
+The final matched follow-up used a nine-source Rust/Markdown snapshot. It adds
+the MCP tool registration, server handler and consent policy/continuation files
+to the earlier six-source set; the previous consent task lacked its target
+source. All nine files were indexed from this local checkout. The test used
 FTS-only measured searches, the local embedding stub only for index creation,
 three warm repetitions, and the existing request limits. Snapshot SHA-256 is
-`ce3894dc1368de3e42380b19c1bc2e4e2ad46b4fae305c983d18206a2cddf550`. Values
+`1e3c4d44c1d885941e8ed4dcc1630b536e7ceb30b439427b1a7cc0d4dbd19bf4`. Values
 are medians; the small run is diagnostic only.
 
-| Need | Core p50 (ms) | Verified discovery-only p50 (ms) | Adaptive p50 (ms) | Adaptive work: queries / candidates / evidence requests / source bytes / intermediate bytes | Actual first response |
+| Need | Core p50 (ms) | Verified discovery-only p50 (ms) | Adaptive p50 (ms) | Adaptive work: queries / candidates / evidence requests / source bytes / intermediate bytes | Required witnesses in adaptive / discovery-only canonical body |
 |---|---:|---:|---:|---|---|
-| Rust MCP cancellation and consent | 28.9 | 42.0 | 220.9 | 11 / 65 / 16 / 141,308 / 64,674 | Partial; request handler (2,136 bytes) plus resident operation (4,970 bytes, qualification). One support link is omitted. |
-| Rust resident freshness | 23.3 | 34.2 | 196.1 | 11 / 63 / 13 / 232,563 / 65,424 | Partial; four passages (7,708 retained bytes), including two pipeline extents, but no resident-operation witness. |
-| Rust reference trust | 23.9 | 36.7 | 152.0 | 7 / 48 / 16 / 224,352 / 63,066 | Partial; pipeline and specification passages (8,294 retained bytes), with three omitted support links. |
-| Markdown evidence instrument | 22.8 | 34.0 | 34.7 | 1 / 8 / 8 / 232,563 / 16,603 | Complete; one 1,212-byte checked specification passage, no additional acquisition. |
+| Rust MCP cancellation and consent | 25.2 | 33.8 | 118.6 | 5 / 40 / 16 / 259,803 / 55,353 | 2/2 groups / 1/2 groups; request cancellation and server consent gate are both present in the rendered response. |
+| Rust resident freshness | 21.6 | 29.2 | 116.6 | 6 / 43 / 16 / 264,887 / 45,418 | 2/2 groups / 1/2 groups; API policies and resident refresh handling are both present. |
+| Rust reference trust | 21.4 | 31.6 | 156.8 | 8 / 56 / 16 / 237,977 / 65,468 | 0/1 groups / 0/1 groups; neither response includes the `checked_reference` witness. |
+| Markdown evidence instrument | 18.6 | 27.1 | 27.1 | 1 / 8 / 8 / 267,184 / 9,899 | 1/1 group / 1/1 group; the measured evidence instrument is present in both. |
 
-The Rust p50 range is 152.0–220.9 ms adaptive versus 23.3–28.9 ms Core and
-34.2–42.0 ms verified discovery-only. All three Rust responses remain partial;
-the Markdown control is complete without expansion. Actual first-response
-canonical output ranged from 1,953 to 12,366 bytes. A single caller-held
-continuation revalidated its source and returned only the held reference. The
-cumulative first-response plus continuation source bytes were 149,519,
-261,785, 288,008 and 323,818 respectively; cumulative evidence requests were
-17, 14, 17 and 9.
+The Rust p50 range is 116.6–156.8 ms adaptive versus 21.4–25.2 ms Core and
+29.2–33.8 ms verified discovery-only. The marker probe searches the exact
+canonical `render_text()` body and credits a required group only when the
+whole checked passage is present at its expected path. It is a small
+first-party diagnostic, not a semantic grader or independently labeled
+benchmark. Two of three Rust needs have all marker groups in the adaptive body
+while the equal-output control misses one group in each. The reference-trust
+need still fails in both arms. Engine status remains `Partial` for all Rust
+needs because unrelated link/evidence omissions remain; marker coverage
+isolates the task observations and does not override that truthful status.
+Markdown completes in both arms. Actual first-response canonical output ranged
+from 1,952 to 12,720 bytes. A caller-held continuation revalidated its source
+and returned only the held reference. Cumulative first-response plus
+continuation source bytes were 286,392, 294,109, 302,637 and 358,439
+respectively; cumulative evidence requests were 17, 17, 17 and 9.
 
 Across index construction and all dogfood calls, observed process high-water
-RSS was 197,448 KiB. Warm per-call RSS boundaries were 152,456–155,824 KiB
-(about 149–152 MiB); the
-pilot did not capture per-call peak RSS or allocator/native peaks. Warm
-adaptive process logical reads were about 0.37–0.89 MB per request, with zero
-physical read bytes in these samples. Coarse process CPU ticks ranged from 3
-to 22 user and 0 to 1 system ticks; tick frequency was not normalized. Index
-construction took 1,186 ms and dominated the observed write volume. These data
-describe a single-process, low-concurrency local run and do not define safe
-host capacity.
+RSS was 202,072 KiB. Warm per-call RSS boundaries were 155,860–158,720 KiB
+(about 152–155 MiB); the pilot did not capture per-call peak RSS or
+allocator/native peaks. Warm adaptive process logical reads were about
+0.40–0.87 MB per request, with zero physical read bytes in these samples.
+Coarse process CPU ticks ranged from 2 to 17 user and 0 to 1 system ticks; tick
+frequency was not normalized. Index construction took 1,120 ms and dominated
+the observed write volume. These data describe a single-process,
+low-concurrency local run and do not define safe host capacity.
 
-The query trace shows repeated generic source cues such as `Parameters`,
-`FnOnce`, `Some`, `is_none` and `unwrap_or` alongside the useful named leads.
-This is the current avoidable-work signal. More evidence or a larger default
-would not be justified by these results: required support still goes missing
-at the present ceilings. Full adaptive MCP host delivery, model-visible token
-accounting and concurrent process-tree peaks remain unmeasured.
+Qualified call paths reduced the MCP task from 9 to 5 queries and 53 to 40
+candidates, and both MCP and resident tasks met their literal witness probes
+under the same evidence cap. The trace still shows generic cues such as
+`Parameters`, `FnOnce`, `Some`, `is_none` and `unwrap_or`. Reference trust still
+does not surface `checked_reference` at the current cap. The measured gains do
+not justify raising a default: the remaining failure is target acquisition,
+not insufficient envelope headroom. Full adaptive MCP host delivery,
+model-visible token accounting and concurrent process-tree peaks remain
+unmeasured.
 
 ### M2 envelope and acceptance criteria
 
