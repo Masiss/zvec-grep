@@ -25,6 +25,7 @@ use self::acquisition::{
 };
 
 const MAX_PENDING_PROPOSALS: usize = 64;
+const MAX_DERIVED_CUE_BYTES: usize = 256;
 
 #[derive(Clone, Debug)]
 pub(super) struct Candidate {
@@ -35,6 +36,7 @@ pub(super) struct Candidate {
     pub(super) form: RetrievalForm,
     pub(super) order: usize,
     pub(super) unit_range: Option<ContentRange>,
+    pub(super) cues: Vec<String>,
 }
 
 #[derive(Default)]
@@ -99,6 +101,7 @@ pub(crate) async fn run(
                         Candidate {
                             subject: 0,
                             roles: vec![NeedRole::Focal],
+                            cues: expansion_cues(&evidence.relative_path, &evidence.content),
                             evidence,
                             direct: true,
                             form: RetrievalForm::Compact,
@@ -233,6 +236,7 @@ async fn run_discovery(
                             Candidate {
                                 subject: proposal.subject,
                                 roles: vec![proposal.role],
+                                cues: expansion_cues(&evidence.relative_path, &evidence.content),
                                 evidence,
                                 direct: false,
                                 form: RetrievalForm::Expanded,
@@ -287,6 +291,7 @@ fn proposals_for(
     let mut proposals = Vec::new();
     let mut order = state.usage.actions;
     let mut first_focal = HashSet::new();
+    let original = need.original.to_ascii_lowercase();
     for candidate in candidates {
         let focal_frontier = candidate.direct
             && candidate.roles.contains(&NeedRole::Focal)
@@ -334,11 +339,11 @@ fn proposals_for(
                 }
             }
         }
-        for identifier in identifier_cues(&candidate.evidence.content)
-            .into_iter()
-            .take(2)
-        {
-            if need.anchors.iter().any(|anchor| anchor == &identifier) {
+        for identifier in candidate.cues.iter().take(2) {
+            let normalized_identifier = identifier.to_ascii_lowercase();
+            if need.anchors.iter().any(|anchor| anchor == identifier)
+                || contains_phrase(&original, &normalized_identifier)
+            {
                 continue;
             }
             let role = entries
@@ -354,7 +359,7 @@ fn proposals_for(
                         )
                 })
                 .map_or(NeedRole::RelatedSupport, |entry| entry.role);
-            if state.seen_queries.contains(&identifier) {
+            if state.seen_queries.contains(identifier) {
                 continue;
             }
             proposals.push(AcquisitionProposal {
@@ -472,6 +477,7 @@ async fn search_and_acquire(
                         Candidate {
                             subject,
                             roles,
+                            cues: expansion_cues(&evidence.relative_path, &evidence.content),
                             evidence,
                             direct,
                             form: if offsets(&item.range) == offsets(&item.content_range) {
@@ -507,6 +513,7 @@ async fn search_and_acquire(
                     == Some((evidence_request.start_byte, evidence_request.end_byte))
         }) {
             let evidence = existing.evidence.clone();
+            let cues = existing.cues.clone();
             let roles = roles_for_checked_evidence(entries, subject, role, &evidence.content);
             let roles = roles_distinct_from_focal(subject, &evidence, roles, state);
             if roles.is_empty() {
@@ -518,6 +525,7 @@ async fn search_and_acquire(
                 Candidate {
                     subject,
                     roles,
+                    cues,
                     evidence,
                     direct,
                     form: if offsets(&item.range) == offsets(&item.content_range) {
@@ -575,22 +583,30 @@ fn roles_distinct_from_focal(
     mut roles: Vec<NeedRole>,
     state: &RequestState,
 ) -> Vec<NeedRole> {
-    if roles.contains(&NeedRole::RelatedSupport)
-        && state.candidates.iter().any(|candidate| {
-            candidate.direct
-                && candidate.subject == subject
-                && candidate.roles.contains(&NeedRole::Focal)
-                && candidate.evidence.relative_path == evidence.relative_path
-                && candidate.evidence.source_sha256 == evidence.source_sha256
-                && match (offsets(&candidate.evidence.range), offsets(&evidence.range)) {
-                    (Some((left_start, left_end)), Some((right_start, right_end))) => {
-                        left_start < right_end && right_start < left_end
-                    }
-                    _ => false,
+    if roles.iter().any(|role| {
+        matches!(
+            role,
+            NeedRole::RelatedSupport | NeedRole::Definition | NeedRole::Effect
+        )
+    }) && state.candidates.iter().any(|candidate| {
+        candidate.direct
+            && candidate.subject == subject
+            && candidate.roles.contains(&NeedRole::Focal)
+            && candidate.evidence.relative_path == evidence.relative_path
+            && candidate.evidence.source_sha256 == evidence.source_sha256
+            && match (offsets(&candidate.evidence.range), offsets(&evidence.range)) {
+                (Some((left_start, left_end)), Some((right_start, right_end))) => {
+                    left_start < right_end && right_start < left_end
                 }
-        })
-    {
-        roles.retain(|role| *role != NeedRole::RelatedSupport);
+                _ => false,
+            }
+    }) {
+        roles.retain(|role| {
+            !matches!(
+                role,
+                NeedRole::RelatedSupport | NeedRole::Definition | NeedRole::Effect
+            )
+        });
     }
     roles
 }
@@ -910,6 +926,7 @@ fn identifier_cues(text: &str) -> Vec<String> {
             continue;
         };
         if word.len() < 3
+            || word.len() > MAX_DERIVED_CUE_BYTES
             || STOP.iter().any(|stop| word.eq_ignore_ascii_case(stop))
             || (!word.chars().any(char::is_uppercase) && !word.contains('_'))
         {
@@ -926,6 +943,64 @@ fn identifier_cues(text: &str) -> Vec<String> {
         .take(4)
         .map(|(_, _, word)| word)
         .collect()
+}
+
+fn expansion_cues(path: &Path, content: &str) -> Vec<String> {
+    match path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some(
+            "cs" | "rs" | "py" | "js" | "jsx" | "ts" | "tsx" | "go" | "java" | "c" | "h" | "cpp"
+            | "cc" | "cxx",
+        ) => identifier_cues(content)
+            .into_iter()
+            .filter(|identifier| {
+                content.match_indices(identifier).any(|(start, matched)| {
+                    content[start + matched.len()..]
+                        .trim_start()
+                        .starts_with('(')
+                })
+            })
+            .collect(),
+        Some("md" | "mdx" | "markdown") => markdown_reference_cues(content),
+        _ => Vec::new(),
+    }
+}
+
+fn markdown_reference_cues(text: &str) -> Vec<String> {
+    let mut cues = Vec::new();
+    for line in text.lines() {
+        let normalized = line.to_ascii_lowercase();
+        for marker in ["appendix ", "section ", "§"] {
+            let Some(start) = normalized.find(marker) else {
+                continue;
+            };
+            let Some(reference) = line.get(start..) else {
+                continue;
+            };
+            let cue = reference
+                .split([',', ';', '.', ':', ')', ']'])
+                .next()
+                .unwrap_or_default()
+                .split_whitespace()
+                .take(4)
+                .collect::<Vec<_>>()
+                .join(" ");
+            if cue.len() > marker.trim().len()
+                && cue.len() <= MAX_DERIVED_CUE_BYTES
+                && !cues.contains(&cue)
+            {
+                cues.push(cue);
+                if cues.len() == 2 {
+                    return cues;
+                }
+            }
+        }
+    }
+    cues
 }
 
 fn query_for(need: &RetrievalNeed, anchor: Option<&str>) -> String {
@@ -1004,6 +1079,8 @@ fn map_evidence_gap(
     }
 }
 
+// Preserve the ordered verify-then-expand interaction as one readable flow.
+#[allow(clippy::too_many_lines)]
 async fn inspect_reference(
     service: &EngineService,
     request: &RetrievalRequest,
@@ -1032,6 +1109,7 @@ async fn inspect_reference(
         Candidate {
             subject: 0,
             roles: vec![NeedRole::Focal],
+            cues: expansion_cues(&exact.relative_path, &exact.content),
             evidence: exact.clone(),
             direct: true,
             form: RetrievalForm::Compact,
@@ -1092,6 +1170,7 @@ async fn inspect_reference(
                     Candidate {
                         subject: 0,
                         roles: vec![NeedRole::RelatedSupport],
+                        cues: expansion_cues(&evidence.relative_path, &evidence.content),
                         evidence,
                         direct: false,
                         form: RetrievalForm::Expanded,

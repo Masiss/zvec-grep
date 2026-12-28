@@ -82,6 +82,8 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
         ("affected", NeedRole::Effect),
         ("impact", NeedRole::Effect),
         ("change", NeedRole::Effect),
+        ("changes", NeedRole::Effect),
+        ("write", NeedRole::Effect),
         ("writes", NeedRole::Effect),
         ("when", NeedRole::Qualification),
         ("skip", NeedRole::Qualification),
@@ -275,6 +277,9 @@ mod tests {
             1
         );
         assert!(definitions.iter().all(|entry| entry.subject == 0));
+
+        let writes = interpret_need(&need("What does a service write?", &[]));
+        assert!(writes.iter().any(|entry| entry.role == NeedRole::Effect));
     }
 
     #[test]

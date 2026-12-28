@@ -496,6 +496,82 @@ mod tests {
     }
 
     #[test]
+    fn marginal_selector_covers_more_roles_than_equal_budget_rank_order() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Qualification,
+                anchor: None,
+                priority: 60,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Effect,
+                anchor: None,
+                priority: 60,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 50,
+            },
+        ];
+        let limits = RetrievalLimits {
+            passages: 3,
+            retained_bytes: 20,
+            output_bytes: 1024,
+            ..RetrievalLimits::default()
+        };
+        let candidates = vec![
+            test_candidate(0, NeedRole::Focal, "focal!", true, 0),
+            test_candidate(0, NeedRole::Focal, "duplicate", true, 1),
+            test_candidate(0, NeedRole::Qualification, "guard", false, 2),
+            test_candidate(0, NeedRole::Effect, "effect", false, 3),
+            test_candidate(0, NeedRole::RelatedSupport, "support", false, 4),
+        ];
+        let policy = select_candidates(&candidates, &entries, limits);
+        let rank_order = (0..candidates.len())
+            .take(limits.passages)
+            .scan(0usize, |used, index| {
+                let bytes = candidates[index].evidence.content.len();
+                if bytes > limits.retained_bytes.saturating_sub(*used) {
+                    return None;
+                }
+                *used = used.saturating_add(bytes);
+                Some(index)
+            })
+            .collect::<Vec<_>>();
+        let role_coverage = |selection: &[usize]| {
+            entries
+                .iter()
+                .filter(|entry| {
+                    selection.iter().any(|index| {
+                        candidates[*index].subject == entry.subject
+                            && candidates[*index].roles.contains(&entry.role)
+                    })
+                })
+                .count()
+        };
+        let retained_bytes = |selection: &[usize]| {
+            selection
+                .iter()
+                .map(|index| candidates[*index].evidence.content.len())
+                .sum::<usize>()
+        };
+        assert!(retained_bytes(&policy) <= limits.retained_bytes);
+        assert!(retained_bytes(&rank_order) <= limits.retained_bytes);
+        assert_eq!(role_coverage(&policy), 3);
+        assert_eq!(role_coverage(&rank_order), 2);
+    }
+
+    #[test]
     fn context_selection_uses_retained_source_budget_separately_from_render_budget() {
         let entries = vec![
             NeedEntry {
@@ -625,6 +701,7 @@ mod tests {
         Candidate {
             subject,
             roles: vec![role],
+            cues: Vec::new(),
             evidence: EvidenceItem {
                 project: "workspace".into(),
                 relative_path: format!("{order}.cs").into(),

@@ -238,6 +238,35 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     )
     .expect("write independent quota fixture");
     fs::write(
+        root.join("src/Reservation.cs"),
+        concat!(
+            "namespace Shop;\n",
+            "public class ReservationService\n",
+            "{\n",
+            "    public void Apply(int reservationId)\n",
+            "    {\n",
+            "        if (reservationId < 0) return;\n",
+            "        AuditLog.WriteChange(reservationId);\n",
+            "    }\n",
+            "}\n",
+        ),
+    )
+    .expect("write reservation effect source");
+    fs::write(
+        root.join("src/AuditLog.cs"),
+        concat!(
+            "namespace Shop;\n",
+            "public static class AuditLog\n",
+            "{\n",
+            "    public static void WriteChange(int reservationId)\n",
+            "    {\n",
+            "        EventStore.Append(\"reservation_changed\", reservationId);\n",
+            "    }\n",
+            "}\n",
+        ),
+    )
+    .expect("write audit effect target");
+    fs::write(
         root.join("docs/release.md"),
         concat!(
             "# Current release procedure\n",
@@ -403,6 +432,10 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
         "both independent alternative witnesses should be selected: {comparison:?}"
     );
     assert_eq!(comparison.groups.len(), 2);
+    assert_eq!(
+        comparison.usage.queries, 2,
+        "stop after both sides are checked"
+    );
     assert!(
         comparison
             .groups
@@ -420,6 +453,47 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
             .passages
             .iter()
             .any(|passage| passage.evidence.relative_path == Path::new("docs/release.md"))
+    );
+
+    let effect_need = need("What does Apply write when a reservation changes?");
+    let mut direct_effect_request = request(
+        root,
+        RetrievalAction::Discover {
+            need: effect_need.clone(),
+        },
+    );
+    direct_effect_request.limits.actions = 1;
+    direct_effect_request.limits.hits_per_action = 1;
+    let direct_effect = engine
+        .retrieve(direct_effect_request)
+        .await
+        .expect("run direct-only effect control");
+    assert!(
+        direct_effect
+            .passages
+            .iter()
+            .all(|passage| passage.evidence.relative_path != Path::new("src/AuditLog.cs"))
+    );
+
+    let mut adaptive_effect_request =
+        request(root, RetrievalAction::Discover { need: effect_need });
+    adaptive_effect_request.limits.hits_per_action = 1;
+    let adaptive_effect = engine
+        .retrieve(adaptive_effect_request)
+        .await
+        .expect("acquire a source-backed effect candidate");
+    let audit = adaptive_effect
+        .passages
+        .iter()
+        .find(|passage| passage.evidence.relative_path == Path::new("src/AuditLog.cs"))
+        .expect("adaptive acquisition should reach the audit handler");
+    assert!(audit.evidence.content.contains("reservation_changed"));
+    assert!(adaptive_effect.usage.queries > direct_effect.usage.queries);
+    assert!(
+        adaptive_effect
+            .groups
+            .iter()
+            .any(|group| { !group.focal.is_empty() && group.required.contains(&audit.id) })
     );
 
     fs::write(
@@ -451,6 +525,7 @@ fn identifier_cues_prioritize_call_shaped_names_as_retrieval_hints() {
             .map(String::as_str),
         Some("CountActive")
     );
+    assert!(super::identifier_cues(&format!("{}()", "A".repeat(257))).is_empty());
 }
 
 #[test]
@@ -540,6 +615,7 @@ fn intermediate_evidence_budget_is_cumulative_across_candidates() {
     let make_candidate = |path: &str, content: &str, order| super::Candidate {
         subject: 0,
         roles: vec![NeedRole::Focal],
+        cues: super::expansion_cues(Path::new(path), content),
         evidence: crate::api::evidence::EvidenceItem {
             project: "/workspace".into(),
             relative_path: path.into(),
