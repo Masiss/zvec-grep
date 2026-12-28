@@ -80,7 +80,7 @@ struct RequestState {
     usage: RetrievalUsage,
     next_order: usize,
     subject_turns: HashMap<usize, usize>,
-    entry_turns: HashMap<(usize, NeedRole), usize>,
+    entry_turns: HashMap<usize, usize>,
     reserved_intermediate_bytes: usize,
     stop: Option<RetrievalStopReason>,
     verifications: Vec<RetrievalVerification>,
@@ -261,7 +261,7 @@ async fn run_discovery(
         .filter(|entry| entry.role == NeedRole::Focal)
         .cloned()
         .collect::<Vec<_>>();
-    for (index, entry) in focal_entries.iter().enumerate() {
+    for (position, entry) in focal_entries.iter().enumerate() {
         check_cancelled(request)?;
         if state.usage.actions >= request.limits.actions {
             state.stop = Some(RetrievalStopReason::ActionLimit);
@@ -270,11 +270,12 @@ async fn run_discovery(
         let query = query_for(need, entry.anchor.as_deref());
         if state.seen_queries.insert(query.clone()) {
             *state.subject_turns.entry(entry.subject).or_default() += 1;
-            *state
-                .entry_turns
-                .entry((entry.subject, entry.role))
-                .or_default() += 1;
-            let remaining_primary = focal_entries.len().saturating_sub(index + 1);
+            for (served_entry, need_entry) in entries.iter().enumerate() {
+                if need_entry.subject == entry.subject {
+                    *state.entry_turns.entry(served_entry).or_default() += 1;
+                }
+            }
+            let remaining_primary = focal_entries.len().saturating_sub(position + 1);
             let protected = (remaining_primary > 0).then_some(AcquisitionReservation {
                 actions: 0,
                 evidence_requests: remaining_primary,
@@ -307,7 +308,8 @@ async fn run_discovery(
             state.stop = Some(RetrievalStopReason::ActionLimit);
             break;
         }
-        let mut proposals = proposals_for(need, &entries, &state.candidates, state);
+        let mut proposals =
+            proposals_for(need, &entries, &state.candidates, &state.entry_turns, state);
         let evidence_usage = reader.usage();
         let capacity = ScheduleCapacity {
             actions: request.limits.actions.saturating_sub(state.usage.actions),
@@ -347,10 +349,9 @@ async fn run_discovery(
         check_cancelled(request)?;
         let proposal = choice.proposal;
         *state.subject_turns.entry(proposal.subject).or_default() += 1;
-        *state
-            .entry_turns
-            .entry((proposal.subject, proposal.role))
-            .or_default() += 1;
+        for entry_index in &proposal.served_entries {
+            *state.entry_turns.entry(*entry_index).or_default() += 1;
+        }
         let origin = proposal.origin;
         match proposal.work {
             AcquisitionWork::Read(evidence_request) => {
@@ -435,11 +436,15 @@ fn proposals_for(
     need: &RetrievalNeed,
     entries: &[NeedEntry],
     candidates: &[Candidate],
+    entry_turns: &HashMap<usize, usize>,
     state: &RequestState,
 ) -> Vec<AcquisitionProposal> {
     let mut proposals = Vec::new();
     let mut order = state.usage.actions;
     let mut first_focal = HashSet::new();
+    let mut proposed_queries = HashSet::new();
+    let mut proposed_evidence = HashSet::new();
+    let mut projected_turns = entry_turns.clone();
     let original = need.original.to_ascii_lowercase();
     for candidate in candidates {
         let focal_frontier = candidate.direct
@@ -456,23 +461,32 @@ fn proposals_for(
             )
         {
             let key = evidence_key(&request);
-            if !state.seen_evidence.contains(&key) {
-                let role = entries
-                    .iter()
-                    .find(|entry| {
-                        entry.subject == candidate.subject && entry.role == NeedRole::Qualification
-                    })
-                    .map_or(NeedRole::RelatedSupport, |entry| entry.role);
+            if !state.seen_evidence.contains(&key) && proposed_evidence.insert(key) {
+                let role = if entries.iter().any(|entry| {
+                    entry.subject == candidate.subject && entry.role == NeedRole::Qualification
+                }) {
+                    NeedRole::Qualification
+                } else {
+                    NeedRole::RelatedSupport
+                };
+                let served_entries = served_entry_indices(entries, candidate.subject);
+                let entry_index = least_served_entry(entries, candidate.subject, &projected_turns);
+                let priority = entry_index.map_or(0, |index| {
+                    *projected_turns.entry(index).or_default() += 1;
+                    entries[index].priority
+                });
                 proposals.push(AcquisitionProposal {
                     subject: candidate.subject,
                     role,
+                    entry: entry_index,
+                    served_entries,
                     work: AcquisitionWork::Read(request),
                     origin: candidate.key().map(|key| CandidateOrigin {
                         key,
                         role,
                         authority: RetrievalLinkAuthority::SameRevisionContext,
                     }),
-                    priority: entry_priority(entries, candidate.subject, role),
+                    priority,
                     order,
                 });
                 order += 1;
@@ -488,6 +502,14 @@ fn proposals_for(
             {
                 continue;
             }
+            if state.seen_queries.contains(identifier)
+                || !proposed_queries.insert(identifier.clone())
+            {
+                continue;
+            }
+            if proposals.len() >= MAX_PENDING_PROPOSALS {
+                return proposals;
+            }
             let role = entries
                 .iter()
                 .find(|entry| {
@@ -500,13 +522,23 @@ fn proposals_for(
                                 | NeedRole::Alternative
                         )
                 })
+                .or_else(|| {
+                    entries.iter().find(|entry| {
+                        entry.subject == candidate.subject && entry.role != NeedRole::Focal
+                    })
+                })
                 .map_or(NeedRole::RelatedSupport, |entry| entry.role);
-            if state.seen_queries.contains(identifier) {
-                continue;
-            }
+            let served_entries = served_entry_indices(entries, candidate.subject);
+            let entry_index = least_served_entry(entries, candidate.subject, &projected_turns);
+            let priority = entry_index.map_or(0, |index| {
+                *projected_turns.entry(index).or_default() += 1;
+                entries[index].priority
+            });
             proposals.push(AcquisitionProposal {
                 subject: candidate.subject,
                 role,
+                entry: entry_index,
+                served_entries,
                 work: AcquisitionWork::Search {
                     query: identifier.clone(),
                 },
@@ -515,25 +547,47 @@ fn proposals_for(
                     role,
                     authority: RetrievalLinkAuthority::CheckedSourceCue,
                 }),
-                priority: entry_priority(entries, candidate.subject, role),
+                priority,
                 order,
             });
             order += 1;
-            if proposals.len() >= MAX_PENDING_PROPOSALS {
-                return proposals;
-            }
         }
     }
     proposals
 }
 
-fn entry_priority(entries: &[NeedEntry], subject: usize, role: NeedRole) -> u8 {
+fn least_served_entry(
+    entries: &[NeedEntry],
+    subject: usize,
+    turns: &HashMap<usize, usize>,
+) -> Option<usize> {
     entries
         .iter()
-        .filter(|entry| entry.subject == subject && entry.role == role)
-        .map(|entry| entry.priority)
-        .max()
-        .unwrap_or_default()
+        .enumerate()
+        .filter(|(_, entry)| entry.subject == subject && entry.role != NeedRole::Focal)
+        .min_by(|(left_index, left), (right_index, right)| {
+            right
+                .priority
+                .cmp(&left.priority)
+                .then_with(|| {
+                    turns
+                        .get(left_index)
+                        .copied()
+                        .unwrap_or_default()
+                        .cmp(&turns.get(right_index).copied().unwrap_or_default())
+                })
+                .then_with(|| left_index.cmp(right_index))
+        })
+        .map(|(index, _)| index)
+}
+
+fn served_entry_indices(entries: &[NeedEntry], subject: usize) -> Vec<usize> {
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry.subject == subject && entry.role != NeedRole::Focal)
+        .map(|(index, _)| index)
+        .collect()
 }
 
 async fn source_derived_context(

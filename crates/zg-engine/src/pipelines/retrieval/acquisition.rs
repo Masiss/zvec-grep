@@ -25,6 +25,10 @@ pub(super) enum AcquisitionWork {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct AcquisitionProposal {
     pub(super) subject: usize,
+    /// Stable index in the interpreted need-entry list for this request.
+    pub(super) entry: Option<usize>,
+    /// Every live entry served by the same shared acquisition action.
+    pub(super) served_entries: Vec<usize>,
     pub(super) role: NeedRole,
     pub(super) work: AcquisitionWork,
     pub(super) origin: Option<CandidateOrigin>,
@@ -170,7 +174,7 @@ pub(super) fn contains_phrase(input: &str, phrase: &str) -> bool {
 pub(super) fn choose_next(
     proposals: &mut Vec<AcquisitionProposal>,
     subject_turns: &std::collections::HashMap<usize, usize>,
-    entry_turns: &std::collections::HashMap<(usize, NeedRole), usize>,
+    entry_turns: &std::collections::HashMap<usize, usize>,
     capacity: ScheduleCapacity,
 ) -> Option<ScheduleChoice> {
     let selected = proposals
@@ -268,15 +272,15 @@ fn reservation(proposal: &AcquisitionProposal) -> AcquisitionReservation {
     }
 }
 
-fn entry_key(proposal: &AcquisitionProposal) -> (usize, NeedRole) {
-    (proposal.subject, proposal.role)
+fn entry_key(proposal: &AcquisitionProposal) -> (usize, Option<usize>) {
+    (proposal.subject, proposal.entry)
 }
 
 fn compare_proposals(
     left: &AcquisitionProposal,
     right: &AcquisitionProposal,
     subject_turns: &std::collections::HashMap<usize, usize>,
-    entry_turns: &std::collections::HashMap<(usize, NeedRole), usize>,
+    entry_turns: &std::collections::HashMap<usize, usize>,
     capacity: ScheduleCapacity,
 ) -> std::cmp::Ordering {
     right
@@ -295,14 +299,13 @@ fn compare_proposals(
                 )
         })
         .then_with(|| {
-            entry_turns
-                .get(&entry_key(left))
-                .copied()
+            left.entry
+                .and_then(|entry| entry_turns.get(&entry).copied())
                 .unwrap_or_default()
                 .cmp(
-                    &entry_turns
-                        .get(&entry_key(right))
-                        .copied()
+                    &right
+                        .entry
+                        .and_then(|entry| entry_turns.get(&entry).copied())
                         .unwrap_or_default(),
                 )
         })
@@ -448,6 +451,8 @@ mod tests {
     fn search(subject: usize, role: NeedRole, priority: u8, order: usize) -> AcquisitionProposal {
         AcquisitionProposal {
             subject,
+            entry: Some(order),
+            served_entries: vec![order],
             role,
             work: AcquisitionWork::Search {
                 query: format!("subject-{subject}"),
@@ -467,6 +472,8 @@ mod tests {
     ) -> AcquisitionProposal {
         AcquisitionProposal {
             subject,
+            entry: Some(order),
+            served_entries: vec![order],
             role,
             work: AcquisitionWork::Read(EvidenceRequest {
                 project: "/workspace".into(),
@@ -491,11 +498,7 @@ mod tests {
             search(1, NeedRole::Effect, 60, 2),
         ];
         let subject_turns = HashMap::from([(0, 3), (1, 1)]);
-        let entry_turns = HashMap::from([
-            ((0, NeedRole::Qualification), 0),
-            ((0, NeedRole::Definition), 0),
-            ((1, NeedRole::Effect), 2),
-        ]);
+        let entry_turns = HashMap::from([(0, 0), (1, 0), (2, 2)]);
         let choice = choose_next(
             &mut proposals,
             &subject_turns,
@@ -517,10 +520,7 @@ mod tests {
             search(0, NeedRole::Qualification, 60, 0),
             search(0, NeedRole::Definition, 60, 1),
         ];
-        let entry_turns = HashMap::from([
-            ((0, NeedRole::Qualification), 4),
-            ((0, NeedRole::Definition), 1),
-        ]);
+        let entry_turns = HashMap::from([(0, 4), (1, 1)]);
         let choice = choose_next(
             &mut entries,
             &HashMap::from([(0, 2)]),
@@ -533,6 +533,26 @@ mod tests {
         )
         .expect("least-served entry fits");
         assert_eq!(choice.proposal.role, NeedRole::Definition);
+    }
+
+    #[test]
+    fn scheduler_fairness_distinguishes_entries_with_the_same_subject_and_role() {
+        let mut proposals = vec![
+            search(0, NeedRole::RelatedSupport, 60, 0),
+            search(0, NeedRole::RelatedSupport, 60, 1),
+        ];
+        let choice = choose_next(
+            &mut proposals,
+            &HashMap::from([(0, 3)]),
+            &HashMap::from([(0, 4), (1, 1)]),
+            ScheduleCapacity {
+                actions: 2,
+                evidence_requests: 1,
+                intermediate_bytes: 16,
+            },
+        )
+        .expect("both target entries are affordable");
+        assert_eq!(choice.proposal.entry, Some(1));
     }
 
     #[test]
@@ -572,6 +592,24 @@ mod tests {
         )
         .expect("a distinct purpose in the same subject is protected");
         assert_eq!(choice.proposal.role, NeedRole::Qualification);
+
+        let mut same_role_targets = vec![
+            search(0, NeedRole::RelatedSupport, 60, 0),
+            read(0, NeedRole::RelatedSupport, 60, 8, 1),
+        ];
+        let choice = choose_next(
+            &mut same_role_targets,
+            &HashMap::new(),
+            &HashMap::from([(0, 0), (1, 1)]),
+            ScheduleCapacity {
+                actions: 2,
+                evidence_requests: 1,
+                intermediate_bytes: 32,
+            },
+        )
+        .expect("a direct witness for a different same-role entry is protected");
+        assert_eq!(choice.proposal.entry, Some(1));
+        assert!(matches!(choice.proposal.work, AcquisitionWork::Read(_)));
     }
 
     #[test]

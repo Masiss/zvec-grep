@@ -858,6 +858,101 @@ fn identifier_cues_prioritize_call_shaped_names_as_retrieval_hints() {
 }
 
 #[test]
+fn source_cues_take_turns_across_distinct_same_role_need_entries() {
+    use crate::api::context::result::ContentRange;
+
+    let need = need("Tell me about the implementation");
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: Some("quota".into()),
+            priority: 60,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: Some("audit".into()),
+            priority: 60,
+        },
+    ];
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/subject.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: 4,
+                start_byte_column: 0,
+                end_byte_column: 4,
+            },
+            content: "main".into(),
+        },
+        direct: false,
+        form: crate::api::retrieval::RetrievalForm::Compact,
+        order: 0,
+        unit_range: None,
+        cues: vec!["QuotaCheck".into(), "AuditWrite".into()],
+        origins: Vec::new(),
+    };
+    let mut state = super::RequestState::default();
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        std::slice::from_ref(&candidate),
+        &state.entry_turns,
+        &state,
+    );
+    assert_eq!(proposals.len(), 2);
+    assert_eq!(proposals[0].entry, Some(1));
+    assert_eq!(proposals[1].entry, Some(2));
+    assert_eq!(proposals[0].served_entries, vec![1, 2]);
+    assert_eq!(proposals[1].served_entries, vec![1, 2]);
+
+    let mut pending = proposals;
+    let choice = super::choose_next(
+        &mut pending,
+        &state.subject_turns,
+        &state.entry_turns,
+        super::ScheduleCapacity {
+            actions: 4,
+            evidence_requests: 4,
+            intermediate_bytes: 64,
+        },
+    )
+    .expect("a source cue is affordable");
+    let query = match &choice.proposal.work {
+        super::AcquisitionWork::Search { query } => query.clone(),
+        super::AcquisitionWork::Read(_) => panic!("source cue must schedule a search"),
+    };
+    assert_eq!(query, "QuotaCheck");
+    state.seen_queries.insert(query);
+    for entry in &choice.proposal.served_entries {
+        *state.entry_turns.entry(*entry).or_default() += 1;
+    }
+    let next = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
+    assert_eq!(next.len(), 1);
+    assert_eq!(next[0].entry, Some(1));
+    assert_eq!(state.entry_turns.get(&1), Some(&1));
+    assert_eq!(state.entry_turns.get(&2), Some(&1));
+    assert!(matches!(
+        &next[0].work,
+        super::AcquisitionWork::Search { query } if query == "AuditWrite"
+    ));
+}
+
+#[test]
 fn path_scope_uses_component_boundaries() {
     let scope = RetrievalScope {
         paths: vec![std::path::PathBuf::from("src/Feature")],
@@ -1217,6 +1312,11 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 },
                 "status": result.status,
                 "stop": result.stop,
+                "query_sequence": result
+                    .observations
+                    .iter()
+                    .map(|observation| observation.query.clone())
+                    .collect::<Vec<_>>(),
                 "passage_count": result.passages.len(),
                 "gap_reasons": result.gaps.iter().map(|gap| format!("{:?}", gap.reason)).collect::<Vec<_>>(),
                 "canonical_render_bytes": result.render_text().len(),

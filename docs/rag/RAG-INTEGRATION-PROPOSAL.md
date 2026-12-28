@@ -20,7 +20,7 @@ This document records integration evidence and the M2 diagnostic plan.
 |---|---|---|
 | Shared retrieval engine | `ZvecGrep::retrieve` is the sole retrieval implementation. Direct MCP and the resident `IndexOperationProvider` delegate to it. | Engine, public Rust API, MCP and daemon runtime tests now execute on Linux with an isolated native SDK. No adapter retrieval implementation was added. |
 | Request actions and references | Discover, Inspect, Follow and Verify use bounded typed requests. References are untrusted locators; every use checks the current workspace, scope and scan eligibility and revalidates the whole source and exact range. | Public API runtime coverage verifies an excluded source is `OutOfScope`; Windows replacement-race parity remains unqualified. |
-| Acquisition and context | Scheduler tracks per-subject and per-entry turns, compares componentwise work reservations, protects a pending direct check and keeps the check when a probe is affordable. Exact evidence shared across subjects renders once; identical gaps are deduplicated without collapsing distinct subjects. | Six deterministic scheduler/context counterexamples pass. Rust dogfood shows candidate churn and evidence-limit partial results on three broad needs; M2 work must reduce this avoidable work or justify different limits from measured useful witnesses. |
+| Acquisition and context | Scheduler tracks request-local entry identities, counts a shared action once per served entry and once per subject, compares componentwise work reservations, and protects a direct check by its distinct entry owner. Exact evidence shared across subjects renders once; identical gaps are deduplicated without collapsing distinct subjects. | Deterministic counterexamples cover same-subject same-role entries, shared-entry service accounting and direct-check veto. Rust dogfood remains partial on three broad needs at the current evidence ceiling; reduce avoidable work or prove useful witnesses justify a different envelope. |
 | Evidence integrity | Existing evidence reader is reused for safe opens, whole-source hash verification, exact range checks, request-local reuse/invalidation, cancellation and cumulative accounting. Public evidence behavior remains unchanged. | Unix replacement-race regression passes. Windows parity is a platform-specific qualification gate; retrieval exposure is disabled there until safe source access is qualified. |
 | Result and delivery | Typed groups, links, passages, gaps, verification status, cumulative usage and one canonical renderer remain engine-owned. MCP caps a serialized `CallToolResult` at 1 MiB. | RMCP duplex test receives one checked source text block: 495 text bytes and 557 serialized response bytes. Full Discovery delivery through an external host/model and host token truncation remain unmeasured. |
 | Empty, failed and cancellation outcomes | `Empty` is reserved for completed zero-hit discovery. Runtime cancellation stays out of schema and is passed by MCP/resident callers; engine checks between operations and 64 KiB source-read chunks. | Engine and MCP cancellation regressions pass. A blocking OS read cannot be preempted mid-call; process-tree shutdown and Windows cancellation parity remain unqualified. |
@@ -350,6 +350,73 @@ shows acquisition churn: the three broad Rust needs required 7–11 queries for
 request ceilings. No C# conclusion, superiority claim or stable tail estimate
 follows from this six-file run.
 
+### Scheduler contract correction and matched follow-up
+
+The final scheduler ledger uses the stable index of an interpreted need entry
+for this request. A proposal has one least-served scheduling owner and records
+the other entries served by the same acquisition. The original focal query
+charges each entry for that subject once; a shared source-derived action charges
+one turn to each served non-focal entry and one turn to the subject. Turn counts
+remain opportunities, never witness credit. Direct-evidence protection compares
+owner identity `(subject, entry index)`, so two targets with the same subject
+and role are not collapsed. The change is private to the engine; public request
+and result shapes, Core ranking and native ABI are unchanged.
+
+Deterministic tests cover fairness between same-role entries, shared service
+accounting, direct protection for a same-subject same-role target, reservation
+pressure, C# helper acquisition and context witness selection. The focused
+retrieval suite passes 26 tests with one ignored diagnostic; the full engine
+suite passes 955 with 34 ignored.
+
+Two policy experiments were rejected from counterexamples. Appending the full
+original question to a source cue caused the C# helper regression to lose its
+checked complementary passage, so source-derived probes keep the existing cue
+query. A global two-cue-per-subject cap reduced one Rust task from 11 to 6
+queries but removed its resident-operation witness. A per-candidate frequency
+tie-break likewise failed to improve all three Rust tasks. The retained cue
+selection is unchanged; the next intelligence work must improve discriminating
+leads without suppressing a useful branch.
+
+The final matched follow-up used the same six-source Rust/Markdown snapshot,
+FTS-only measured searches, the local embedding stub only for index creation,
+three warm repetitions, and the existing request limits. Snapshot SHA-256 is
+`ce3894dc1368de3e42380b19c1bc2e4e2ad46b4fae305c983d18206a2cddf550`. Values
+are medians; the small run is diagnostic only.
+
+| Need | Core p50 (ms) | Verified discovery-only p50 (ms) | Adaptive p50 (ms) | Adaptive work: queries / candidates / evidence requests / source bytes / intermediate bytes | Actual first response |
+|---|---:|---:|---:|---|---|
+| Rust MCP cancellation and consent | 28.9 | 42.0 | 220.9 | 11 / 65 / 16 / 141,308 / 64,674 | Partial; request handler (2,136 bytes) plus resident operation (4,970 bytes, qualification). One support link is omitted. |
+| Rust resident freshness | 23.3 | 34.2 | 196.1 | 11 / 63 / 13 / 232,563 / 65,424 | Partial; four passages (7,708 retained bytes), including two pipeline extents, but no resident-operation witness. |
+| Rust reference trust | 23.9 | 36.7 | 152.0 | 7 / 48 / 16 / 224,352 / 63,066 | Partial; pipeline and specification passages (8,294 retained bytes), with three omitted support links. |
+| Markdown evidence instrument | 22.8 | 34.0 | 34.7 | 1 / 8 / 8 / 232,563 / 16,603 | Complete; one 1,212-byte checked specification passage, no additional acquisition. |
+
+The Rust p50 range is 152.0–220.9 ms adaptive versus 23.3–28.9 ms Core and
+34.2–42.0 ms verified discovery-only. All three Rust responses remain partial;
+the Markdown control is complete without expansion. Actual first-response
+canonical output ranged from 1,953 to 12,366 bytes. A single caller-held
+continuation revalidated its source and returned only the held reference. The
+cumulative first-response plus continuation source bytes were 149,519,
+261,785, 288,008 and 323,818 respectively; cumulative evidence requests were
+17, 14, 17 and 9.
+
+Across index construction and all dogfood calls, observed process high-water
+RSS was 197,448 KiB. Warm per-call RSS boundaries were 152,456–155,824 KiB
+(about 149–152 MiB); the
+pilot did not capture per-call peak RSS or allocator/native peaks. Warm
+adaptive process logical reads were about 0.37–0.89 MB per request, with zero
+physical read bytes in these samples. Coarse process CPU ticks ranged from 3
+to 22 user and 0 to 1 system ticks; tick frequency was not normalized. Index
+construction took 1,186 ms and dominated the observed write volume. These data
+describe a single-process, low-concurrency local run and do not define safe
+host capacity.
+
+The query trace shows repeated generic source cues such as `Parameters`,
+`FnOnce`, `Some`, `is_none` and `unwrap_or` alongside the useful named leads.
+This is the current avoidable-work signal. More evidence or a larger default
+would not be justified by these results: required support still goes missing
+at the present ceilings. Full adaptive MCP host delivery, model-visible token
+accounting and concurrent process-tree peaks remain unmeasured.
+
 ### M2 envelope and acceptance criteria
 
 Do not copy an earlier absolute MiB, latency or improvement threshold into M2.
@@ -369,6 +436,20 @@ even when the engine returns a truthful `Partial` result. A negative task passes
 only when it returns a meaningful, truthful limitation and stops without
 fabricated support. An explicit resource gap is not a pass when its required
 support set was still affordable within the stated ceiling.
+
+For the later formal M2 comparison, carry the Technical Specification's two
+candidate numerical gates into baseline planning, then choose one before the
+held-out evaluation: (A) lower paired confidence bound on complete supported
+task gain reaches 10 percentage points over both deployable controls, with
+upper token and wall-time ratios no greater than 1.10; or (B) upper token ratio
+no greater than 0.75, lower success difference at least −3 points, and upper
+wall-time ratio no greater than 1.10. Keep the candidate family success-loss
+guardrail at 3 points and ordinary-search p95 slowdown at 5% with exact
+semantic parity. These are specification candidates, not adopted results or a
+formal plan: the current `n=3` pilot has no independent task grading, paired
+discordance estimate or observed model token usage. Freeze the workload mix,
+headroom, chosen gate and sample size only after matched baseline measurement
+shows that the gate is feasible and the data can detect it.
 
 Let `H(c)` be memory available to the service after system/co-tenant headroom and
 `U(c)` a conservative matched current-ZG peak at that load. The candidate's
