@@ -1,10 +1,13 @@
 use std::time::Duration;
 use std::{
+    io::{Read, Write},
+    net::{SocketAddr, TcpListener, TcpStream},
     path::PathBuf,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
+    thread::{self, JoinHandle},
 };
 
 use async_trait::async_trait;
@@ -15,7 +18,7 @@ use zg_engine::{
     EngineError,
     api::index::{
         IndexOptions, IndexResult,
-        options::{ScanRulesUpdate, WorkspaceChange as IndexChange},
+        options::{Device, EmbeddingModelSpec, ScanRulesUpdate, WorkspaceChange as IndexChange},
     },
     api::info::InfoOptions,
     api::retrieval::{
@@ -405,6 +408,114 @@ async fn direct_and_resident_retrieval_share_reference_verification_semantics() 
         .shutdown_all()
         .await
         .expect("shutdown runtime manager");
+}
+
+#[tokio::test]
+async fn direct_and_resident_indexed_retrieval_share_off_background_and_wait_results() {
+    use zg_engine::api::retrieval::{RetrievalNeed, RetrievalRefreshDisposition};
+    use zg_transport_mcp::IndexOperationProvider;
+
+    let endpoint = LocalEmbeddingServer::start().expect("loopback embedding endpoint");
+    let workspace = tempdir().expect("isolated indexed workspace");
+    let root = workspace
+        .path()
+        .canonicalize()
+        .expect("canonical workspace");
+    std::fs::create_dir_all(root.join("src")).expect("source directory");
+    std::fs::write(
+        root.join("src/lib.rs"),
+        "pub fn freshness_probe() -> &'static str { \"resident_retrieval_marker\" }\n",
+    )
+    .expect("source file");
+
+    let engine = Arc::new(zg_engine::ZvecGrep::new());
+    engine
+        .index(IndexOptions {
+            root: Some(root.clone()),
+            embedding: Some(EmbeddingModelSpec {
+                reference: "qwen/text-embedding-v4".into(),
+                revision: None,
+                cache_dir: None,
+                endpoint: None,
+                device: Device::Cpu,
+            }),
+            endpoint: Some(format!("http://{}/embeddings", endpoint.address)),
+            allow_remote: true,
+            api_key: Some("loopback-test-key".into()),
+            ..IndexOptions::default()
+        })
+        .await
+        .expect("build disposable index");
+
+    let manager = WorkspaceRuntimeManager::native(Arc::clone(&engine));
+    for policy in [
+        zg_engine::api::context::options::RefreshPolicy::Off,
+        zg_engine::api::context::options::RefreshPolicy::Background,
+        zg_engine::api::context::options::RefreshPolicy::Wait,
+    ] {
+        let mut request = RetrievalRequest::new(
+            root.clone(),
+            RetrievalAction::Discover {
+                need: RetrievalNeed {
+                    original: "Find the source-backed freshness probe behavior".into(),
+                    anchors: vec!["freshness_probe".into()],
+                    emphasis: Vec::new(),
+                },
+            },
+        );
+        request.routes = vec![zg_engine::api::context::options::ContextRouteMode::Fts];
+        request.refresh = Some(policy);
+        request.allow_remote = true;
+
+        let direct = engine
+            .retrieve(request.clone())
+            .await
+            .expect("direct indexed retrieval");
+        let resident = IndexOperationProvider::retrieve(&manager, &engine, request)
+            .await
+            .expect("resident indexed retrieval");
+
+        assert!(
+            !direct.passages.is_empty(),
+            "the fixture is indexed and searchable"
+        );
+        assert_eq!(direct.status, resident.status, "{policy:?}");
+        assert_eq!(direct.stop, resident.stop, "{policy:?}");
+        assert_eq!(direct.groups, resident.groups, "{policy:?}");
+        assert_eq!(direct.links, resident.links, "{policy:?}");
+        assert_eq!(direct.passages, resident.passages, "{policy:?}");
+        assert_eq!(direct.usage.actions, resident.usage.actions, "{policy:?}");
+        assert_eq!(direct.usage.queries, resident.usage.queries, "{policy:?}");
+        assert_eq!(
+            direct.usage.candidates, resident.usage.candidates,
+            "{policy:?}"
+        );
+        assert_eq!(
+            direct.usage.evidence.source_bytes_read, resident.usage.evidence.source_bytes_read,
+            "{policy:?}"
+        );
+        match policy {
+            zg_engine::api::context::options::RefreshPolicy::Off => {
+                assert_eq!(direct.refresh, RetrievalRefreshDisposition::Off);
+                assert_eq!(resident.refresh, RetrievalRefreshDisposition::Off);
+            }
+            zg_engine::api::context::options::RefreshPolicy::Background => {
+                assert_eq!(direct.refresh, RetrievalRefreshDisposition::CurrentView);
+                assert!(matches!(
+                    resident.refresh,
+                    RetrievalRefreshDisposition::Scheduled
+                        | RetrievalRefreshDisposition::Idle
+                        | RetrievalRefreshDisposition::Failed
+                ));
+            }
+            zg_engine::api::context::options::RefreshPolicy::Wait => {
+                assert_eq!(direct.refresh, RetrievalRefreshDisposition::WaitSatisfied);
+                assert_eq!(resident.refresh, RetrievalRefreshDisposition::WaitSatisfied);
+            }
+        }
+    }
+    manager.shutdown_all().await.expect("runtime shutdown");
+    engine.close();
 }
 
 #[tokio::test]
@@ -1330,3 +1441,117 @@ async fn failed_manual_update_preserves_the_live_watcher_and_execution_template(
 
 mod freshness;
 mod lifecycle;
+
+struct LocalEmbeddingServer {
+    address: SocketAddr,
+    stopping: Arc<AtomicBool>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl LocalEmbeddingServer {
+    fn start() -> std::io::Result<Self> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        listener.set_nonblocking(true)?;
+        let address = listener.local_addr()?;
+        let stopping = Arc::new(AtomicBool::new(false));
+        let worker = thread::spawn({
+            let stopping = Arc::clone(&stopping);
+            move || {
+                while !stopping.load(Ordering::Acquire) {
+                    match listener.accept() {
+                        Ok((stream, _)) => serve_embedding(stream).expect("local embedding reply"),
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(2));
+                        }
+                        Err(error) => panic!("embedding listener: {error}"),
+                    }
+                }
+            }
+        });
+        Ok(Self {
+            address,
+            stopping,
+            worker: Some(worker),
+        })
+    }
+}
+
+impl Drop for LocalEmbeddingServer {
+    fn drop(&mut self) {
+        self.stopping.store(true, Ordering::Release);
+        let _ = TcpStream::connect(self.address);
+        if let Some(worker) = self.worker.take() {
+            let joined = worker.join();
+            if !thread::panicking() {
+                assert!(joined.is_ok(), "embedding server thread exits cleanly");
+            }
+        }
+    }
+}
+
+fn serve_embedding(mut stream: TcpStream) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+    let mut request = Vec::new();
+    let mut buffer = [0; 4096];
+    let (body_start, body_len) = loop {
+        let count = stream.read(&mut buffer)?;
+        if count == 0 {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        request.extend_from_slice(&buffer[..count]);
+        if let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+            let header = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+            let length = header
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length:"))
+                .ok_or(std::io::ErrorKind::InvalidData)?
+                .trim()
+                .parse::<usize>()
+                .map_err(|_| std::io::ErrorKind::InvalidData)?;
+            break (end + 4, length);
+        }
+    };
+    while request.len() < body_start + body_len {
+        let count = stream.read(&mut buffer)?;
+        if count == 0 {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        request.extend_from_slice(&buffer[..count]);
+    }
+    let body: serde_json::Value =
+        serde_json::from_slice(&request[body_start..body_start + body_len])?;
+    let dimension = usize::try_from(body["dimensions"].as_u64().unwrap_or(1024))
+        .map_err(|_| std::io::ErrorKind::InvalidData)?;
+    let inputs = body["input"]
+        .as_array()
+        .ok_or(std::io::ErrorKind::InvalidData)?;
+    let data = inputs
+        .iter()
+        .enumerate()
+        .map(|(index, input)| {
+            let text = input.as_str().unwrap_or_default();
+            let mut vector = vec![0.0_f32; dimension];
+            for token in text.split(|character: char| !character.is_alphanumeric()) {
+                if token.is_empty() {
+                    continue;
+                }
+                let hash = token
+                    .to_ascii_lowercase()
+                    .bytes()
+                    .fold(0usize, |state, byte| {
+                        state.wrapping_mul(31).wrapping_add(usize::from(byte))
+                    });
+                vector[hash % dimension] += 1.0;
+            }
+            serde_json::json!({ "index": index, "embedding": vector })
+        })
+        .collect::<Vec<_>>();
+    let response = serde_json::to_vec(&serde_json::json!({ "data": data }))?;
+    write!(
+        stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        response.len()
+    )?;
+    stream.write_all(&response)
+}
