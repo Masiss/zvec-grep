@@ -3148,6 +3148,33 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                     "canonical caller-visible render should contain both reference-trust witnesses"
                 );
             }
+            if id == "rust_resident_freshness"
+                && let Some(pool) = candidate_pool.as_ref()
+            {
+                let (distractor_index, distractor) = pool
+                    .deliverable
+                    .iter()
+                    .enumerate()
+                    .find(|(_, candidate)| {
+                        candidate.evidence.relative_path
+                            == Path::new("docs/rag/RAG-TECHNICAL-SPEC.md")
+                            && candidate
+                                .evidence
+                                .content
+                                .contains("A selection decision with a real trade-off")
+                    })
+                    .expect("the known irrelevant context example remains in the candidate pool");
+                assert!(
+                    !distractor.roles.contains(&NeedRole::Qualification),
+                    "a context-budget example must not be promoted to a freshness qualification"
+                );
+                let selected =
+                    super::context::select_candidates(&pool.deliverable, &entries, context_limits);
+                assert!(
+                    !selected.contains(&distractor_index),
+                    "an unrelated context-budget example must not enter resident freshness output"
+                );
+            }
             let candidate_trace = candidate_pool
                 .as_ref()
                 .map(|pool| {

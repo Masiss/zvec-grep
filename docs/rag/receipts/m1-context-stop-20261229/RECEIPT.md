@@ -73,6 +73,8 @@ Reference trust’s other adaptive dispatches were `RetrievalReference` (3 check
 
 The entry-bound provenance change was rerun against the same pinned corpus. Adaptive delivery remained 2/2 for all Rust cases and 1/1 for Markdown; Rust requests still reached 16 evidence checks. Reference trust remained 6 queries / 16 checks. MCP used 8 queries / 16 checks versus 7 / 16 in the prior capture, so this correctness fix did not reduce current pilot work. These are debug diagnostic outcomes under test instrumentation, not product qualification.
 
+The resident-freshness dogfood now includes a test-only negative assertion for the Technical Specification's illustrative “selection decision with a real trade-off” passage. The candidate remains in the pool, but the selector must not assign it `Qualification` or deliver it for the freshness need. The pinned three-repetition dogfood passed this assertion; it covers this known counterexample only and does not estimate a general false-support rate. Capture: `.tmp/rag-context-negative-distractor-20261229.log`.
+
 The final source-snapshot capture is `/home/masis/src/zvec-grep-rag/.tmp/rag-intelligence-dogfood-final-20261229.log`; it adds explicit witness stages, checked acquisition-lead capture and reference-trust assertions. Cumulative requests including continuation are actions/queries/evidence checks 8/7/17 for MCP, 12/11/17 for resident freshness, 7/6/17 for reference trust and 2/1/2 for Markdown. Each adds one caller-held reference check. Warm p50s vary across same-snapshot runs, so no latency trend is claimed.
 
 ## Resource observations and limits
