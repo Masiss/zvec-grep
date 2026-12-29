@@ -58,6 +58,8 @@ pub(super) struct CandidateKey {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct CandidateOrigin {
+    /// Request-local need entry that admitted this acquisition edge.
+    pub(super) entry: Option<usize>,
     /// Exact source interval of the cue mention that opened the target.
     pub(super) key: CandidateKey,
     /// Expanded candidate that originally contained the observed cue.
@@ -98,6 +100,29 @@ struct RequestState {
     reserved_intermediate_bytes: usize,
     stop: Option<RetrievalStopReason>,
     verifications: Vec<RetrievalVerification>,
+    #[cfg(test)]
+    query_dispatches: Vec<QueryDispatchReceipt>,
+}
+
+#[cfg(test)]
+#[derive(Clone)]
+pub(super) struct QueryDispatchReceipt {
+    pub(super) id: usize,
+    pub(super) query: String,
+    pub(super) direct: bool,
+    pub(super) subject: usize,
+    pub(super) entry: Option<usize>,
+    pub(super) role: NeedRole,
+    pub(super) hits_returned: usize,
+    /// Hits passing path and coordinate gates before freshness verification.
+    pub(super) verification_eligible_hit_keys: Vec<CandidateKey>,
+    pub(super) candidate_keys_added: Vec<CandidateKey>,
+    /// Existing keys whose roles, direct flag, or provenance changed.
+    pub(super) candidate_keys_changed: Vec<CandidateKey>,
+    pub(super) origins_added: Vec<(CandidateKey, CandidateOrigin)>,
+    pub(super) evidence_requests: usize,
+    pub(super) source_bytes_read: usize,
+    pub(super) cached_source_reuses: usize,
 }
 
 fn check_cancelled(request: &RetrievalRequest) -> crate::EngineResult<()> {
@@ -376,6 +401,7 @@ async fn run_discovery(
                 entry.subject,
                 NeedRole::Focal,
                 None,
+                None,
                 true,
                 reader,
                 state,
@@ -443,6 +469,7 @@ async fn run_discovery(
         for entry_index in &proposal.served_entries {
             *state.entry_turns.entry(*entry_index).or_default() += 1;
         }
+        let entry_index = proposal.entry;
         let origin = proposal.origin;
         match proposal.work {
             AcquisitionWork::Read(evidence_request) => {
@@ -513,6 +540,7 @@ async fn run_discovery(
                     &query,
                     proposal.subject,
                     proposal.role,
+                    entry_index,
                     origin,
                     false,
                     reader,
@@ -604,6 +632,7 @@ fn proposals_for(
                     context::candidate_matches_entry(candidate, &entries[*index])
                         || candidate_has_entry_lineage(
                             candidate,
+                            *index,
                             &entries[*index],
                             &state.candidates,
                         )
@@ -675,6 +704,7 @@ fn proposals_for(
                     served_entries,
                     work: AcquisitionWork::Read(request),
                     origin: candidate.key().map(|key| CandidateOrigin {
+                        entry: entry_index,
                         key,
                         parent_key: None,
                         cue: None,
@@ -776,6 +806,7 @@ fn proposals_for(
                     let key =
                         cue_line_key(candidate, identifier).unwrap_or_else(|| parent_key.clone());
                     CandidateOrigin {
+                        entry: Some(entry_index),
                         key,
                         parent_key: Some(parent_key),
                         cue: Some(identifier.clone()),
@@ -820,13 +851,15 @@ fn has_more_specific_direct_candidate(candidate: &Candidate, candidates: &[Candi
 
 fn candidate_has_entry_lineage(
     candidate: &Candidate,
+    entry_index: usize,
     entry: &NeedEntry,
     candidates: &[Candidate],
 ) -> bool {
     candidate.subject == entry.subject
         && candidate.roles.contains(&entry.role)
         && candidate.origins.iter().any(|origin| {
-            origin.role == entry.role
+            origin.entry == Some(entry_index)
+                && origin.role == entry.role
                 && origin.authority == RetrievalLinkAuthority::CheckedSourceCue
                 && origin.parent_key.as_ref().is_some_and(|parent_key| {
                     candidates
@@ -1019,6 +1052,7 @@ async fn search_and_acquire(
     query: &str,
     subject: usize,
     role: NeedRole,
+    _entry: Option<usize>,
     origin: Option<CandidateOrigin>,
     direct: bool,
     reader: &mut EvidenceReader,
@@ -1026,6 +1060,27 @@ async fn search_and_acquire(
     protected: Option<AcquisitionReservation>,
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
+    #[cfg(test)]
+    let before_candidate_state = state
+        .candidates
+        .iter()
+        .filter_map(|candidate| {
+            Some((
+                candidate.key()?,
+                (
+                    candidate.roles.clone(),
+                    candidate.direct,
+                    candidate.origins.clone(),
+                ),
+            ))
+        })
+        .collect::<HashMap<_, _>>();
+    #[cfg(test)]
+    let before_usage = reader.usage();
+    #[cfg(test)]
+    let before_candidates = state.usage.candidates;
+    #[cfg(test)]
+    let mut verification_eligible_hit_keys = Vec::<CandidateKey>::new();
     let allow_remote = source_query_remote_allowed(request, !direct);
     let authorized_remote = if direct {
         request.authorized_remote.as_slice()
@@ -1157,6 +1212,19 @@ async fn search_and_acquire(
         };
         let candidate_subject = subject;
         let key = evidence_key(&evidence_request);
+        #[cfg(test)]
+        {
+            let observed_key = CandidateKey {
+                subject: candidate_subject,
+                relative_path: key.0.clone(),
+                source_sha256: key.1.clone(),
+                start_byte: key.2,
+                end_byte: key.3,
+            };
+            if !verification_eligible_hit_keys.contains(&observed_key) {
+                verification_eligible_hit_keys.push(observed_key);
+            }
+        }
         if state.seen_evidence.insert(key.clone()) {
             let reserved = protected.map_or(0, |value| value.evidence_requests);
             if reader.usage().requests >= request.limits.evidence_requests.saturating_sub(reserved)
@@ -1311,6 +1379,64 @@ async fn search_and_acquire(
                 }
             }
         }
+    }
+    #[cfg(test)]
+    {
+        let after_usage = reader.usage();
+        let mut candidate_keys_added = Vec::new();
+        let mut candidate_keys_changed = Vec::new();
+        let mut origins_added = Vec::new();
+        for candidate in &state.candidates {
+            let Some(key) = candidate.key() else {
+                continue;
+            };
+            let current_state = (
+                candidate.roles.clone(),
+                candidate.direct,
+                candidate.origins.clone(),
+            );
+            match before_candidate_state.get(&key) {
+                None if !candidate_keys_added.contains(&key) => {
+                    candidate_keys_added.push(key.clone());
+                }
+                Some(before_state) if before_state != &current_state => {
+                    if !candidate_keys_changed.contains(&key) {
+                        candidate_keys_changed.push(key.clone());
+                    }
+                }
+                _ => {}
+            }
+            for origin in &candidate.origins {
+                let origin_key = (key.clone(), origin.clone());
+                if !before_candidate_state
+                    .get(&key)
+                    .is_some_and(|before_state| before_state.2.contains(origin))
+                    && !origins_added.contains(&origin_key)
+                {
+                    origins_added.push(origin_key);
+                }
+            }
+        }
+        state.query_dispatches.push(QueryDispatchReceipt {
+            id: state.usage.queries,
+            query: query.to_owned(),
+            direct,
+            subject,
+            entry: _entry,
+            role,
+            hits_returned: state.usage.candidates.saturating_sub(before_candidates),
+            verification_eligible_hit_keys,
+            candidate_keys_added,
+            candidate_keys_changed,
+            origins_added,
+            evidence_requests: after_usage.requests.saturating_sub(before_usage.requests),
+            source_bytes_read: after_usage
+                .source_bytes_read
+                .saturating_sub(before_usage.source_bytes_read),
+            cached_source_reuses: after_usage
+                .cached_source_reuses
+                .saturating_sub(before_usage.cached_source_reuses),
+        });
     }
     Ok(())
 }
@@ -2341,6 +2467,7 @@ async fn inspect_reference(
                         origins: exact_key
                             .clone()
                             .map(|key| CandidateOrigin {
+                                entry: None,
                                 key,
                                 parent_key: None,
                                 cue: None,

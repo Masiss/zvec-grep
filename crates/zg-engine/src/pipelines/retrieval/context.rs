@@ -36,6 +36,8 @@ fn build_result_with_selector(
     state: super::RequestState,
     select: impl Fn(&[Candidate], &[NeedEntry], RetrievalLimits, &HashSet<usize>) -> Vec<usize>,
 ) -> BuiltResult {
+    #[cfg(test)]
+    let query_dispatches = state.query_dispatches.clone();
     let super::RequestState {
         candidates,
         observations,
@@ -74,6 +76,7 @@ fn build_result_with_selector(
             acquired,
             deliverable: candidates.clone(),
             available_intermediate_bytes,
+            query_dispatches,
         });
     }
     let caller_held = candidates
@@ -1050,7 +1053,8 @@ fn checked_descendant_leads(
                     continue;
                 }
                 let checked_edge = child.origins.iter().any(|origin| {
-                    origin.role == entry.role
+                    origin.entry == Some(entry_index)
+                        && origin.role == entry.role
                         && origin.authority == RetrievalLinkAuthority::CheckedSourceCue
                         && origin.parent_key.as_ref().is_some_and(|origin_parent| {
                             origin_parent == &parent_key
@@ -1109,6 +1113,7 @@ pub(super) struct CandidatePoolSnapshot {
     pub(super) acquired: Vec<Candidate>,
     pub(super) deliverable: Vec<Candidate>,
     pub(super) available_intermediate_bytes: usize,
+    pub(super) query_dispatches: Vec<super::QueryDispatchReceipt>,
 }
 
 #[cfg(test)]
@@ -2061,6 +2066,7 @@ mod tests {
         };
         let focal = test_candidate(0, NeedRole::Focal, "requested source", true, 0);
         let origin = super::super::CandidateOrigin {
+            entry: None,
             key: focal.key().expect("test focal has byte coordinates"),
             parent_key: None,
             cue: None,
@@ -2132,6 +2138,7 @@ mod tests {
         );
         object_only.symbol_type = Some(crate::domain::SymbolType::Function);
         object_only.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: type_origin,
             parent_key: type_parent.key(),
             cue: Some("RetrievalReference".into()),
@@ -2158,6 +2165,7 @@ mod tests {
         );
         behavior.symbol_type = Some(crate::domain::SymbolType::Function);
         behavior.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: call_origin,
             parent_key: call_parent.key(),
             cue: Some("checked_reference".into()),
@@ -2222,6 +2230,7 @@ mod tests {
         };
         let focal = test_candidate(0, NeedRole::Focal, "focal source", true, 0);
         let origin = super::super::CandidateOrigin {
+            entry: None,
             key: focal.key().expect("test focal has byte coordinates"),
             parent_key: None,
             cue: None,
@@ -2295,6 +2304,7 @@ mod tests {
         );
         target.symbol_type = Some(crate::domain::SymbolType::Function);
         target.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: cue_key.clone(),
             parent_key: Some(parent_key),
             cue: Some("checked_reference".into()),
@@ -2646,6 +2656,7 @@ mod tests {
             .expect("weak cue has an addressable source line");
         let mut weak = test_candidate(0, NeedRole::RelatedSupport, "cheap", false, 1);
         weak.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: weak_cue,
             parent_key: Some(root_key.clone()),
             cue: Some("weak".into()),
@@ -2668,6 +2679,7 @@ mod tests {
             end_byte_column: strong_start + strong_text.len(),
         };
         strong.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: root_key,
             parent_key: None,
             cue: None,
@@ -2709,6 +2721,7 @@ mod tests {
         let origin_key = origin.key().expect("origin candidate has a source key");
         let mut child = test_candidate(0, NeedRole::Effect, "target decision", false, 2);
         child.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: origin_key.clone(),
             parent_key: Some(origin_key),
             cue: Some("origin".into()),
@@ -2844,6 +2857,7 @@ mod tests {
         set_nested_source(&mut middle, middle_text);
         middle.cues = vec!["NextPolicy".into()];
         middle.origins.push(super::super::CandidateOrigin {
+            entry: Some(1),
             key: root_cue_key,
             parent_key: Some(root_key),
             cue: Some("Policy42".into()),
@@ -2861,6 +2875,7 @@ mod tests {
         set_nested_source(&mut descendant, descendant_text);
         descendant.cues = vec!["DecisiveGate".into()];
         descendant.origins.push(super::super::CandidateOrigin {
+            entry: Some(1),
             key: middle_cue_key,
             parent_key: Some(middle_key.clone()),
             cue: Some("NextPolicy".into()),
@@ -3065,6 +3080,7 @@ mod tests {
     fn derived_support_is_not_selected_without_its_origin() {
         let mut target = test_candidate(0, NeedRole::RelatedSupport, "target", false, 1);
         target.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: super::super::CandidateKey {
                 subject: 0,
                 relative_path: "origin.cs".into(),
@@ -3104,6 +3120,7 @@ mod tests {
         let source_key = source.key().expect("source byte identity");
         let mut target = test_candidate(0, NeedRole::RelatedSupport, "target details", false, 1);
         target.origins.push(super::super::CandidateOrigin {
+            entry: None,
             key: source_key,
             parent_key: None,
             cue: None,

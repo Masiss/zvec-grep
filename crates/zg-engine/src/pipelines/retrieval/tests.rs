@@ -1139,6 +1139,7 @@ fn lexical_condition_cues_do_not_promote_support_to_qualification() {
     let entries = super::interpret_need(&need);
     let content = "async fn checked_reference(reference: &RetrievalReference) { if !path_in_scope(&reference.relative_path) { return Err(scope_denied()); } }";
     let origin = super::CandidateOrigin {
+        entry: None,
         key: super::CandidateKey {
             subject: 0,
             relative_path: "src/retrieval.rs".into(),
@@ -1266,6 +1267,7 @@ fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
             target_origin: None,
         },
     ];
+    let root_content = "fn root() { QuotaCheck(); AuditWrite(); }";
     let candidate = super::Candidate {
         subject: 0,
         roles: vec![NeedRole::Focal],
@@ -1279,11 +1281,11 @@ fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
                 start_line: 1,
                 end_line: 1,
                 start_byte_offset: 0,
-                end_byte_offset: "main quota audit".len(),
+                end_byte_offset: root_content.len(),
                 start_byte_column: 0,
-                end_byte_column: "main quota audit".len(),
+                end_byte_column: root_content.len(),
             },
-            content: "main quota audit".into(),
+            content: root_content.into(),
         },
         direct: true,
         form: crate::api::retrieval::RetrievalForm::Compact,
@@ -1331,7 +1333,13 @@ fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
     for entry in &choice.proposal.served_entries {
         *state.entry_turns.entry(*entry).or_default() += 1;
     }
-    let next = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
+    let next = super::proposals_for(
+        &need,
+        &entries,
+        std::slice::from_ref(&candidate),
+        &state.entry_turns,
+        &state,
+    );
     assert_eq!(next.len(), 1);
     assert_eq!(next[0].entry, Some(2));
     assert!(matches!(
@@ -1343,6 +1351,69 @@ fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
     assert_eq!(next[0].served_entries, vec![2]);
     assert_eq!(state.entry_turns.get(&1), Some(&1));
     assert_eq!(state.entry_turns.get(&2), None);
+
+    let root_key = candidate
+        .key()
+        .expect("focal candidate has an addressable key");
+    let cue_key = super::cue_line_key(&candidate, "QuotaCheck")
+        .expect("the quota cue belongs to the checked focal source");
+    let child_content = "fn inspect() { NextStep(); }";
+    let child = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::RelatedSupport],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/quota_policy.rs".into(),
+            source_sha256: "b".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: child_content.len(),
+                start_byte_column: 0,
+                end_byte_column: child_content.len(),
+            },
+            content: child_content.into(),
+        },
+        direct: false,
+        form: crate::api::retrieval::RetrievalForm::Compact,
+        order: 1,
+        unit_range: None,
+        cues: vec!["NextStep".into()],
+        origins: vec![super::CandidateOrigin {
+            entry: Some(1),
+            key: cue_key,
+            parent_key: Some(root_key.clone()),
+            cue: Some("QuotaCheck".into()),
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        }],
+        origin_only: false,
+        origin_parent: None,
+    };
+    let child_key = child.key().expect("checked quota result is addressable");
+    state.candidates = vec![candidate, child];
+    state.seen_queries.insert("QuotaCheck".into());
+    state.seen_queries.insert("AuditWrite".into());
+    state.selected_frontier = Some(std::collections::HashSet::from([root_key, child_key]));
+
+    let descendant = super::proposals_for(
+        &need,
+        &entries,
+        &state.candidates,
+        &state.entry_turns,
+        &state,
+    );
+    assert!(matches!(
+        descendant.as_slice(),
+        [super::AcquisitionProposal {
+            entry: Some(1),
+            work: super::AcquisitionWork::Search { query },
+            ..
+        }] if query == "NextStep"
+    ));
 }
 
 #[test]
@@ -1573,6 +1644,7 @@ fn checked_opaque_descendant_can_continue_a_live_entry() {
         unit_range: None,
         cues: vec!["DecisiveGate".into()],
         origins: vec![super::CandidateOrigin {
+            entry: Some(1),
             key: parent_key.clone(),
             parent_key: Some(parent_key.clone()),
             cue: Some("Policy42".into()),
@@ -1590,6 +1662,7 @@ fn checked_opaque_descendant_can_continue_a_live_entry() {
     ]));
     assert!(super::candidate_has_entry_lineage(
         &multi_hop.candidates[1],
+        1,
         &entries[1],
         &multi_hop.candidates,
     ));
@@ -2359,6 +2432,7 @@ fn delivered_minimum_support_closes_its_entry_before_neighbor_expansion() {
         );
     }
     let cue_origin = super::CandidateOrigin {
+        entry: None,
         key: focal_key.clone(),
         parent_key: None,
         cue: None,
@@ -2401,6 +2475,7 @@ fn delivered_minimum_support_closes_its_entry_before_neighbor_expansion() {
         1,
     );
     support.origins.push(super::CandidateOrigin {
+        entry: None,
         key: focal_key,
         parent_key: None,
         cue: None,
@@ -2647,6 +2722,7 @@ fn reference_reauthorization_propagates_cancellation_and_preserves_scope_denials
 #[ignore = "local Rust and Markdown dogfood diagnostic; run explicitly with the isolated native SDK"]
 #[allow(clippy::too_many_lines)] // Keep one diagnostic receipt tied to its immutable workload and controls.
 async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
+    use std::process::Command;
     use std::time::Instant;
 
     use sha2::{Digest, Sha256};
@@ -2654,6 +2730,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
     use crate::api::context::ContextOptions;
     use crate::api::context::options::{ContextRoute, ContextRouteMode};
 
+    const SNAPSHOT_REVISION: &str = "bf482045";
     const SOURCES: &[&str] = &[
         "crates/zg-transport-mcp/src/server.rs",
         "crates/zg-transport-mcp/src/toolset.rs",
@@ -2712,8 +2789,19 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
     let root = temporary.path();
     let mut snapshot = Vec::new();
     for relative in SOURCES {
-        let source = repository.join(relative);
-        let bytes = fs::read(&source).expect("read pinned source file");
+        let revision_path = format!("{SNAPSHOT_REVISION}:{relative}");
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(&repository)
+            .arg("show")
+            .arg(&revision_path)
+            .output()
+            .expect("read pinned source from local git object");
+        assert!(
+            output.status.success(),
+            "source snapshot {SNAPSHOT_REVISION} lacks {relative}"
+        );
+        let bytes = output.stdout;
         let destination = root.join(relative);
         fs::create_dir_all(destination.parent().expect("source parent"))
             .expect("create snapshot parent");
@@ -2774,6 +2862,10 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
     let snapshot_sha256 = hex::encode(Sha256::digest(
         serde_json::to_vec(&snapshot).expect("encode immutable source snapshot manifest"),
     ));
+    assert_eq!(
+        snapshot_sha256, "fcd0c3e951e3b9327ff55d6dda90cdc0e2aad8e694e50f460fa7da866b68773f",
+        "pinned dogfood corpus changed; update its source revision deliberately"
+    );
     let mut records = Vec::new();
     for (id, original, anchors, emphasis, required_witnesses) in cases {
         let task_need = RetrievalNeed {
@@ -3090,6 +3182,123 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            let query_dispatch_trace = candidate_pool.as_ref().map(|pool| {
+                pool.query_dispatches
+                    .iter()
+                    .map(|dispatch| {
+                        let mut touched_keys = Vec::new();
+                        for key in dispatch
+                            .verification_eligible_hit_keys
+                            .iter()
+                            .chain(&dispatch.candidate_keys_added)
+                            .chain(&dispatch.candidate_keys_changed)
+                            .chain(
+                                dispatch
+                                    .origins_added
+                                    .iter()
+                                    .map(|(key, _)| key),
+                            )
+                        {
+                            if !touched_keys.contains(key) {
+                                touched_keys.push(key.clone());
+                            }
+                        }
+                        let key_receipt = |key: &super::CandidateKey| json!({
+                            "subject": key.subject,
+                            "path": key.relative_path,
+                            "source_sha256": key.source_sha256,
+                            "start": key.start_byte,
+                            "end": key.end_byte,
+                        });
+                        let candidate_receipts = touched_keys
+                            .iter()
+                            .map(|key| {
+                                let acquired = pool.acquired.iter().find(|candidate| {
+                                    candidate.key().as_ref() == Some(key)
+                                });
+                                let deliverable = pool.deliverable.iter().find(|candidate| {
+                                    candidate.key().as_ref() == Some(key)
+                                });
+                                let delivered = result.passages.iter().find(|passage| {
+                                    passage.reference.relative_path == key.relative_path
+                                        && passage.reference.source_sha256 == key.source_sha256
+                                        && passage.reference.start_byte == key.start_byte
+                                        && passage.reference.end_byte == key.end_byte
+                                });
+                                json!({
+                                    "key": key_receipt(key),
+                                    "verification_eligible_hit": dispatch.verification_eligible_hit_keys.contains(key),
+                                    "added_to_checked_pool": dispatch.candidate_keys_added.contains(key),
+                                    "roles_direct_or_origin_changed": dispatch.candidate_keys_changed.contains(key),
+                                    "checked_pool_witness_groups": acquired.map(candidate_witness_group_receipt).unwrap_or_default(),
+                                    "newly_added_witness_groups": if dispatch.candidate_keys_added.contains(key) {
+                                        acquired.map(candidate_witness_group_receipt).unwrap_or_default()
+                                    } else {
+                                        Vec::new()
+                                    },
+                                    "deliverable_witness_groups": deliverable.map(candidate_witness_group_receipt).unwrap_or_default(),
+                                    "delivered_witness_groups": delivered.map(|passage| required_witnesses.iter().filter_map(|(path, markers)| {
+                                        (passage.evidence.relative_path == Path::new(path)
+                                            && markers.iter().all(|marker| passage.evidence.content.contains(marker)))
+                                            .then(|| json!({"path": path, "markers": markers}))
+                                    }).collect::<Vec<_>>()).unwrap_or_default(),
+                                })
+                            })
+                            .collect::<Vec<_>>();
+                        json!({
+                            "id": dispatch.id,
+                            "query": dispatch.query,
+                            "direct": dispatch.direct,
+                            "subject": dispatch.subject,
+                            "entry": dispatch.entry,
+                            "role": dispatch.role,
+                            "hits_returned": dispatch.hits_returned,
+                            "verification_eligible_hit_keys": dispatch.verification_eligible_hit_keys.iter().map(key_receipt).collect::<Vec<_>>(),
+                            "candidate_keys_added": dispatch.candidate_keys_added.iter().map(key_receipt).collect::<Vec<_>>(),
+                            "candidate_keys_changed": dispatch.candidate_keys_changed.iter().map(key_receipt).collect::<Vec<_>>(),
+                            "origins_added": dispatch.origins_added.iter().map(|(key, origin)| json!({
+                                "candidate": key_receipt(key),
+                                "entry": origin.entry,
+                                "source_origin": key_receipt(&origin.key),
+                                "parent_origin": origin.parent_key.as_ref().map(key_receipt),
+                                "cue": origin.cue,
+                                "role": origin.role,
+                                "authority": origin.authority,
+                            })).collect::<Vec<_>>(),
+                            "candidate_attribution": candidate_receipts,
+                            "evidence_requests": dispatch.evidence_requests,
+                            "source_bytes_read": dispatch.source_bytes_read,
+                            "cached_source_reuses": dispatch.cached_source_reuses,
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            });
+            let query_dispatch_accounting = candidate_pool.as_ref().map(|pool| {
+                let query_evidence_requests = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.evidence_requests)
+                    .sum::<usize>();
+                let query_source_bytes_read = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.source_bytes_read)
+                    .sum::<usize>();
+                let query_cached_source_reuses = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.cached_source_reuses)
+                    .sum::<usize>();
+                json!({
+                    "query_count": pool.query_dispatches.len(),
+                    "query_evidence_requests": query_evidence_requests,
+                    "evidence_requests_outside_queries": result.usage.evidence.requests.saturating_sub(query_evidence_requests),
+                    "query_source_bytes_read": query_source_bytes_read,
+                    "source_bytes_read_outside_queries": result.usage.evidence.source_bytes_read.saturating_sub(query_source_bytes_read),
+                    "query_cached_source_reuses": query_cached_source_reuses,
+                    "cached_source_reuses_outside_queries": result.usage.evidence.cached_source_reuses.saturating_sub(query_cached_source_reuses),
+                })
+            });
             let closed_entry_indices = candidate_pool
                 .as_ref()
                 .map(|pool| {
@@ -3201,6 +3410,8 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 "required_witnesses": rag_witnesses.clone(),
                 "all_required_witnesses_delivered": all_rag_witnesses,
                 "candidate_pool_capture_enabled": candidate_pool.is_some(),
+                "query_dispatches": query_dispatch_trace,
+                "query_dispatch_accounting": query_dispatch_accounting,
                 "acquisition_context_snapshot": acquisition_context.as_ref().map(|snapshot| json!({
                     "closed_entries": snapshot.closed_entries,
                     "seen_queries": snapshot.seen_queries,
