@@ -18,18 +18,18 @@
 
 ## Corpus and method
 
-The disposable corpus contains ten first-party Rust/Markdown source files. The test harness, witness labels and trace output are not indexed. The current source snapshot SHA-256 is `dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`. Retrieval uses FTS only; a local loopback token-hash fixture is used only to build the disposable index. Measurements use the debug test binary, three warm repetitions and the existing request ceilings. The timing sequence is fixed (Core, equal-anchor direct discovery, adaptive), so timings are diagnostics rather than stable tails. The direct control attempts one initial Core query per explicit focal anchor (one original-need query with no anchors), stops at the same action/evidence ceilings, and does not run source-derived expansions.
+The disposable corpus contains ten first-party Rust/Markdown source files. The test harness, witness labels and trace output are not indexed. The current source snapshot SHA-256 is `dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`. Retrieval uses FTS only; a local loopback token-hash fixture is used only to build the disposable index. Measurements use the debug test binary, three warm repetitions and the existing request ceilings. The timing sequence is fixed (Core, protected equal-anchor direct discovery, adaptive), so timings are diagnostics rather than stable tails. The direct control runs all caller-anchor queries first, then checks returned hits round-robin under the same action, evidence-request, source-file and source-byte ceilings. It deduplicates exact source intervals and does not run source-derived expansions. Pending Core hit queues are held until all anchor queries complete, so transient queue memory was not measured separately.
 
 Work and visible output from the current run:
 
 | Need | Core / equal-anchor direct / adaptive p50 (ms) | Queries direct → adaptive | Evidence requests direct → adaptive | Candidates direct → adaptive | Adaptive source / retained / rendered bytes | Markers direct → adaptive | Stop direct / adaptive |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Rust MCP cancellation and consent | 42.1 / 120.5 / 711.8 | 2 → 8 | 14 → 16 | 16 → 38 | 208,436 / 4,296 / 10,468 | 1/2 → 2/2 | `EvidenceLimit` / `EvidenceLimit` |
-| Rust resident freshness | 25.7 / 115.1 / 1,154.5 | 3 → 10 | 16 → 15 | 24 → 45 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 | `EvidenceLimit` / `EvidenceLimit` |
-| Rust reference trust | 29.1 / 54.0 / 1,649.9 | 1 → 5 | 8 → 16 | 8 → 19 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 | `NoUsefulAction` / `EvidenceLimit` |
-| Markdown evidence instrument | 26.7 / 38.7 / 30.0 | 1 → 1 | 8 → 1 | 8 → 8 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 | `NoUsefulAction` / `NoUsefulAction` |
+| Rust MCP cancellation and consent | 46.8 / 203.9 / 731.1 | 3 → 8 | 10 → 16 | 24 → 38 | 208,436 / 4,296 / 10,468 | 2/2 → 2/2 | `EvidenceLimit` / `EvidenceLimit` |
+| Rust resident freshness | 30.6 / 139.4 / 1,235.3 | 3 → 10 | 13 → 15 | 24 → 45 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 | `NoUsefulAction` / `EvidenceLimit` |
+| Rust reference trust | 32.0 / 56.0 / 1,673.2 | 1 → 5 | 8 → 16 | 8 → 19 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 | `NoUsefulAction` / `EvidenceLimit` |
+| Markdown evidence instrument | 31.1 / 42.4 / 33.3 | 1 → 1 | 8 → 1 | 8 → 8 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 | `NoUsefulAction` / `NoUsefulAction` |
 
-With the same caller input and ceilings, adaptive retrieval adds one marker group for MCP and resident and both reference-trust groups over direct discovery. These are literal marker outcomes, not semantic task grades. The reference-trust result remains `Partial` because checked condition text does not prove applicability; all three Rust adaptive runs remain resource-bound.
+With the same caller input and ceilings, adaptive retrieval adds one marker group for resident and both reference-trust groups over direct discovery. MCP already delivers 2/2 markers under direct discovery, so its additional adaptive work adds no marker utility in this diagnostic. The reference-trust case is the cleanest acquisition comparison because both arms start with the same single original-need query. The direct control verifies hits round-robin, while adaptive processes each query’s hits sequentially with protected direct checks; the result is a same-envelope policy comparison, not an isolated source-cue effect. These remain literal marker outcomes, not semantic task grades. The reference-trust result remains `Partial` because checked condition text does not prove applicability; all three Rust adaptive runs remain resource-bound.
 
 ## Fixed-pool context replay
 
@@ -48,7 +48,7 @@ The grader checks exact source markers at expected paths and confirms their full
 
 ## Resource observations and limits
 
-The disposable index build took 5,076,008 µs. Process-wide high-water after index construction and all dogfood requests was 204,744 KiB. Adaptive-sample RSS boundaries were 159,220–161,860 KiB; these are not isolated per-request peaks. Physical reads were 33,976,320 bytes across the full measured process. Engine source-byte accounting is separate from process logical I/O. Coarse per-case CPU ticks tracked adaptive wall time at about 0.7 s, 1.2 s and 1.7 s for the three Rust needs; this is consistent with a CPU-bound debug run but does not identify a hot function. These measurements do not set a safe concurrency or deployment envelope.
+The disposable index build took 1,791,648 µs. Process-wide high-water after index construction and all dogfood requests was 204,904 KiB. Adaptive-sample RSS boundaries were 160,752–161,752 KiB; these are not isolated per-request peaks. Physical reads were 118,784 bytes across the full measured process. Engine source-byte accounting is separate from process logical I/O. Coarse per-case CPU ticks tracked adaptive wall time at about 0.7 s, 1.2 s and 1.7 s for the three Rust needs; this is consistent with a CPU-bound debug run but does not identify a hot function. These measurements do not set a safe concurrency or deployment envelope.
 
 The current request ceilings remain the measured development envelope: 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source reads, 64 KiB intermediate text, 12 KiB retained text, 32 KiB canonical output and 1 MiB serialized MCP response. MCP/resident resource-bound results are retained as diagnostic failures for the later independent workload gate; defaults were not raised.
 
@@ -57,7 +57,7 @@ The current request ceilings remain the measured development envelope: 12 action
 - `git diff --check` — pass.
 - `cargo fmt --all --check` and `git diff --check` — pass.
 - Retrieval library filter excluding the C#/Markdown integration and ignored dogfood — 47 passed, 0 failed. The local C#/Markdown integrated fixture was run separately — 1 passed; it includes Inspect and Verify with `actions=1`.
-- Ignored Rust/Markdown dogfood fixture — pass, three warm repetitions. Its same-anchor direct control and fixed-pool replays are in `/home/masis/src/zvec-grep/.tmp/rag-dogfood-equal-anchor-bounded.log`.
+- Ignored Rust/Markdown dogfood fixture — pass, three warm repetitions. Its protected same-anchor direct control and fixed-pool replays are in `/home/masis/src/zvec-grep/.tmp/rag-dogfood-direct-dedup.log`.
 - `cargo test -p zg-transport-mcp --lib -- --test-threads=1` — 64 passed, 0 failed on the current engine, including adaptive checked-source host-wire delivery and stateless reference Follow round-trip.
 - Daemon direct/resident parity filter — 2 passed, including `Off`, `Background`, `Wait` indexed-result parity and reference-verification semantics. The first sandbox attempt could not bind its loopback embedding fixture; the authorized local-loopback rerun passed.
 

@@ -511,19 +511,23 @@ The current measurement uses the ten-source corpus snapshot
 `dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`, FTS-only
 retrieval, three warm repetitions, debug test binary and fixed Core →
 equal-anchor discovery-only → adaptive ordering. The
-discovery-only control attempts one direct Core query per explicit caller
-anchor (one original-need query when anchors are absent), until it reaches the
-same action or evidence ceiling, and performs no source-derived expansion. The
-test harness and grader are excluded from indexed sources. P50 and counters are
+discovery-only control runs one direct Core query per explicit caller anchor
+(one original-need query when anchors are absent), then verifies hits
+round-robin across anchors under the same action, evidence, source-file and
+source-byte ceilings. It deduplicates exact source intervals request-locally
+and performs no source-derived expansion. Pending Core hit queues are held until
+all anchor queries complete, so direct-control transient queue memory was not
+measured separately. The test harness and grader are excluded from indexed
+sources. P50 and counters are
 diagnostic only; the fixed ordering, small task family and absence of an
 independent semantic grader prevent product or SLA claims.
 
 | Need | Core / equal-anchor discovery / adaptive p50 (ms) | Discovery / adaptive queries and evidence requests | Adaptive source read / retained / rendered bytes | Discovery → adaptive literal groups / stop |
 |---|---:|---:|---:|---:|
-| Rust MCP cancellation and consent | 42.1 / 120.5 / 711.8 | 2/14 → 8/16 | 208,436 / 4,296 / 10,468 | 1/2 → 2/2 · `EvidenceLimit` |
-| Rust resident freshness | 25.7 / 115.1 / 1,154.5 | 3/16 → 10/15 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 · `EvidenceLimit` |
-| Rust reference trust | 29.1 / 54.0 / 1,649.9 | 1/8 → 5/16 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 · `EvidenceLimit` |
-| Markdown evidence instrument | 26.7 / 38.7 / 30.0 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
+| Rust MCP cancellation and consent | 46.8 / 203.9 / 731.1 | 3/10 → 8/16 | 208,436 / 4,296 / 10,468 | 2/2 → 2/2 · `EvidenceLimit` |
+| Rust resident freshness | 30.6 / 139.4 / 1,235.3 | 3/13 → 10/15 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 · `EvidenceLimit` |
+| Rust reference trust | 32.0 / 56.0 / 1,673.2 | 1/8 → 5/16 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 · `EvidenceLimit` |
+| Markdown evidence instrument | 31.1 / 42.4 / 33.3 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
 
 For the frozen-pool replay, adaptive / role-only output was respectively: MCP
 2/2 / 2/2 (4,296 / 4,869 retained; 10,468 / 11,808 rendered bytes); resident
@@ -531,10 +535,15 @@ For the frozen-pool replay, adaptive / role-only output was respectively: MCP
 2/2 / 0/2 (12,213 / 3,656 retained; 17,173 / 7,568 rendered); and Markdown
 1/1 / 1/1 (1,212 / 1,212 retained; 1,951 / 1,951 rendered). MCP/resident
 receive three caller anchors with two requested support roles per subject.
-The equal-anchor discovery control reaches 1/2 marker groups for MCP and
-resident before its evidence allowance is spent; adaptive acquisition reaches
-2/2 on all three Rust tasks. This is an acquisition contribution under matched
-caller input and the same ceilings, measured only by the literal probes. The
+The protected direct control completes all caller-anchor queries before
+verification and deduplicates exact repeated intervals. Adaptive reaches one
+additional marker group for resident and both reference-trust groups. MCP
+already delivers 2/2 under direct discovery, so its extra adaptive work adds no
+marker utility in this diagnostic. Reference trust is the cleanest acquisition
+comparison because both start from the same single original-need query. These
+are marker outcomes only; direct verification uses a round-robin allocation,
+while adaptive processes each query’s hits sequentially with protected direct
+checks. The
 selector replay shows an additional literal-marker gain only for reference
 trust; additional MCP/resident passages do not yet have independent semantic
 utility grades. The Rust results still remain Partial and resource-bound.
@@ -559,8 +568,8 @@ comparison and stop check.
 
 The marker grader checks source path plus literal markers in the complete
 caller-visible passage. It is a deterministic development probe, not semantic
-grading. The per-run process high-water was 204,744 KiB including the 5,076 ms
-index build; adaptive-sample RSS boundaries were about 159–162 MiB. Coarse
+grading. The per-run process high-water was 204,904 KiB including the 1,792 ms
+index build; adaptive-sample RSS boundaries were about 160–162 MiB. Coarse
 adaptive CPU ticks tracked wall time closely in this run, but do not identify a
 hot function. These do not isolate per-request/native peaks or establish
 concurrency capacity. Engine source-byte reads, process logical I/O and coarse
@@ -601,7 +610,7 @@ reference-trust marker probe is now 2/2, but the marker grader is not independen
 semantic grading and applicability remains unresolved. Keep per-family paired
 latency and host-token ratios as measured outputs until matched baselines,
 independent task grades and external host/model delivery exist. The observed
-adaptive/Core warm p50 ratios (about 16.9x, 44.9x, 56.7x and 1.1x in this debug diagnostic) are noisy and
+adaptive/Core warm p50 ratios (about 15.6x, 40.4x, 52.3x and 1.1x in this debug diagnostic) are noisy and
 task-dependent; the Technical Specification's 1.10 wall-time ratio candidate
 is not adopted as an M2 threshold.
 

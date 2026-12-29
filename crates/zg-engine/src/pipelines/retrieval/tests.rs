@@ -245,6 +245,7 @@ async fn discovery_only_control(
     )
     .expect("create request-local evidence reader");
     let mut state = super::RequestState::default();
+    let mut direct_candidates = Vec::new();
     for focal in focal_entries {
         if state.usage.actions >= request.limits.actions {
             state.stop = Some(crate::api::retrieval::RetrievalStopReason::ActionLimit);
@@ -283,77 +284,120 @@ async fn discovery_only_control(
                 .collect()
         };
         state.usage.candidates = state.usage.candidates.saturating_add(items.len());
-        for item in items {
+        direct_candidates.push((
+            focal.subject,
+            query,
+            items.into_iter().collect::<std::collections::VecDeque<_>>(),
+        ));
+    }
+
+    loop {
+        let mut progressed = false;
+        for (subject, query, items) in &mut direct_candidates {
+            let Some(item) = items.pop_front() else {
+                continue;
+            };
+            progressed = true;
             if !super::path_in_scope(&item.relative_path, &request.scope) {
                 continue;
             }
             let Some(evidence_request) = super::context_item_request(&root, &item) else {
                 continue;
             };
-            if reader.usage().requests >= request.limits.evidence_requests {
-                state.gaps.push(crate::api::retrieval::RetrievalGap {
-                    subject: Some(query.clone()),
-                    reason: crate::api::retrieval::RetrievalGapReason::ResourceLimit,
-                    detail: "discovery-only source verification allowance is exhausted".into(),
-                });
-                state.stop = Some(crate::api::retrieval::RetrievalStopReason::EvidenceLimit);
-                break;
-            }
-            match reader.read(&evidence_request) {
-                Ok(evidence) if evidence.content == item.content => {
-                    let roles = super::roles_for_checked_evidence(
-                        &entries,
-                        focal.subject,
-                        NeedRole::Focal,
-                        &evidence.content,
-                        None,
-                        &state.candidates,
-                    );
-                    let order = state.next_order;
-                    super::retain_candidate(
-                        &request,
-                        &mut state,
-                        super::Candidate {
-                            subject: focal.subject,
-                            roles,
-                            symbol_type: None,
-                            outline_member_count: 0,
-                            cues: super::expansion_cues(&evidence.relative_path, &evidence.content),
-                            origins: Vec::new(),
-                            origin_only: false,
-                            origin_parent: None,
-                            evidence,
-                            direct: true,
-                            form: if super::offsets(&item.range)
-                                == super::offsets(&item.content_range)
-                            {
-                                crate::api::retrieval::RetrievalForm::Expanded
-                            } else {
-                                crate::api::retrieval::RetrievalForm::Compact
-                            },
-                            order,
-                            unit_range: Some(item.range),
-                        },
-                    );
-                    state.next_order = state.next_order.saturating_add(1);
+            let evidence = if !state
+                .seen_evidence
+                .insert(super::evidence_key(&evidence_request))
+            {
+                let interval = super::offsets(&item.content_range);
+                state
+                    .candidates
+                    .iter()
+                    .find(|candidate| {
+                        candidate.evidence.relative_path == item.relative_path
+                            && item.file_sha256.as_deref()
+                                == Some(candidate.evidence.source_sha256.as_str())
+                            && super::offsets(&candidate.evidence.range) == interval
+                    })
+                    .map(|candidate| candidate.evidence.clone())
+            } else {
+                if reader.usage().requests >= request.limits.evidence_requests {
+                    state.gaps.push(crate::api::retrieval::RetrievalGap {
+                        subject: Some(query.clone()),
+                        reason: crate::api::retrieval::RetrievalGapReason::ResourceLimit,
+                        detail: "discovery-only source verification allowance is exhausted".into(),
+                    });
+                    state.stop = Some(crate::api::retrieval::RetrievalStopReason::EvidenceLimit);
+                    break;
                 }
-                Ok(_) => state.gaps.push(super::map_evidence_gap(
-                    Some(&query),
-                    crate::api::evidence::EvidenceGapCode::StaleCoordinates,
-                )),
-                Err(gap) => {
-                    state
-                        .gaps
-                        .push(super::map_evidence_gap(Some(&query), gap.code));
-                    if super::is_evidence_limit(gap.code) {
-                        state.stop =
-                            Some(crate::api::retrieval::RetrievalStopReason::EvidenceLimit);
-                        break;
+                match reader.read(&evidence_request) {
+                    Ok(evidence) if evidence.content == item.content => Some(evidence),
+                    Ok(_) => {
+                        state.gaps.push(super::map_evidence_gap(
+                            Some(query.as_str()),
+                            crate::api::evidence::EvidenceGapCode::StaleCoordinates,
+                        ));
+                        None
+                    }
+                    Err(gap) => {
+                        state
+                            .gaps
+                            .push(super::map_evidence_gap(Some(query.as_str()), gap.code));
+                        if super::is_evidence_limit(gap.code) {
+                            state.stop =
+                                Some(crate::api::retrieval::RetrievalStopReason::EvidenceLimit);
+                        }
+                        None
                     }
                 }
+            };
+            if let Some(evidence) = evidence {
+                if evidence.content != item.content {
+                    state.gaps.push(super::map_evidence_gap(
+                        Some(query.as_str()),
+                        crate::api::evidence::EvidenceGapCode::StaleCoordinates,
+                    ));
+                    continue;
+                }
+                let roles = super::roles_for_checked_evidence(
+                    &entries,
+                    *subject,
+                    NeedRole::Focal,
+                    &evidence.content,
+                    None,
+                    &state.candidates,
+                );
+                let order = state.next_order;
+                super::retain_candidate(
+                    &request,
+                    &mut state,
+                    super::Candidate {
+                        subject: *subject,
+                        roles,
+                        symbol_type: None,
+                        outline_member_count: 0,
+                        cues: super::expansion_cues(&evidence.relative_path, &evidence.content),
+                        origins: Vec::new(),
+                        origin_only: false,
+                        origin_parent: None,
+                        evidence,
+                        direct: true,
+                        form: if super::offsets(&item.range) == super::offsets(&item.content_range)
+                        {
+                            crate::api::retrieval::RetrievalForm::Expanded
+                        } else {
+                            crate::api::retrieval::RetrievalForm::Compact
+                        },
+                        order,
+                        unit_range: Some(item.range),
+                    },
+                );
+                state.next_order = state.next_order.saturating_add(1);
             }
         }
         if state.stop.is_some() {
+            break;
+        }
+        if !progressed {
             break;
         }
     }
