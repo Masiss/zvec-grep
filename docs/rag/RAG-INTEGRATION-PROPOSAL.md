@@ -497,57 +497,78 @@ count under the current scheduler and envelope.
 
 ### Current trace and fixed-pool context replay (2026-12-29)
 
-The new trace follows the loss across all stages. For reference trust, the
-`checked_reference` cue is now dispatched; both the authorization and digest
-witnesses are acquired. On a frozen acquired pool, the replays retain identical
-observations, acquisition gaps, verification receipts, usage and limits while
-changing only the selector; full result construction and canonical rendering
-deliver both groups with the adaptive selector. The role-only selector on that
-same pool delivers neither. This distinguishes the
-fixed selector contribution from acquisition and corrects the prior 0/2
-interpretation.
+The receipt separates Core initial coverage from five candidate/output stages:
+checked acquired pool, context-selector input after compact-form generation and
+contained-candidate merging, adaptive selection, role-only selection, and
+canonical delivery. For reference trust, both literal witness groups survive
+checked acquisition and selector input; adaptive selection and canonical
+rendering retain both (2/2), while role-only replay on the same pool retains
+neither (0/2). This localizes the former loss to selector policy rather than
+discovery or evidence verification. It remains a deterministic literal-marker
+receipt, not an independent semantic task grade.
 
 The current measurement uses the ten-source corpus snapshot
-`8b5a9d93db2ef21492b4737af4f5384e1cb0993065ec9f57a3389d29b6e6f1f8`, FTS-only
-retrieval, three warm repetitions, debug test binary and fixed Core →
-equal-anchor discovery-only → adaptive ordering. The
-discovery-only control runs one direct Core query per explicit caller anchor
-(one original-need query when anchors are absent), then verifies hits
+`fcd0c3e951e3b9327ff55d6dda90cdc0e2aad8e694e50f460fa7da866b68773f`, FTS-only
+retrieval, three warm repetitions, a debug test binary and fixed Core →
+equal-anchor discovery-only → adaptive ordering. Relative to the prior `8b5a…`
+snapshot, only `crates/zg-engine/src/pipelines/retrieval.rs` changed among the
+indexed sources; the harness, grader and candidate trace remain outside the
+corpus. Measurements across those two corpus hashes are not a paired
+before/after performance comparison.
+
+The discovery-only control runs one direct Core query per explicit caller
+anchor (one original-need query when anchors are absent), then verifies hits
 round-robin across anchors under the same action, evidence, source-file and
 source-byte ceilings. It deduplicates exact source intervals request-locally
 and performs no source-derived expansion. Pending Core hit queues are held until
 all anchor queries complete, so direct-control transient queue memory was not
-measured separately. The test harness and grader are excluded from indexed
-sources. P50 and counters are
-diagnostic only; the fixed ordering, small task family and absence of an
-independent semantic grader prevent product or SLA claims.
+measured separately. P50 and counters are diagnostics only; the fixed order,
+small task family and absence of an independent semantic grader prevent product
+or SLA claims.
 
-| Need | Core / equal-anchor discovery / adaptive p50 (ms) | Discovery / adaptive queries and evidence requests | Adaptive source read / retained / rendered bytes | Discovery → adaptive literal groups / stop |
+| Need | Core / equal-anchor direct / adaptive p50 (ms) | Direct → adaptive queries / evidence requests | Adaptive source / retained / rendered bytes | Literal groups direct → adaptive / stop |
 |---|---:|---:|---:|---:|
-| Rust MCP cancellation and consent | 62.1 / 247.7 / 888.5 | 3/10 → 8/16 | 212,427 / 4,296 / 10,468 | 2/2 → 2/2 · `EvidenceLimit` |
-| Rust resident freshness | 48.8 / 209.8 / 1,918.8 | 3/13 → 11/16 | 309,101 / 9,140 / 17,695 | 1/2 → 2/2 · `EvidenceLimit` |
-| Rust reference trust | 59.4 / 97.4 / 2,553.7 | 1/8 → 6/16 | 211,651 / 12,213 / 16,854 | 0/2 → 2/2 · `EvidenceLimit` |
-| Markdown evidence instrument | 49.4 / 66.7 / 57.5 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
+| Rust MCP cancellation and consent | 26.6 / 126.0 / 565.5 | 3/10 → 7/16 | 212,672 / 4,296 / 10,037 | 2/2 → 2/2 · `EvidenceLimit` |
+| Rust resident freshness | 19.0 / 96.9 / 1,283.7 | 3/13 → 11/16 | 309,346 / 9,140 / 17,695 | 1/2 → 2/2 · `EvidenceLimit` |
+| Rust reference trust | 28.3 / 51.7 / 2,405.3 | 1/8 → 6/16 | 211,896 / 12,213 / 16,854 | 0/2 → 2/2 · `EvidenceLimit` |
+| Markdown evidence instrument | 28.1 / 41.4 / 31.7 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
 
-Candidate capture records the same-pool selector replay. Adaptive / role-only
-output was respectively: MCP 2/2 / 2/2 (4,296 / 4,869 retained;
-10,468 / 11,808 rendered bytes); resident 2/2 / 2/2 (9,140 / 5,447 retained;
-17,695 / 12,527 rendered); reference trust 2/2 / 0/2 (12,213 / 3,656 retained;
-16,854 / 8,233 rendered); and Markdown
-1/1 / 1/1 (1,212 / 1,212 retained; 1,951 / 1,951 rendered). MCP/resident
-receive three caller anchors with two requested support roles per subject.
-The protected direct control completes all caller-anchor queries before
-verification and deduplicates exact repeated intervals. Adaptive reaches one
-additional marker group for resident and both reference-trust groups. MCP
-already delivers 2/2 under direct discovery, so its extra adaptive work adds no
-marker utility in this diagnostic. Reference trust is the cleanest acquisition
-comparison because both start from the same single original-need query. These
-are marker outcomes only; direct verification uses a round-robin allocation,
-while adaptive processes each query’s hits sequentially with protected direct
-checks. The
-selector replay shows an additional literal-marker gain only for reference
-trust; additional MCP/resident passages do not yet have independent semantic
-utility grades. The Rust results still remain Partial and resource-bound.
+Candidate capture records a same-pool selector replay. Adaptive / role-only
+results: MCP 2/2 / 2/2 (3 / 5 passages; 4,296 / 4,453 retained; 10,037 /
+11,462 rendered bytes); resident 2/2 / 2/2 (6 / 3 passages; 9,140 / 5,447
+retained; 17,695 / 12,527 rendered); reference trust 2/2 / 0/2 (5 / 2
+passages; 12,213 / 3,656 retained; 16,854 / 8,233 rendered); Markdown 1/1 /
+1/1 (1 passage each; 1,212 retained and 1,951 rendered bytes each). Reference
+trust is the cleanest acquisition comparison because both arms start with the
+same single original-need query. MCP already delivers 2/2 under direct
+discovery, so its extra adaptive work adds no marker utility in this probe.
+These are literal marker outcomes only.
+
+### Context selector and acquisition frontier
+
+The selector now compares an ordered profile of newly covered live NeedEntry
+identities by their declared priority. A higher-priority contribution wins
+before any count at a lower priority; equal profiles compare weakest-link
+authority, then the retained-source/structural tie-breaks and stable order.
+Directly checked unlinked material ranks above same-revision context, which
+ranks above a checked-source-cue relationship. This fixes the frozen countercase
+where two lower-priority support targets displaced one higher-priority
+qualification. A target-aspect probe rejects a cheap object-only lexical hit.
+
+A small exhaustive oracle is test-only. It checks contribution IDs, dependency
+closure, retained and serialized costs, authority and stable ties; production
+still uses the deterministic bounded selector. The selector currently uses
+retained source bytes for its in-loop cost tie-break and enforces the canonical
+serialized payload budget after construction. Exact marginal encoded-cost
+ranking remains an implementation gap, not a reason to raise the response cap.
+
+Early stopping now carries a separate acquisition-lead set. A checked opaque
+intermediate can propose its next cue when its checked-source-cue ancestry
+reaches a selected root and the corresponding entry is still open. The lead
+cannot close a need or earn delivery credit. The regression covers merged
+same-source A→B→C evidence and rejects orphaned or unselected roots. This keeps
+opaque expansion bounded by the same action, evidence and cumulative byte
+ceilings.
 
 Source words remain acquisition cues, not proof of a qualification. The engine
 does not assign the Qualification role from local lexical co-occurrence. A
@@ -581,17 +602,20 @@ selector misses both under the same output budget.
 
 The marker grader checks source path plus literal markers in the complete
 caller-visible passage. It is a deterministic development probe, not semantic
-grading. The latest per-run process high-water was 201,912 KiB including the
-3,179 ms index build; adaptive-sample RSS boundaries were about 117 MiB. Coarse
-adaptive CPU ticks tracked wall time closely in this run, but do not identify a
-hot function. These do not isolate per-request/native peaks or establish
+grading. The current dogfood process high-water is 204,184 KiB, RSS after the
+measured requests is 158,936 KiB, and process physical reads are 21,700,608
+bytes; the disposable index build took 1,430,469 µs. These process-wide samples
+include index construction and do not establish per-request/native peaks or
 concurrency capacity. Engine source-byte reads, process logical I/O and coarse
-CPU ticks are recorded separately in the receipt. The latest MCP suite passes
-64/64, including adaptive checked-source delivery and reference round-trip. The
-previous three-call MCP host-wire receipt contains one 10,468-byte text block
-per call; serialized responses are 30,388 bytes, with 730.552 ms warm p50. The
-C#/Markdown integration fixture also passes with `actions=1` Inspect and Verify
-limits.
+CPU ticks are separate counters in the receipt.
+
+The current MCP host-wire run delivers one canonical text block with both
+required marker groups in each of three calls: 10,037 text bytes and 28,959
+serialized response bytes per call; warm p50 is 708.848 ms (samples 713.903,
+699.703, 708.848 ms). The MCP suite passes 64/64, the typed public Rust API
+reference-trust test passes 1/1, daemon direct/resident parity passes 2/2, and
+the C#/Markdown retrieval regression passes. These are Linux-local development
+checks, not runtime deployment acceptance.
 
 See [`receipts/m1-context-stop-20261229/RECEIPT.md`](receipts/m1-context-stop-20261229/RECEIPT.md)
 for exact commands and stage receipts.
@@ -606,29 +630,38 @@ per-request peak-RSS sample do not establish stable latency or memory margins.
 Capture matched current-ZG baselines and repeatability for every supported host
 and concurrency level `c` before fixing those margins.
 
-For the next engineering diagnostic, use the measured ten-source Rust/Markdown
-profile at one local process and one request at a time, with cold index
-construction separated from warm requests. Keep the current enforceable
-request ceilings as the numerical work envelope below. The observed 204,744
-KiB process high-water and 159,220–161,860 KiB adaptive-sample RSS boundaries
-are baseline measurements for this fixture, not adopted product caps. Do not infer a
-concurrency envelope from them. Before fixing a RAM or latency margin, measure
-the same host and source snapshot at the intended concurrency alongside current
-ZG, including process-tree peaks and cold/warm states.
+Use three workload partitions for M2 preparation. The current pilot is the
+four Rust/Markdown tasks in this receipt. Development adds independently sourced
+scope and alternative needs, negative and already-sufficient cases, opaque
+multi-hop paths, continuation after source changes, and Markdown/config/log
+workloads. Holdout uses different source groups and frozen wording; keep its
+witness labels outside production and do not tune against it. Pair `rg` plus
+source reads, current Core, equal-budget discovery-only, adaptive retrieval,
+and fixed-pool selector replay on identical snapshots, permissions and output
+envelopes. Grade the first caller-visible payload, including the serialized MCP
+body when applicable.
 
-The immediate deterministic engineering gate can use numerical correctness
-criteria without claiming statistical qualification: every independently
-specified required witness group for a positive fixed task must be present in
-the first caller-visible payload (100% delivery, zero critical omissions), and
-negative tasks must contain zero fabricated supported relationships. Every
-request must remain within the exact counter ceilings below. The literal
-reference-trust marker probe is now 2/2, but the marker grader is not independent
-semantic grading and applicability remains unresolved. Keep per-family paired
-latency and host-token ratios as measured outputs until matched baselines,
-independent task grades and external host/model delivery exist. The observed
-adaptive/Core warm p50 ratios (about 15.6x, 40.4x, 52.3x and 1.1x in this debug diagnostic) are noisy and
-task-dependent; the Technical Specification's 1.10 wall-time ratio candidate
-is not adopted as an M2 threshold.
+Keep the current enforceable request ceilings as hard work limits: 12 actions,
+16 evidence requests, 8 source files, 16 MiB whole-source reads, 64 KiB
+intermediate text, 12 KiB retained text, 32 KiB canonical output and 1 MiB
+serialized MCP response. The current process high-water and RSS samples are
+observations for this debug fixture, not adopted product caps. Do not infer a
+concurrency envelope from them. Before setting RAM, latency or token margins,
+measure matched current-ZG baselines on the same host and source snapshot at the
+intended concurrency, including process-tree peaks and cold/warm states.
+
+The immediate deterministic development gate is outcome-based, without
+statistical qualification: every independently specified required witness and
+critical qualifier for a positive task must appear in the first caller-visible
+payload (100% delivery, zero critical omissions); negative or ambiguous tasks
+must report a truthful limitation with zero fabricated supported relationships.
+Every request must stay within the exact counter ceilings below. The current
+reference-trust marker probe is 2/2, but its grader is not independent semantic
+grading and applicability remains unresolved. Keep per-family latency, host
+payload and resource ratios as observations until matched baselines, independent
+task grades and external host/model telemetry exist. The measured warm p50
+ratios in this small debug run are task-dependent; the Technical Specification's
+1.10 wall-time ratio remains a candidate only, not an adopted M2 threshold.
 
 For the next engineering gate, keep the existing numerical request ceilings as
 hard limits: 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source
