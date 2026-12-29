@@ -3296,6 +3296,9 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                             "evidence_requests": dispatch.evidence_requests,
                             "source_bytes_read": dispatch.source_bytes_read,
                             "cached_source_reuses": dispatch.cached_source_reuses,
+                            "elapsed_micros": dispatch.elapsed_micros,
+                            "core_route_request_micros": dispatch.core_route_request_micros,
+                            "evidence_read_verify_micros": dispatch.evidence_read_verify_micros,
                         })
                     })
                     .collect::<Vec<_>>()
@@ -3316,6 +3319,31 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                     .iter()
                     .map(|dispatch| dispatch.cached_source_reuses)
                     .sum::<usize>();
+                let query_dispatch_elapsed_micros = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.elapsed_micros)
+                    .sum::<u128>();
+                let core_route_request_micros = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.core_route_request_micros)
+                    .sum::<u128>();
+                let evidence_read_verify_micros = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.evidence_read_verify_micros)
+                    .sum::<u128>();
+                let query_candidate_processing_micros = pool
+                    .query_dispatches
+                    .iter()
+                    .map(|dispatch| {
+                        dispatch
+                            .elapsed_micros
+                            .saturating_sub(dispatch.core_route_request_micros)
+                            .saturating_sub(dispatch.evidence_read_verify_micros)
+                    })
+                    .sum::<u128>();
                 json!({
                     "query_count": pool.query_dispatches.len(),
                     "query_evidence_requests": query_evidence_requests,
@@ -3324,6 +3352,12 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                     "source_bytes_read_outside_queries": result.usage.evidence.source_bytes_read.saturating_sub(query_source_bytes_read),
                     "query_cached_source_reuses": query_cached_source_reuses,
                     "cached_source_reuses_outside_queries": result.usage.evidence.cached_source_reuses.saturating_sub(query_cached_source_reuses),
+                    "query_dispatch_elapsed_micros": query_dispatch_elapsed_micros,
+                    "core_route_request_micros": core_route_request_micros,
+                    "evidence_read_verify_micros": evidence_read_verify_micros,
+                    "query_candidate_processing_micros": query_candidate_processing_micros,
+                    "engine_elapsed_micros": result.usage.elapsed_micros,
+                    "engine_run_loop_context_residual_micros": u128::from(result.usage.elapsed_micros).saturating_sub(query_dispatch_elapsed_micros),
                 })
             });
             let closed_entry_indices = candidate_pool
@@ -3722,6 +3756,363 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         .expect("encode dogfood receipt")
     );
     engine.close();
+}
+
+#[tokio::test]
+#[ignore = "release runtime profile on an independent Rust/Markdown workload; run with the isolated native SDK"]
+#[allow(clippy::too_many_lines)] // Keep workload identity, stage timing and resource counters in one receipt.
+async fn independent_rust_markdown_release_cost_profile() {
+    use std::process::Command;
+    use std::time::Instant;
+
+    use sha2::{Digest, Sha256};
+
+    use crate::api::context::ContextOptions;
+    use crate::api::context::options::{ContextRoute, ContextRouteMode};
+
+    const SNAPSHOT_REVISION: &str = "1cf061cf";
+    const SOURCES: &[&str] = &[
+        "crates/zg-daemon/src/workspace_runtime/lifecycle.rs",
+        "crates/zg-daemon/src/workspace_runtime/tests/lifecycle.rs",
+        "CONTRIBUTING.md",
+    ];
+    const LIFECYCLE_REQUIRED: &[(&str, &[&str])] = &[
+        (
+            "crates/zg-daemon/src/workspace_runtime/lifecycle.rs",
+            &["debt_marker_is_quiet", "MAINTENANCE_QUIET"],
+        ),
+        (
+            "crates/zg-daemon/src/workspace_runtime/lifecycle.rs",
+            &["state.active != 0", "idle_ttl", "has_active_root"],
+        ),
+        (
+            "crates/zg-daemon/src/workspace_runtime/tests/lifecycle.rs",
+            &["running_and_queued_jobs_survive_idle_expiry_then_retire_without_another_ttl"],
+        ),
+    ];
+    const RELEASE_REQUIRED: &[(&str, &[&str])] = &[
+        (
+            "CONTRIBUTING.md",
+            &["workflow_dispatch", "cuda=true,publish=false"],
+        ),
+        (
+            "CONTRIBUTING.md",
+            &[
+                "download the exact native npm artifacts",
+                "without recompiling native code or repacking",
+            ],
+        ),
+        (
+            "CONTRIBUTING.md",
+            &["verify tarball SHA256", "fresh prefix"],
+        ),
+        (
+            "CONTRIBUTING.md",
+            &["CUDAExecutionProvider", "positive layer offload"],
+        ),
+    ];
+    const CASES: &[(
+        &str,
+        &str,
+        &[NeedRole],
+        &[(&str, &[&str])],
+        Option<(&str, &str)>,
+    )] = &[
+        (
+            "rust_resident_lifecycle",
+            "When can a resident workspace settle deferred maintenance or retire, and what active work blocks each action?",
+            &[NeedRole::Qualification, NeedRole::RelatedSupport],
+            LIFECYCLE_REQUIRED,
+            None,
+        ),
+        (
+            "markdown_release_artifacts",
+            "How does the manual release gate reuse exact native artifacts while verifying CPU and GPU behavior before publication?",
+            &[NeedRole::RelatedSupport, NeedRole::Qualification],
+            RELEASE_REQUIRED,
+            Some((
+                "CONTRIBUTING.md",
+                "Public registry smoke remains a separate post-publication check.",
+            )),
+        ),
+    ];
+
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("repository root");
+    let temporary = tempfile::tempdir().expect("independent profile source snapshot");
+    let root = temporary.path();
+    let mut snapshot = Vec::new();
+    for relative in SOURCES {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(&repository)
+            .arg("show")
+            .arg(format!("{SNAPSHOT_REVISION}:{relative}"))
+            .output()
+            .expect("read independent source from pinned local commit");
+        assert!(
+            output.status.success(),
+            "source snapshot {SNAPSHOT_REVISION} lacks {relative}"
+        );
+        let bytes = output.stdout;
+        let destination = root.join(relative);
+        fs::create_dir_all(destination.parent().expect("source parent"))
+            .expect("create independent source directories");
+        fs::write(&destination, &bytes).expect("write independent source snapshot");
+        snapshot.push(json!({
+            "path": relative,
+            "bytes": bytes.len(),
+            "sha256": hex::encode(Sha256::digest(&bytes)),
+        }));
+    }
+    let snapshot_sha256 = hex::encode(Sha256::digest(
+        serde_json::to_vec(&snapshot).expect("encode source snapshot manifest"),
+    ));
+
+    let embedding = LocalEmbeddingServer::start().expect("local embedding fixture");
+    configure_workspace(root, embedding.address).expect("configure disposable index");
+    let engine = ZvecGrep::new();
+    let index_started = Instant::now();
+    let index = engine
+        .index(IndexOptions {
+            root: Some(root.to_path_buf()),
+            allow_remote: true,
+            api_key: Some("local-release-diagnostic-only".into()),
+            ..IndexOptions::default()
+        })
+        .await
+        .expect("index the independent local source snapshot");
+    let index_elapsed_micros = index_started.elapsed().as_micros();
+    assert_eq!(index.files_failed, 0, "all independent sources are indexed");
+
+    let profile_stages = std::env::var_os("ZG_RAG_PROFILE_STAGES").is_some();
+    let mut records = Vec::new();
+    for (id, original, emphasis, required_witnesses, distractor) in CASES {
+        let mut core_samples = Vec::new();
+        let mut direct_samples = Vec::new();
+        let mut adaptive_samples = Vec::new();
+        for _ in 0..3 {
+            let need = RetrievalNeed {
+                original: (*original).to_owned(),
+                anchors: Vec::new(),
+                emphasis: emphasis.to_vec(),
+            };
+            let mut request = request(root, RetrievalAction::Discover { need: need.clone() });
+            request.routes = vec![ContextRouteMode::Fts];
+            request.allow_remote = false;
+
+            let mut core_options = ContextOptions {
+                root: Some(root.to_path_buf()),
+                routes: vec![ContextRoute {
+                    mode: ContextRouteMode::Fts,
+                    query: (*original).to_owned(),
+                }],
+                limit: Some(8),
+                refresh: Some(RefreshPolicy::Off),
+                allow_remote: false,
+                auto_update: false,
+                ..ContextOptions::default()
+            };
+            core_options.query = None;
+            core_options.queries.clear();
+            let before = linux_process_measurement();
+            let core_started = Instant::now();
+            let core = engine
+                .context(core_options)
+                .await
+                .expect("Core FTS baseline on independent workload");
+            let core_wall_micros = core_started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            core_samples.push(json!({
+                "wall_micros": core_wall_micros,
+                "item_count": core.items.len(),
+                "serialized_api_bytes": serde_json::to_vec(&core).expect("serialize Core result").len(),
+                "process_delta": linux_process_delta(&before, &after),
+            }));
+
+            let before = linux_process_measurement();
+            let direct_started = Instant::now();
+            let direct = Box::pin(discovery_only_control(&engine, request.clone())).await;
+            let direct_wall_micros = direct_started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            let direct_text = direct.render_text();
+            let direct_witnesses = required_witnesses
+                .iter()
+                .map(|(path, markers)| {
+                    let delivered = direct.passages.iter().any(|passage| {
+                        passage.evidence.relative_path == Path::new(path)
+                            && markers
+                                .iter()
+                                .all(|marker| passage.evidence.content.contains(marker))
+                            && direct_text.contains(&passage.evidence.content)
+                    });
+                    json!({"path": path, "markers": markers, "delivered": delivered})
+                })
+                .collect::<Vec<_>>();
+            direct_samples.push(json!({
+                "wall_micros": direct_wall_micros,
+                "status": direct.status,
+                "stop": direct.stop,
+                "witnesses": direct_witnesses,
+                "passages": direct.passages.iter().map(|passage| json!({
+                    "path": passage.evidence.relative_path,
+                    "role": passage.role,
+                    "bytes": passage.evidence.content.len(),
+                })).collect::<Vec<_>>(),
+                "usage": {
+                    "actions": direct.usage.actions,
+                    "queries": direct.usage.queries,
+                    "evidence_requests": direct.usage.evidence.requests,
+                    "source_bytes_read": direct.usage.evidence.source_bytes_read,
+                    "cached_source_reuses": direct.usage.evidence.cached_source_reuses,
+                    "retained_bytes": direct.usage.retained_bytes,
+                    "output_bytes": direct.usage.output_bytes,
+                },
+                "process_delta": linux_process_delta(&before, &after),
+            }));
+
+            let before = linux_process_measurement();
+            let adaptive_started = Instant::now();
+            let adaptive = Box::pin(engine.retrieve(request.clone()))
+                .await
+                .expect("adaptive release-runtime workload");
+            let adaptive_wall_micros = adaptive_started.elapsed().as_micros();
+            let after = linux_process_measurement();
+            let render_started = Instant::now();
+            let rendered = adaptive.render_text();
+            let render_micros = render_started.elapsed().as_micros();
+            let adaptive_witnesses = required_witnesses
+                .iter()
+                .map(|(path, markers)| {
+                    let delivered = adaptive.passages.iter().any(|passage| {
+                        passage.evidence.relative_path == Path::new(path)
+                            && markers
+                                .iter()
+                                .all(|marker| passage.evidence.content.contains(marker))
+                            && rendered.contains(&passage.evidence.content)
+                    });
+                    json!({"path": path, "markers": markers, "delivered": delivered})
+                })
+                .collect::<Vec<_>>();
+            let distractor_delivered = distractor.map_or(false, |(path, marker)| {
+                adaptive.passages.iter().any(|passage| {
+                    passage.evidence.relative_path == Path::new(path)
+                        && passage.evidence.content.contains(marker)
+                        && rendered.contains(&passage.evidence.content)
+                })
+            });
+            let profile = super::context::take_context_stage_timing().map(|timing| {
+                let dispatches = timing
+                    .dispatches
+                    .iter()
+                    .enumerate()
+                    .map(|(index, dispatch)| {
+                        json!({
+                            "id": index + 1,
+                            "evidence_requests": dispatch.evidence_requests,
+                            "elapsed_micros": dispatch.elapsed_micros,
+                            "core_route_request_micros": dispatch.core_route_request_micros,
+                            "evidence_read_verify_micros": dispatch.evidence_read_verify_micros,
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                let dispatch_elapsed = timing
+                    .dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.elapsed_micros)
+                    .sum::<u128>();
+                let core_route_elapsed = timing
+                    .dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.core_route_request_micros)
+                    .sum::<u128>();
+                let evidence_elapsed = timing
+                    .dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.evidence_read_verify_micros)
+                    .sum::<u128>();
+                let evidence_requests = timing
+                    .dispatches
+                    .iter()
+                    .map(|dispatch| dispatch.evidence_requests)
+                    .sum::<usize>();
+                let candidate_processing_elapsed = timing
+                    .dispatches
+                    .iter()
+                    .map(|dispatch| {
+                        dispatch
+                            .elapsed_micros
+                            .saturating_sub(dispatch.core_route_request_micros)
+                            .saturating_sub(dispatch.evidence_read_verify_micros)
+                    })
+                    .sum::<u128>();
+                let engine_elapsed_micros = u128::from(adaptive.usage.elapsed_micros);
+                json!({
+                    "query_count": timing.dispatches.len(),
+                    "query_elapsed_micros": dispatch_elapsed,
+                    "core_route_request_micros": core_route_elapsed,
+                    "evidence_read_verify_micros": evidence_elapsed,
+                    "query_candidate_processing_micros": candidate_processing_elapsed,
+                    "engine_elapsed_micros": engine_elapsed_micros,
+                    "engine_other_micros": engine_elapsed_micros
+                        .saturating_sub(dispatch_elapsed)
+                        .saturating_sub(timing.context_build_micros),
+                    "context_build_micros": timing.context_build_micros,
+                    "context_selector_micros": timing.selector_micros,
+                    "evidence_requests_outside_queries": adaptive.usage.evidence.requests.saturating_sub(evidence_requests),
+                    "dispatches": dispatches,
+                })
+            });
+            adaptive_samples.push(json!({
+                "wall_micros": adaptive_wall_micros,
+                "render_micros": render_micros,
+                "status": adaptive.status,
+                "stop": adaptive.stop,
+                "witnesses": adaptive_witnesses,
+                "distractor_delivered": distractor_delivered,
+                "passage_count": adaptive.passages.len(),
+                "rendered_bytes": rendered.len(),
+                "usage": {
+                    "actions": adaptive.usage.actions,
+                    "queries": adaptive.usage.queries,
+                    "evidence_requests": adaptive.usage.evidence.requests,
+                    "unique_sources": adaptive.usage.evidence.unique_sources,
+                    "source_bytes_read": adaptive.usage.evidence.source_bytes_read,
+                    "cached_source_reuses": adaptive.usage.evidence.cached_source_reuses,
+                    "intermediate_bytes": adaptive.usage.intermediate_bytes,
+                    "retained_bytes": adaptive.usage.retained_bytes,
+                    "output_bytes": adaptive.usage.output_bytes,
+                    "elapsed_micros": adaptive.usage.elapsed_micros,
+                },
+                "stage_profile": profile,
+                "process_delta": linux_process_delta(&before, &after),
+            }));
+        }
+        records.push(json!({
+            "id": id,
+            "need": original,
+            "repetitions": 3,
+            "core_samples": core_samples,
+            "direct_samples": direct_samples,
+            "adaptive_samples": adaptive_samples,
+        }));
+    }
+    println!(
+        "ZG_RAG_RELEASE_COST_PROFILE={}",
+        json!({
+            "snapshot_revision": SNAPSHOT_REVISION,
+            "source_snapshot_sha256": snapshot_sha256,
+            "snapshot": snapshot,
+            "stage_timing_enabled": profile_stages,
+            "index_elapsed_micros": index_elapsed_micros,
+            "files_scanned": index.files_scanned,
+            "files_added": index.files_added,
+            "process_high_water_after_index_and_queries": linux_process_measurement(),
+            "cases": records,
+        })
+    );
 }
 
 fn linux_process_measurement() -> serde_json::Value {

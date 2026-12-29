@@ -37,7 +37,28 @@ fn build_result_with_selector(
     select: impl Fn(&[Candidate], &[NeedEntry], RetrievalLimits, &HashSet<usize>) -> Vec<usize>,
 ) -> BuiltResult {
     #[cfg(test)]
-    let query_dispatches = state.query_dispatches.clone();
+    let profile_stage_timing = state.profile_stage_timing;
+    #[cfg(test)]
+    let context_started = profile_stage_timing.then(std::time::Instant::now);
+    #[cfg(test)]
+    let mut selector_elapsed_micros = 0_u128;
+    #[cfg(test)]
+    let dispatch_timings = profile_stage_timing.then(|| {
+        state
+            .query_dispatches
+            .iter()
+            .map(|dispatch| DispatchStageTiming {
+                evidence_requests: dispatch.evidence_requests,
+                elapsed_micros: dispatch.elapsed_micros,
+                core_route_request_micros: dispatch.core_route_request_micros,
+                evidence_read_verify_micros: dispatch.evidence_read_verify_micros,
+            })
+            .collect::<Vec<_>>()
+    });
+    #[cfg(test)]
+    let capture_candidate_pool = std::env::var_os("ZG_RAG_CAPTURE_CANDIDATES").is_some();
+    #[cfg(test)]
+    let query_dispatches = capture_candidate_pool.then(|| state.query_dispatches.clone());
     let super::RequestState {
         candidates,
         observations,
@@ -48,15 +69,20 @@ fn build_result_with_selector(
         ..
     } = state;
     #[cfg(test)]
-    let capture_candidate_pool = std::env::var_os("ZG_RAG_CAPTURE_CANDIDATES").is_some();
-    #[cfg(test)]
     let acquired_candidates = capture_candidate_pool.then(|| candidates.clone());
     #[cfg(test)]
     let available_intermediate_bytes = request
         .limits
         .intermediate_bytes
         .saturating_sub(usage.intermediate_bytes);
-    let selected_parent_keys = select(&candidates, entries, request.limits, &HashSet::new())
+    #[cfg(test)]
+    let selector_started = profile_stage_timing.then(std::time::Instant::now);
+    let selected_parent_indices = select(&candidates, entries, request.limits, &HashSet::new());
+    #[cfg(test)]
+    if let Some(started) = selector_started {
+        selector_elapsed_micros += started.elapsed().as_micros();
+    }
+    let selected_parent_keys = selected_parent_indices
         .into_iter()
         .filter_map(|index| candidates[index].key())
         .collect::<HashSet<_>>();
@@ -76,7 +102,7 @@ fn build_result_with_selector(
             acquired,
             deliverable: candidates.clone(),
             available_intermediate_bytes,
-            query_dispatches,
+            query_dispatches: query_dispatches.unwrap_or_default(),
         });
     }
     let caller_held = candidates
@@ -86,7 +112,13 @@ fn build_result_with_selector(
             candidate_is_caller_held(request, root, candidate).then_some(index)
         })
         .collect::<HashSet<_>>();
+    #[cfg(test)]
+    let selector_started = profile_stage_timing.then(std::time::Instant::now);
     let selected = select(&candidates, entries, request.limits, &caller_held);
+    #[cfg(test)]
+    if let Some(started) = selector_started {
+        selector_elapsed_micros += started.elapsed().as_micros();
+    }
     let mut passages = Vec::new();
     let mut selected_ids: Vec<(usize, String)> = Vec::new();
     let mut used_bytes = 0usize;
@@ -307,6 +339,14 @@ fn build_result_with_selector(
         usage,
     };
     enforce_output_budget(&mut result, request.limits.output_bytes);
+    #[cfg(test)]
+    if let (Some(started), Some(dispatches)) = (context_started, dispatch_timings) {
+        store_context_stage_timing(ContextStageTiming {
+            dispatches,
+            context_build_micros: started.elapsed().as_micros(),
+            selector_micros: selector_elapsed_micros,
+        });
+    }
     BuiltResult {
         result,
         candidates,
@@ -1105,6 +1145,41 @@ fn passage_matches_candidate(passage: &RetrievalPassage, candidate: &Candidate) 
         && passage.reference.source_sha256 == candidate.evidence.source_sha256
         && offsets(&candidate.evidence.range)
             == Some((passage.reference.start_byte, passage.reference.end_byte))
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy)]
+pub(super) struct DispatchStageTiming {
+    pub(super) evidence_requests: usize,
+    pub(super) elapsed_micros: u128,
+    pub(super) core_route_request_micros: u128,
+    pub(super) evidence_read_verify_micros: u128,
+}
+
+#[cfg(test)]
+pub(super) struct ContextStageTiming {
+    pub(super) dispatches: Vec<DispatchStageTiming>,
+    pub(super) context_build_micros: u128,
+    pub(super) selector_micros: u128,
+}
+
+#[cfg(test)]
+static LAST_CONTEXT_STAGE_TIMING: std::sync::OnceLock<
+    std::sync::Mutex<Option<ContextStageTiming>>,
+> = std::sync::OnceLock::new();
+
+#[cfg(test)]
+fn store_context_stage_timing(timing: ContextStageTiming) {
+    let lock = LAST_CONTEXT_STAGE_TIMING.get_or_init(|| std::sync::Mutex::new(None));
+    if let Ok(mut slot) = lock.lock() {
+        *slot = Some(timing);
+    }
+}
+
+#[cfg(test)]
+pub(super) fn take_context_stage_timing() -> Option<ContextStageTiming> {
+    let lock = LAST_CONTEXT_STAGE_TIMING.get_or_init(|| std::sync::Mutex::new(None));
+    lock.lock().ok()?.take()
 }
 
 #[cfg(test)]

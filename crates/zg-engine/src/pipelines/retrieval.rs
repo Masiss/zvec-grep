@@ -102,6 +102,8 @@ struct RequestState {
     verifications: Vec<RetrievalVerification>,
     #[cfg(test)]
     query_dispatches: Vec<QueryDispatchReceipt>,
+    #[cfg(test)]
+    profile_stage_timing: bool,
 }
 
 #[cfg(test)]
@@ -123,6 +125,9 @@ pub(super) struct QueryDispatchReceipt {
     pub(super) evidence_requests: usize,
     pub(super) source_bytes_read: usize,
     pub(super) cached_source_reuses: usize,
+    pub(super) elapsed_micros: u128,
+    pub(super) core_route_request_micros: u128,
+    pub(super) evidence_read_verify_micros: u128,
 }
 
 fn check_cancelled(request: &RetrievalRequest) -> crate::EngineResult<()> {
@@ -365,6 +370,10 @@ async fn run_discovery(
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
     let entries = interpret_need(need);
+    #[cfg(test)]
+    {
+        state.profile_stage_timing = std::env::var_os("ZG_RAG_PROFILE_STAGES").is_some();
+    }
     let focal_entries = entries
         .iter()
         .filter(|entry| entry.role == NeedRole::Focal)
@@ -1061,6 +1070,8 @@ async fn search_and_acquire(
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
     #[cfg(test)]
+    let dispatch_started = state.profile_stage_timing.then(std::time::Instant::now);
+    #[cfg(test)]
     let before_candidate_state = state
         .candidates
         .iter()
@@ -1118,6 +1129,8 @@ async fn search_and_acquire(
     );
     let mut options = options;
     options.signal = request.signal.clone();
+    #[cfg(test)]
+    let core_route_started = state.profile_stage_timing.then(std::time::Instant::now);
     let (result, observed_routes) = if direct {
         (
             Box::pin(service.context(options)).await?,
@@ -1145,6 +1158,9 @@ async fn search_and_acquire(
         }
         (result, observed_routes)
     };
+    #[cfg(test)]
+    let core_route_request_micros =
+        core_route_started.map_or(0, |started| started.elapsed().as_micros());
     check_cancelled(request)?;
     state.usage.actions = state.usage.actions.saturating_add(1);
     state.usage.queries = state.usage.queries.saturating_add(1);
@@ -1161,6 +1177,8 @@ async fn search_and_acquire(
             .collect()
     };
     state.usage.candidates = state.usage.candidates.saturating_add(items.len());
+    #[cfg(test)]
+    let mut evidence_read_verify_micros = 0_u128;
     let target_slots = entries
         .iter()
         .filter(|entry| entry.subject == subject && entry.role != NeedRole::Focal)
@@ -1244,7 +1262,17 @@ async fn search_and_acquire(
                 });
                 break;
             }
-            match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
+            #[cfg(test)]
+            let evidence_read_started = state.profile_stage_timing.then(std::time::Instant::now);
+            let evidence_read =
+                reader.read_with_cancellation(&evidence_request, request.signal.as_ref())?;
+            #[cfg(test)]
+            {
+                evidence_read_verify_micros = evidence_read_verify_micros.saturating_add(
+                    evidence_read_started.map_or(0, |started| started.elapsed().as_micros()),
+                );
+            }
+            match evidence_read {
                 Ok(evidence) if evidence.content == item.content => {
                     let roles = roles_for_checked_evidence(
                         entries,
@@ -1436,6 +1464,9 @@ async fn search_and_acquire(
             cached_source_reuses: after_usage
                 .cached_source_reuses
                 .saturating_sub(before_usage.cached_source_reuses),
+            elapsed_micros: dispatch_started.map_or(0, |started| started.elapsed().as_micros()),
+            core_route_request_micros,
+            evidence_read_verify_micros,
         });
     }
     Ok(())
