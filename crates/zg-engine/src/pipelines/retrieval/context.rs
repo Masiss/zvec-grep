@@ -48,7 +48,37 @@ fn build_result_with_selector(
             .query_dispatches
             .iter()
             .map(|dispatch| DispatchStageTiming {
+                query: dispatch.query.clone(),
+                direct: dispatch.direct,
+                subject: dispatch.subject,
+                entry: dispatch.entry,
+                role: format!("{:?}", dispatch.role),
+                hits_returned: dispatch.hits_returned,
+                verification_eligible_hits: dispatch.verification_eligible_hit_keys.len(),
+                candidate_keys_added: dispatch
+                    .candidate_keys_added
+                    .iter()
+                    .map(candidate_key_label)
+                    .collect(),
+                candidate_keys_changed: dispatch
+                    .candidate_keys_changed
+                    .iter()
+                    .map(candidate_key_label)
+                    .collect(),
+                origin_edges: dispatch
+                    .origins_added
+                    .iter()
+                    .map(|(candidate, origin)| OriginStageTiming {
+                        candidate: candidate_key_label(candidate),
+                        cue_source: candidate_key_label(&origin.key),
+                        parent: origin.parent_key.as_ref().map(candidate_key_label),
+                        cue: origin.cue.clone(),
+                        entry: origin.entry,
+                    })
+                    .collect(),
                 evidence_requests: dispatch.evidence_requests,
+                source_bytes_read: dispatch.source_bytes_read,
+                cached_source_reuses: dispatch.cached_source_reuses,
                 elapsed_micros: dispatch.elapsed_micros,
                 core_route_request_micros: dispatch.core_route_request_micros,
                 evidence_read_verify_micros: dispatch.evidence_read_verify_micros,
@@ -1148,9 +1178,39 @@ fn passage_matches_candidate(passage: &RetrievalPassage, candidate: &Candidate) 
 }
 
 #[cfg(test)]
-#[derive(Clone, Copy)]
+fn candidate_key_label(key: &CandidateKey) -> String {
+    format!(
+        "{}:{}-{}",
+        key.relative_path.display(),
+        key.start_byte,
+        key.end_byte
+    )
+}
+
+#[cfg(test)]
+pub(super) struct OriginStageTiming {
+    pub(super) candidate: String,
+    pub(super) cue_source: String,
+    pub(super) parent: Option<String>,
+    pub(super) cue: Option<String>,
+    pub(super) entry: Option<usize>,
+}
+
+#[cfg(test)]
 pub(super) struct DispatchStageTiming {
+    pub(super) query: String,
+    pub(super) direct: bool,
+    pub(super) subject: usize,
+    pub(super) entry: Option<usize>,
+    pub(super) role: String,
+    pub(super) hits_returned: usize,
+    pub(super) verification_eligible_hits: usize,
+    pub(super) candidate_keys_added: Vec<String>,
+    pub(super) candidate_keys_changed: Vec<String>,
+    pub(super) origin_edges: Vec<OriginStageTiming>,
     pub(super) evidence_requests: usize,
+    pub(super) source_bytes_read: usize,
+    pub(super) cached_source_reuses: usize,
     pub(super) elapsed_micros: u128,
     pub(super) core_route_request_micros: u128,
     pub(super) evidence_read_verify_micros: u128,
