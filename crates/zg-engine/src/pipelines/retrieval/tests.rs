@@ -2829,6 +2829,18 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                     })
                     .collect::<Vec<_>>()
             };
+        let candidate_witness_group_receipt = |candidate: &super::Candidate| {
+            required_witnesses
+                .iter()
+                .filter_map(|(path, markers)| {
+                    (candidate.evidence.relative_path == Path::new(path)
+                        && markers
+                            .iter()
+                            .all(|marker| candidate.evidence.content.contains(marker)))
+                    .then(|| json!({"path": path, "markers": markers}))
+                })
+                .collect::<Vec<_>>()
+        };
         let core_candidate_witness_receipt =
             |items: &[crate::api::context::result::ContextItem]| {
                 required_witnesses
@@ -3058,6 +3070,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                                 "symbol_type": candidate.symbol_type.map(|kind| format!("{kind:?}")),
                                 "bytes": candidate.evidence.content.len(),
                                 "cues": candidate.cues,
+                                "literal_witness_groups": candidate_witness_group_receipt(candidate),
                                 "origins": candidate.origins.iter().map(|origin| json!({
                                     "path": origin.key.relative_path,
                                     "start": origin.key.start_byte,

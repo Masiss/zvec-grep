@@ -540,9 +540,11 @@ retained; 17,695 / 12,527 rendered); reference trust 2/2 / 0/2 (5 / 2
 passages; 12,213 / 3,656 retained; 16,854 / 8,233 rendered); Markdown 1/1 /
 1/1 (1 passage each; 1,212 retained and 1,951 rendered bytes each). Reference
 trust is the cleanest acquisition comparison because both arms start with the
-same single original-need query. MCP already delivers 2/2 under direct
-discovery, so its extra adaptive work adds no marker utility in this probe.
-These are literal marker outcomes only.
+same single original-need query. The test-only candidate trace maps its
+`EvidenceReader` and `checked_reference` source cues to the two labeled witness
+groups. MCP already delivers 2/2 under direct discovery, and resident has both
+direct and source-cue candidates for its second group, so those marker grades
+do not isolate extra acquisition utility. These remain literal outcomes only.
 
 ### Context selector and acquisition frontier
 
