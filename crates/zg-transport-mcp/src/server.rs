@@ -529,7 +529,12 @@ impl ZvecGrepMcpServer {
 fn retrieval_result_to_tool_result(
     result: &zg_engine::api::retrieval::RetrievalResult,
 ) -> Result<CallToolResult, EngineError> {
-    let tool_result = CallToolResult::success(vec![ContentBlock::text(result.render_text())]);
+    let mut tool_result = CallToolResult::success(vec![ContentBlock::text(result.render_text())]);
+    tool_result.structured_content = Some(serde_json::to_value(result).map_err(|error| {
+        EngineError::internal(format!(
+            "cannot encode structured retrieval result: {error}"
+        ))
+    })?);
     let encoded = serde_json::to_vec(&tool_result).map_err(|error| {
         EngineError::internal(format!("cannot encode retrieval result: {error}"))
     })?;

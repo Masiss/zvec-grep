@@ -8,7 +8,7 @@ use crate::api::retrieval::{
     RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason,
 };
 
-use super::{Candidate, acquisition::NeedEntry};
+use super::{Candidate, CandidateKey, acquisition::NeedEntry};
 
 const MAX_RESULT_LINKS: usize = 64;
 
@@ -20,6 +20,22 @@ pub(super) fn build_result(
     entries: &[NeedEntry],
     state: super::RequestState,
 ) -> RetrievalResult {
+    build_result_with_selector(request, root, entries, state, select_candidates_with_held).result
+}
+
+struct BuiltResult {
+    result: RetrievalResult,
+    candidates: Vec<Candidate>,
+    selected_ids: Vec<(usize, String)>,
+}
+
+fn build_result_with_selector(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    entries: &[NeedEntry],
+    state: super::RequestState,
+    select: impl Fn(&[Candidate], &[NeedEntry], RetrievalLimits, &HashSet<usize>) -> Vec<usize>,
+) -> BuiltResult {
     let super::RequestState {
         candidates,
         observations,
@@ -29,7 +45,37 @@ pub(super) fn build_result(
         verifications,
         ..
     } = state;
+    #[cfg(test)]
+    let capture_candidate_pool = std::env::var_os("ZG_RAG_CAPTURE_CANDIDATES").is_some();
+    #[cfg(test)]
+    let acquired_candidates = capture_candidate_pool.then(|| candidates.clone());
+    #[cfg(test)]
+    let available_intermediate_bytes = request
+        .limits
+        .intermediate_bytes
+        .saturating_sub(usage.intermediate_bytes);
+    let selected_parent_keys = select(&candidates, entries, request.limits, &HashSet::new())
+        .into_iter()
+        .filter_map(|index| candidates[index].key())
+        .collect::<HashSet<_>>();
+    let (candidates, added_origin_bytes) = origin_witness_forms(
+        candidates,
+        request
+            .limits
+            .intermediate_bytes
+            .saturating_sub(usage.intermediate_bytes),
+        &selected_parent_keys,
+    );
+    usage.intermediate_bytes = usage.intermediate_bytes.saturating_add(added_origin_bytes);
     let candidates = merge_contained_candidates(candidates);
+    #[cfg(test)]
+    if let Some(acquired) = acquired_candidates {
+        store_candidate_pool_snapshot(CandidatePoolSnapshot {
+            acquired,
+            deliverable: candidates.clone(),
+            available_intermediate_bytes,
+        });
+    }
     let caller_held = candidates
         .iter()
         .enumerate()
@@ -37,7 +83,7 @@ pub(super) fn build_result(
             candidate_is_caller_held(request, root, candidate).then_some(index)
         })
         .collect::<HashSet<_>>();
-    let selected = select_candidates_with_held(&candidates, entries, request.limits, &caller_held);
+    let selected = select(&candidates, entries, request.limits, &caller_held);
     let mut passages = Vec::new();
     let mut selected_ids: Vec<(usize, String)> = Vec::new();
     let mut used_bytes = 0usize;
@@ -122,9 +168,8 @@ pub(super) fn build_result(
                 group.supporting.push(id.clone());
             }
             if entries.iter().any(|entry| {
-                entry.subject == subject
-                    && entry.role != NeedRole::Focal
-                    && candidate.roles.contains(&entry.role)
+                entry.role != NeedRole::Focal
+                    && candidate_witnesses_entry(candidate, entry, &candidates)
             }) {
                 group.required.push(id.clone());
             }
@@ -142,17 +187,43 @@ pub(super) fn build_result(
             continue;
         }
         let witnessed = selected_ids.iter().any(|(candidate_index, _)| {
-            candidates[*candidate_index].subject == entry.subject
-                && candidates[*candidate_index].roles.contains(&entry.role)
+            candidate_witnesses_entry(&candidates[*candidate_index], entry, &candidates)
         });
         if !witnessed {
+            let delivered_condition = entry.role == NeedRole::Qualification
+                && selected_ids.iter().any(|(candidate_index, _)| {
+                    let candidate = &candidates[*candidate_index];
+                    candidate.subject == entry.subject
+                        && super::qualification_cue_is_local_to_entry(
+                            &candidate.evidence.content,
+                            entry,
+                        )
+                });
+            let acquired_condition = entry.role == NeedRole::Qualification
+                && candidates.iter().any(|candidate| {
+                    candidate.subject == entry.subject
+                        && super::qualification_cue_is_local_to_entry(
+                            &candidate.evidence.content,
+                            entry,
+                        )
+                });
             gaps.push(RetrievalGap {
                 subject: request.action.need_text().map(str::to_owned),
-                reason: RetrievalGapReason::OmittedSupport,
-                detail: format!(
-                    "no checked passage was selected for the requested {:?} contribution",
-                    entry.role
-                ),
+                reason: if delivered_condition {
+                    RetrievalGapReason::AmbiguousTarget
+                } else {
+                    RetrievalGapReason::OmittedSupport
+                },
+                detail: if delivered_condition {
+                    "checked condition text is available, but source-text locality does not establish its applicability to the focal evidence".into()
+                } else if acquired_condition {
+                    "checked condition text was acquired but omitted from caller-visible context; its applicability remains unresolved".into()
+                } else {
+                    format!(
+                        "no checked passage was selected for the requested {:?} contribution",
+                        entry.role
+                    )
+                },
             });
         }
     }
@@ -233,7 +304,30 @@ pub(super) fn build_result(
         usage,
     };
     enforce_output_budget(&mut result, request.limits.output_bytes);
-    result
+    BuiltResult {
+        result,
+        candidates,
+        selected_ids,
+    }
+}
+
+#[cfg(test)]
+pub(super) fn build_result_role_only_for_test(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    entries: &[NeedEntry],
+    state: super::RequestState,
+) -> RetrievalResult {
+    build_result_with_selector(
+        request,
+        root,
+        entries,
+        state,
+        |candidates, entries, limits, _caller_held| {
+            select_candidates_role_only_for_test(candidates, entries, limits)
+        },
+    )
+    .result
 }
 
 fn deduplicate_gaps(gaps: Vec<RetrievalGap>) -> Vec<RetrievalGap> {
@@ -248,6 +342,90 @@ fn same_evidence(left: &Candidate, right: &Candidate) -> bool {
         && left.evidence.source_sha256 == right.evidence.source_sha256
         && offsets(&left.evidence.range) == offsets(&right.evidence.range)
         && left.evidence.content == right.evidence.content
+}
+
+pub(super) fn candidate_matches_entry(candidate: &Candidate, entry: &NeedEntry) -> bool {
+    candidate.subject == entry.subject
+        && candidate.roles.contains(&entry.role)
+        && candidate_matches_target(candidate, entry)
+}
+
+pub(super) fn candidate_matches_target(candidate: &Candidate, entry: &NeedEntry) -> bool {
+    if candidate.subject != entry.subject {
+        return false;
+    }
+    if let Some(origin) = &entry.target_origin {
+        return entry.target.as_ref().is_some_and(|target| {
+            candidate.origins.iter().any(|candidate_origin| {
+                candidate_origin.key == *origin && candidate_origin.cue.as_ref() == Some(target)
+            })
+        });
+    }
+    let Some(target) = entry.target.as_deref().or(entry.anchor.as_deref()) else {
+        return true;
+    };
+    if entry.target.is_none() {
+        return anchor_is_checked_in_candidate(target, candidate);
+    }
+    super::direct_target_relevant(
+        target,
+        &candidate.evidence.content,
+        candidate.symbol_type,
+        true,
+    )
+}
+
+fn candidate_witnesses_entry(
+    candidate: &Candidate,
+    entry: &NeedEntry,
+    candidates: &[Candidate],
+) -> bool {
+    if candidate.subject != entry.subject || !candidate.roles.contains(&entry.role) {
+        return false;
+    }
+    let Some(target) = entry.target.as_deref().or(entry.anchor.as_deref()) else {
+        return true;
+    };
+    if entry.target_origin.is_some() {
+        return candidate_matches_entry(candidate, entry);
+    }
+    if entry.target.is_none() {
+        return anchor_is_checked_in_candidate(target, candidate);
+    }
+    let Some((purpose_terms, object_terms)) = super::acquisition::target_aspects(target) else {
+        return candidate_matches_entry(candidate, entry);
+    };
+    let content_terms = super::retrieval_terms(&candidate.evidence.content);
+    let has_object = !object_terms.is_disjoint(&content_terms);
+    if candidate.direct {
+        return candidate.evidence.content.lines().any(|line| {
+            let line_terms = super::retrieval_terms(line);
+            !purpose_terms.is_disjoint(&line_terms) && !object_terms.is_disjoint(&line_terms)
+        });
+    }
+    let mut purpose_context = HashSet::new();
+    for origin in &candidate.origins {
+        if let Some(cue) = origin.cue.as_deref() {
+            purpose_context.extend(super::retrieval_terms(cue));
+        }
+        let Some(parent_key) = &origin.parent_key else {
+            continue;
+        };
+        let Some(parent) = candidates
+            .iter()
+            .find(|parent| parent.key().as_ref() == Some(parent_key))
+        else {
+            continue;
+        };
+        purpose_context.extend(super::retrieval_terms(&parent.evidence.content));
+    }
+    has_object && !purpose_terms.is_disjoint(&purpose_context)
+}
+
+fn anchor_is_checked_in_candidate(anchor: &str, candidate: &Candidate) -> bool {
+    let anchor_terms = super::retrieval_terms(anchor);
+    !anchor_terms.is_empty()
+        && anchor_terms.is_subset(&super::retrieval_terms(&candidate.evidence.content))
 }
 
 fn build_links(
@@ -488,12 +666,406 @@ fn canonical_output_size(result: &mut RetrievalResult) -> usize {
     }
 }
 
-fn select_candidates(
+pub(super) fn select_candidates(
     candidates: &[Candidate],
     entries: &[NeedEntry],
     limits: RetrievalLimits,
 ) -> Vec<usize> {
     select_candidates_with_held(candidates, entries, limits, &HashSet::new())
+}
+
+#[derive(Default)]
+pub(super) struct AcquisitionContextState {
+    pub(super) closed_entries: HashSet<usize>,
+    pub(super) selected_frontier: HashSet<CandidateKey>,
+}
+
+#[cfg(test)]
+#[derive(Clone)]
+pub(super) struct AcquisitionContextSnapshot {
+    pub(super) closed_entries: Vec<usize>,
+    pub(super) frontier: Vec<(CandidateKey, Vec<String>)>,
+    pub(super) seen_queries: Vec<String>,
+}
+
+#[cfg(test)]
+static LAST_ACQUISITION_CONTEXT: std::sync::OnceLock<
+    std::sync::Mutex<Option<AcquisitionContextSnapshot>>,
+> = std::sync::OnceLock::new();
+
+#[cfg(test)]
+fn store_acquisition_context_snapshot(snapshot: AcquisitionContextSnapshot) {
+    let lock = LAST_ACQUISITION_CONTEXT.get_or_init(|| std::sync::Mutex::new(None));
+    if let Ok(mut slot) = lock.lock() {
+        *slot = Some(snapshot);
+    }
+}
+
+#[cfg(test)]
+pub(super) fn take_acquisition_context_snapshot() -> Option<AcquisitionContextSnapshot> {
+    let lock = LAST_ACQUISITION_CONTEXT.get_or_init(|| std::sync::Mutex::new(None));
+    lock.lock().ok()?.take()
+}
+
+/// Derive live target completion and the next expansion frontier from forms
+/// that survive selection and the actual caller-visible result envelope.
+pub(super) fn acquisition_context_state(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    entries: &[NeedEntry],
+    state: &super::RequestState,
+) -> AcquisitionContextState {
+    if state.candidates.is_empty() {
+        return AcquisitionContextState::default();
+    }
+
+    let built = build_result_with_selector(
+        request,
+        root,
+        entries,
+        state.clone(),
+        select_candidates_with_held,
+    );
+    let result = &built.result;
+    let candidates = &built.candidates;
+    let mut selected_frontier = built
+        .selected_ids
+        .iter()
+        .filter_map(|(candidate_index, _)| candidates.get(*candidate_index))
+        .filter(|candidate| !candidate.origin_only)
+        .filter(|candidate| {
+            result
+                .passages
+                .iter()
+                .any(|passage| passage_matches_candidate(passage, candidate))
+        })
+        .filter_map(Candidate::key)
+        .collect::<HashSet<_>>();
+    let alternative_count = result
+        .groups
+        .iter()
+        .map(|group| group.alternatives.len())
+        .sum::<usize>();
+
+    let mut closed_entries = HashSet::new();
+    let mut delivered_entries = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(entry_index, entry)| {
+            if entry.role == NeedRole::Focal {
+                return None;
+            }
+            let group_id = format!("G{}", entry.subject + 1);
+            let group = result.groups.iter().find(|group| group.id == group_id)?;
+            let delivered_candidate = candidates.iter().find(|candidate| {
+                candidate_witnesses_entry(candidate, entry, &candidates)
+                    && result
+                        .passages
+                        .iter()
+                        .any(|passage| passage_matches_candidate(passage, candidate))
+            })?;
+
+            let has_required_connection = if entry.role == NeedRole::Alternative {
+                alternative_count >= 2 && !group.alternatives.is_empty()
+            } else if entry.role == NeedRole::Qualification
+                && delivered_candidate.direct
+                && delivered_candidate.roles.contains(&NeedRole::Focal)
+            {
+                true
+            } else {
+                !delivered_candidate.origins.is_empty()
+                    && result.links.iter().any(|link| {
+                        link.disposition == RetrievalLinkDisposition::Included
+                            && result.passages.iter().any(|passage| {
+                                passage_matches_candidate(passage, delivered_candidate)
+                                    && link.to.as_deref() == Some(passage.id.as_str())
+                            })
+                    })
+            };
+            let has_focal_for_qualification =
+                entry.role != NeedRole::Qualification || !group.focal.is_empty();
+
+            (has_required_connection && has_focal_for_qualification).then_some(entry_index)
+        })
+        .collect::<HashSet<_>>();
+
+    for (entry_index, entry) in entries.iter().enumerate() {
+        if entry.role == NeedRole::Focal || entry.target_origin.is_some() {
+            continue;
+        }
+        let target_entries_remain_open =
+            entries.iter().enumerate().any(|(target_index, target)| {
+                target.subject == entry.subject
+                    && target.role == entry.role
+                    && target.target_origin.is_some()
+                    && !delivered_entries.contains(&target_index)
+            });
+        if !target_entries_remain_open && delivered_entries.contains(&entry_index) {
+            closed_entries.insert(entry_index);
+        }
+    }
+    closed_entries.extend(
+        delivered_entries
+            .drain()
+            .filter(|entry_index| entries[*entry_index].target_origin.is_some()),
+    );
+
+    // A checked local condition closes this acquisition branch because no further
+    // lexical expansion is justified. It does not satisfy applicability; the
+    // result builder keeps that uncertainty visible as an AmbiguousTarget gap.
+    for (entry_index, entry) in entries.iter().enumerate() {
+        if entry.role == NeedRole::Qualification
+            && result.passages.iter().any(|passage| {
+                candidates.iter().any(|candidate| {
+                    candidate.subject == entry.subject
+                        && passage_matches_candidate(passage, candidate)
+                        && super::qualification_cue_is_local_to_entry(
+                            &candidate.evidence.content,
+                            entry,
+                        )
+                })
+            })
+        {
+            closed_entries.insert(entry_index);
+        }
+    }
+
+    let requires_source_symbol = entries.iter().any(|entry| {
+        entry.role != NeedRole::Focal
+            && entry.target.as_deref().is_some_and(|target| {
+                let terms = super::retrieval_terms(target);
+                terms.contains("source") || terms.contains("check")
+            })
+    });
+    for candidate in state.candidates.iter().filter(|candidate| candidate.direct) {
+        let has_open_target = entries.iter().enumerate().any(|(entry_index, entry)| {
+            entry.subject == candidate.subject
+                && entry.role != NeedRole::Focal
+                && entry.target.as_ref().or(entry.anchor.as_ref()).is_some()
+                && !closed_entries.contains(&entry_index)
+                && super::direct_target_overlap(
+                    entry
+                        .target
+                        .as_deref()
+                        .or(entry.anchor.as_deref())
+                        .unwrap_or_default(),
+                    &candidate.evidence.content,
+                ) > 0
+                && (!requires_source_symbol || candidate.symbol_type.is_some())
+        });
+        if has_open_target && let Some(key) = candidate.key() {
+            selected_frontier.insert(key);
+        }
+    }
+    for candidate in state.candidates.iter().filter(|candidate| {
+        !candidate.direct && !candidate.origin_only && !candidate.cues.is_empty()
+    }) {
+        let has_matching_target = entries.iter().any(|entry| {
+            entry.role != NeedRole::Focal
+                && entry.subject == candidate.subject
+                && candidate_matches_entry(candidate, entry)
+        });
+        let has_live_cue = candidate.cues.iter().any(|cue| {
+            super::source_cue_relevance(request.action.need_text().unwrap_or_default(), cue) > 0
+                && !state.seen_queries.contains(cue)
+        });
+        if has_matching_target
+            && (has_live_cue
+                || entries.iter().enumerate().any(|(entry_index, entry)| {
+                    entry.role != NeedRole::Focal
+                        && entry.subject == candidate.subject
+                        && !closed_entries.contains(&entry_index)
+                        && candidate_matches_entry(candidate, entry)
+                }))
+            && let Some(key) = candidate.key()
+        {
+            selected_frontier.insert(key);
+        }
+    }
+
+    #[cfg(test)]
+    if std::env::var_os("ZG_RAG_CAPTURE_CANDIDATES").is_some() {
+        let mut closed = closed_entries.iter().copied().collect::<Vec<_>>();
+        closed.sort_unstable();
+        let frontier = state
+            .candidates
+            .iter()
+            .filter_map(|candidate| {
+                let key = candidate.key()?;
+                selected_frontier
+                    .contains(&key)
+                    .then(|| (key, candidate.cues.clone()))
+            })
+            .collect();
+        let mut seen_queries = state.seen_queries.iter().cloned().collect::<Vec<_>>();
+        seen_queries.sort();
+        store_acquisition_context_snapshot(AcquisitionContextSnapshot {
+            closed_entries: closed,
+            frontier,
+            seen_queries,
+        });
+    }
+
+    AcquisitionContextState {
+        closed_entries,
+        selected_frontier,
+    }
+}
+
+pub(super) fn closed_need_entries(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    entries: &[NeedEntry],
+    state: &super::RequestState,
+) -> HashSet<usize> {
+    acquisition_context_state(request, root, entries, state).closed_entries
+}
+
+pub(super) fn has_delivered_focal_subject(
+    request: &RetrievalRequest,
+    root: &std::path::Path,
+    entries: &[NeedEntry],
+    state: &super::RequestState,
+    subject: usize,
+) -> bool {
+    let result = build_result(request, root, entries, state.clone());
+    let group_id = format!("G{}", subject + 1);
+    result
+        .groups
+        .iter()
+        .any(|group| group.id == group_id && !group.focal.is_empty())
+}
+
+fn passage_matches_candidate(passage: &RetrievalPassage, candidate: &Candidate) -> bool {
+    passage.reference.relative_path == candidate.evidence.relative_path
+        && passage.reference.source_sha256 == candidate.evidence.source_sha256
+        && offsets(&candidate.evidence.range)
+            == Some((passage.reference.start_byte, passage.reference.end_byte))
+}
+
+#[cfg(test)]
+#[derive(Clone)]
+pub(super) struct CandidatePoolSnapshot {
+    pub(super) acquired: Vec<Candidate>,
+    pub(super) deliverable: Vec<Candidate>,
+    pub(super) available_intermediate_bytes: usize,
+}
+
+#[cfg(test)]
+static LAST_CANDIDATE_POOL: std::sync::OnceLock<std::sync::Mutex<Option<CandidatePoolSnapshot>>> =
+    std::sync::OnceLock::new();
+
+#[cfg(test)]
+fn store_candidate_pool_snapshot(snapshot: CandidatePoolSnapshot) {
+    let lock = LAST_CANDIDATE_POOL.get_or_init(|| std::sync::Mutex::new(None));
+    if let Ok(mut slot) = lock.lock() {
+        *slot = Some(snapshot);
+    }
+}
+
+#[cfg(test)]
+pub(super) fn take_candidate_pool_snapshot() -> Option<CandidatePoolSnapshot> {
+    let lock = LAST_CANDIDATE_POOL.get_or_init(|| std::sync::Mutex::new(None));
+    lock.lock().ok()?.take()
+}
+
+#[cfg(test)]
+pub(super) fn select_candidates_role_only_for_test(
+    candidates: &[Candidate],
+    entries: &[NeedEntry],
+    limits: RetrievalLimits,
+) -> Vec<usize> {
+    let mut selected = Vec::new();
+    let mut selected_roles = HashSet::new();
+    let mut passages = 0usize;
+    let mut used_bytes = 0usize;
+    let subject_count = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::Focal)
+        .map(|entry| entry.subject)
+        .collect::<HashSet<_>>()
+        .len();
+    for subject in 0..subject_count {
+        if let Some((index, candidate)) = candidates
+            .iter()
+            .enumerate()
+            .find(|(_, candidate)| candidate.subject == subject && candidate.direct)
+        {
+            let bytes = candidate.evidence.content.len();
+            if passages < limits.passages
+                && bytes <= limits.retained_bytes.saturating_sub(used_bytes)
+            {
+                selected.push(index);
+                passages += 1;
+                used_bytes = used_bytes.saturating_add(bytes);
+                selected_roles.extend(candidate.roles.iter().map(|role| (subject, *role)));
+            }
+        }
+    }
+    loop {
+        let choice = (0..candidates.len())
+            .filter(|index| !selected.contains(index))
+            .filter_map(|index| {
+                let candidate = &candidates[index];
+                if !acquisition_dependency_met(candidate, &selected, candidates) {
+                    return None;
+                }
+                let shared = selected
+                    .iter()
+                    .any(|selected_index| same_evidence(candidate, &candidates[*selected_index]));
+                if !shared && passages >= limits.passages {
+                    return None;
+                }
+                let bytes = if shared {
+                    0
+                } else {
+                    candidate.evidence.content.len()
+                };
+                if bytes > limits.retained_bytes.saturating_sub(used_bytes) {
+                    return None;
+                }
+                let gain = candidate
+                    .roles
+                    .iter()
+                    .filter(|role| {
+                        entries.iter().any(|entry| {
+                            entry.subject == candidate.subject
+                                && entry.role == **role
+                                && !selected_roles.contains(&(candidate.subject, **role))
+                        })
+                    })
+                    .map(|role| role_value(*role))
+                    .sum::<usize>();
+                (gain > 0).then_some((index, gain, bytes))
+            })
+            .max_by_key(|(index, gain, bytes)| {
+                (
+                    (*gain).saturating_mul(1024) / (*bytes).max(1),
+                    *gain,
+                    std::cmp::Reverse(*bytes),
+                    std::cmp::Reverse(candidates[*index].order),
+                )
+            });
+        let Some((index, _, bytes)) = choice else {
+            break;
+        };
+        let candidate = &candidates[index];
+        selected_roles.extend(
+            candidate
+                .roles
+                .iter()
+                .map(|role| (candidate.subject, *role)),
+        );
+        used_bytes = used_bytes.saturating_add(bytes);
+        if !selected
+            .iter()
+            .any(|selected_index| same_evidence(candidate, &candidates[*selected_index]))
+        {
+            passages += 1;
+        }
+        selected.push(index);
+    }
+    selected
 }
 
 fn select_candidates_with_held(
@@ -503,7 +1075,8 @@ fn select_candidates_with_held(
     caller_held: &HashSet<usize>,
 ) -> Vec<usize> {
     let mut selected = Vec::new();
-    let mut selected_roles = HashSet::new();
+    let mut selected_entries = HashSet::<usize>::new();
+    let mut selected_witnesses = HashSet::<(NeedRole, CandidateKey)>::new();
     let mut selected_passages = 0usize;
     let mut used_bytes = 0usize;
 
@@ -536,7 +1109,13 @@ fn select_candidates_with_held(
                 if !shared {
                     selected_passages += 1;
                 }
-                selected_roles.extend(candidate.roles.iter().map(|role| (subject, *role)));
+                record_selected_witnesses(
+                    candidate,
+                    entries,
+                    candidates,
+                    &mut selected_entries,
+                    &mut selected_witnesses,
+                );
             }
         }
     }
@@ -567,13 +1146,19 @@ fn select_candidates_with_held(
                 if bytes > limits.retained_bytes.saturating_sub(used_bytes) {
                     return None;
                 }
-                let gain = marginal_gain(candidate, &selected_roles, entries);
+                let gain = marginal_gain(
+                    candidate,
+                    &selected_entries,
+                    &selected_witnesses,
+                    entries,
+                    candidates,
+                );
                 (gain > 0).then_some((position, *index, gain, bytes))
             })
             .max_by_key(|(_, index, gain, bytes)| {
                 (
-                    (*gain).saturating_mul(1024) / (*bytes).max(1),
                     *gain,
+                    (*gain).saturating_mul(1024) / (*bytes).max(1),
                     std::cmp::Reverse(*bytes),
                     std::cmp::Reverse(candidates[*index].order),
                 )
@@ -582,11 +1167,12 @@ fn select_candidates_with_held(
             break;
         };
         let candidate = &candidates[index];
-        selected_roles.extend(
-            candidate
-                .roles
-                .iter()
-                .map(|role| (candidate.subject, *role)),
+        record_selected_witnesses(
+            candidate,
+            entries,
+            candidates,
+            &mut selected_entries,
+            &mut selected_witnesses,
         );
         used_bytes = used_bytes.saturating_add(bytes);
         if !selected
@@ -603,21 +1189,140 @@ fn select_candidates_with_held(
 
 fn marginal_gain(
     candidate: &Candidate,
-    selected: &HashSet<(usize, NeedRole)>,
+    selected_entries: &HashSet<usize>,
+    selected_witnesses: &HashSet<(NeedRole, CandidateKey)>,
     entries: &[NeedEntry],
+    candidates: &[Candidate],
 ) -> usize {
+    let base = base_marginal_gain(
+        candidate,
+        selected_entries,
+        selected_witnesses,
+        entries,
+        candidates,
+    );
+    if !candidate.origin_only {
+        return base;
+    }
+    let Some(key) = candidate.key() else {
+        return base;
+    };
+    base.saturating_add(
+        candidates
+            .iter()
+            .filter(|child| {
+                !child.origin_only && child.origins.iter().any(|origin| origin.key == key)
+            })
+            .map(|child| {
+                base_marginal_gain(
+                    child,
+                    selected_entries,
+                    selected_witnesses,
+                    entries,
+                    candidates,
+                )
+            })
+            .sum::<usize>(),
+    )
+}
+
+fn base_marginal_gain(
+    candidate: &Candidate,
+    selected_entries: &HashSet<usize>,
+    selected_witnesses: &HashSet<(NeedRole, CandidateKey)>,
+    entries: &[NeedEntry],
+    candidates: &[Candidate],
+) -> usize {
+    let Some(key) = candidate.key() else {
+        return 0;
+    };
     candidate
         .roles
         .iter()
         .filter(|role| {
             entries.iter().any(|entry| {
-                entry.subject == candidate.subject
-                    && entry.role == **role
-                    && !selected.contains(&(candidate.subject, **role))
+                entry.role == **role && candidate_witnesses_entry(candidate, entry, candidates)
             })
         })
-        .map(|role| role_value(*role))
+        .filter_map(|role| {
+            if selected_witnesses.contains(&(*role, key.clone())) {
+                return None;
+            }
+            let new_entries = entries
+                .iter()
+                .enumerate()
+                .filter(|(entry_index, entry)| {
+                    entry.role == *role
+                        && !selected_entries.contains(entry_index)
+                        && candidate_witnesses_entry(candidate, entry, candidates)
+                })
+                .count();
+            let selected_count = selected_witnesses
+                .iter()
+                .filter(|(selected_role, selected_key)| {
+                    *selected_role == *role && selected_key.subject == candidate.subject
+                })
+                .count();
+            let base_gain = if new_entries > 0 {
+                role_value(*role).saturating_mul(new_entries)
+            } else if *role == NeedRole::Focal || candidate.direct || candidate.origins.is_empty() {
+                return None;
+            } else {
+                role_value(*role) / selected_count.saturating_add(1)
+            };
+            Some(base_gain.saturating_mul(structural_strength(
+                *role,
+                candidate.symbol_type,
+                candidate.outline_member_count,
+            )))
+        })
         .sum()
+}
+
+fn structural_strength(
+    role: NeedRole,
+    symbol_type: Option<crate::domain::SymbolType>,
+    outline_member_count: usize,
+) -> usize {
+    match (role, symbol_type) {
+        (
+            NeedRole::RelatedSupport | NeedRole::Effect | NeedRole::Qualification,
+            Some(crate::domain::SymbolType::Function),
+        ) => 2,
+        (
+            NeedRole::RelatedSupport | NeedRole::Effect | NeedRole::Qualification,
+            Some(crate::domain::SymbolType::Class | crate::domain::SymbolType::Interface),
+        ) if outline_member_count > 0 => 1 + outline_member_count.min(4),
+        (
+            NeedRole::Definition,
+            Some(
+                crate::domain::SymbolType::Alias
+                | crate::domain::SymbolType::Class
+                | crate::domain::SymbolType::Enum
+                | crate::domain::SymbolType::Interface
+                | crate::domain::SymbolType::Module,
+            ),
+        ) => 2,
+        _ => 1,
+    }
+}
+
+fn record_selected_witnesses(
+    candidate: &Candidate,
+    entries: &[NeedEntry],
+    candidates: &[Candidate],
+    selected_entries: &mut HashSet<usize>,
+    selected_witnesses: &mut HashSet<(NeedRole, CandidateKey)>,
+) {
+    let Some(key) = candidate.key() else {
+        return;
+    };
+    for (entry_index, entry) in entries.iter().enumerate() {
+        if candidate_witnesses_entry(candidate, entry, candidates) {
+            selected_entries.insert(entry_index);
+            selected_witnesses.insert((entry.role, key.clone()));
+        }
+    }
 }
 
 fn role_value(role: NeedRole) -> usize {
@@ -654,6 +1359,8 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
             item.subject == candidate.subject
                 && item.evidence.relative_path == candidate.evidence.relative_path
                 && item.evidence.source_sha256 == candidate.evidence.source_sha256
+                && !item.origin_only
+                && !candidate.origin_only
                 && offsets(&item.evidence.range).is_some_and(|(left, right)| {
                     (left == start && right == end) || (left <= start && right >= end)
                 })
@@ -670,7 +1377,11 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
                     item.origins.push(origin);
                 }
             }
+            item.symbol_type = item.symbol_type.or(candidate.symbol_type);
             item.direct |= candidate.direct;
+            item.outline_member_count = item
+                .outline_member_count
+                .max(candidate.outline_member_count);
             item.order = item.order.min(candidate.order);
             continue;
         }
@@ -678,6 +1389,8 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
             item.subject == candidate.subject
                 && item.evidence.relative_path == candidate.evidence.relative_path
                 && item.evidence.source_sha256 == candidate.evidence.source_sha256
+                && !item.origin_only
+                && !candidate.origin_only
                 && offsets(&item.evidence.range)
                     .is_some_and(|(left, right)| left >= start && right <= end)
         });
@@ -694,7 +1407,10 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
                     expanded.origins.push(origin.clone());
                 }
             }
+            expanded.symbol_type = expanded.symbol_type.or(old.symbol_type);
             expanded.direct |= old.direct;
+            expanded.outline_member_count =
+                expanded.outline_member_count.max(old.outline_member_count);
             expanded.order = expanded.order.min(old.order);
             merged[index] = expanded;
         } else {
@@ -702,6 +1418,116 @@ fn merge_contained_candidates(candidates: Vec<Candidate>) -> Vec<Candidate> {
         }
     }
     merged
+}
+
+fn origin_witness_forms(
+    mut candidates: Vec<Candidate>,
+    remaining_bytes: usize,
+    selected_parent_keys: &HashSet<CandidateKey>,
+) -> (Vec<Candidate>, usize) {
+    let mut forms = Vec::new();
+    let mut seen = HashSet::new();
+    let mut added_bytes = 0usize;
+    for child in &candidates {
+        for origin in &child.origins {
+            let (Some(parent_key), Some(cue)) = (&origin.parent_key, &origin.cue) else {
+                continue;
+            };
+            if origin.key == *parent_key || !seen.insert((parent_key.clone(), origin.key.clone())) {
+                continue;
+            }
+            if selected_parent_keys.contains(parent_key) {
+                continue;
+            }
+            let Some(parent) = candidates
+                .iter()
+                .find(|candidate| candidate.key().as_ref() == Some(parent_key))
+                .filter(|candidate| !candidate.origin_only)
+            else {
+                continue;
+            };
+            let Some(evidence) = evidence_for_key(parent, &origin.key) else {
+                continue;
+            };
+            if !evidence.content.contains(cue) {
+                continue;
+            }
+            let bytes = evidence.content.len();
+            if bytes > remaining_bytes.saturating_sub(added_bytes) {
+                continue;
+            }
+            added_bytes = added_bytes.saturating_add(bytes);
+            forms.push(Candidate {
+                subject: parent.subject,
+                roles: vec![NeedRole::RelatedSupport],
+                symbol_type: None,
+                outline_member_count: 0,
+                evidence,
+                direct: false,
+                form: crate::api::retrieval::RetrievalForm::Compact,
+                order: parent.order,
+                unit_range: None,
+                cues: Vec::new(),
+                origins: Vec::new(),
+                origin_only: true,
+                origin_parent: Some(parent_key.clone()),
+            });
+        }
+    }
+    candidates.extend(forms);
+    (candidates, added_bytes)
+}
+
+fn evidence_for_key(
+    parent: &Candidate,
+    key: &super::CandidateKey,
+) -> Option<crate::api::evidence::EvidenceItem> {
+    if key.subject != parent.subject
+        || key.relative_path != parent.evidence.relative_path
+        || key.source_sha256 != parent.evidence.source_sha256
+    {
+        return None;
+    }
+    let (base_start, base_end) = offsets(&parent.evidence.range)?;
+    if key.start_byte < base_start || key.end_byte > base_end || key.start_byte >= key.end_byte {
+        return None;
+    }
+    let start = key.start_byte.checked_sub(base_start)?;
+    let end = key.end_byte.checked_sub(base_start)?;
+    let content = parent.evidence.content.get(start..end)?.to_owned();
+    let (base_line, base_column) = match &parent.evidence.range {
+        crate::api::context::result::ContentRange::Text {
+            start_line,
+            start_byte_column,
+            ..
+        } => (*start_line, *start_byte_column),
+        crate::api::context::result::ContentRange::Byte { .. }
+        | crate::api::context::result::ContentRange::File => return None,
+    };
+    let prefix = parent.evidence.content.get(..start)?;
+    let line_breaks = prefix.bytes().filter(|byte| *byte == b'\n').count();
+    let start_line = base_line.checked_add(line_breaks)?;
+    let start_byte_column = prefix.rsplit('\n').next().map_or(base_column, |line| {
+        if line_breaks == 0 {
+            base_column.saturating_add(line.len())
+        } else {
+            line.len()
+        }
+    });
+    Some(crate::api::evidence::EvidenceItem {
+        project: parent.evidence.project.clone(),
+        relative_path: parent.evidence.relative_path.clone(),
+        source_sha256: parent.evidence.source_sha256.clone(),
+        range: crate::api::context::result::ContentRange::Text {
+            start_line,
+            end_line: start_line,
+            start_byte_offset: key.start_byte,
+            end_byte_offset: key.end_byte,
+            start_byte_column,
+            end_byte_column: start_byte_column.saturating_add(content.len()),
+        },
+        content,
+    })
 }
 
 fn offsets(range: &crate::api::context::result::ContentRange) -> Option<(usize, usize)> {
@@ -765,12 +1591,16 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 1,
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
         ];
         let request = RetrievalRequest {
@@ -842,6 +1672,8 @@ mod tests {
             role: NeedRole::Focal,
             anchor: None,
             priority: 100,
+            target: None,
+            target_origin: None,
         }];
         let empty_observation = crate::api::retrieval::RetrievalObservationSummary {
             query: "find this behavior".into(),
@@ -886,12 +1718,16 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::Qualification,
                 anchor: None,
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
         ];
         let limits = RetrievalLimits {
@@ -915,6 +1751,307 @@ mod tests {
     }
 
     #[test]
+    fn distinct_checked_witnesses_contribute_after_a_role_is_covered() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+                target: None,
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+                target: None,
+                target_origin: None,
+            },
+        ];
+        let limits = RetrievalLimits {
+            passages: 3,
+            retained_bytes: 512,
+            output_bytes: 1024,
+            ..RetrievalLimits::default()
+        };
+        let focal = test_candidate(0, NeedRole::Focal, "requested source", true, 0);
+        let origin = super::super::CandidateOrigin {
+            key: focal.key().expect("test focal has byte coordinates"),
+            parent_key: None,
+            cue: None,
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        };
+        let mut first_support =
+            test_candidate(0, NeedRole::RelatedSupport, "declaration", false, 1);
+        first_support.symbol_type = Some(crate::domain::SymbolType::Class);
+        first_support.origins.push(origin.clone());
+        let duplicate = first_support.clone();
+        let mut second_support = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "implementation checks a source digest",
+            false,
+            3,
+        );
+        second_support.symbol_type = Some(crate::domain::SymbolType::Function);
+        second_support.origins.push(origin);
+        let candidates = vec![
+            focal,
+            first_support.clone(),
+            duplicate,
+            second_support.clone(),
+        ];
+
+        let selected = select_candidates(&candidates, &entries, limits);
+
+        assert_eq!(selected.len(), 3, "distinct same-role evidence is useful");
+        assert!(selected.contains(&0));
+        assert!(selected.contains(&3));
+        assert_ne!(selected.contains(&1), selected.contains(&2));
+        assert_ne!(
+            first_support.evidence.relative_path,
+            second_support.evidence.relative_path
+        );
+    }
+
+    #[test]
+    fn shared_object_terms_do_not_complete_a_behavioral_target_without_purpose_evidence() {
+        let entry = NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: Some(
+                "Which source checks reauthorize an addressable evidence reference on reuse?"
+                    .into(),
+            ),
+            target_origin: None,
+        };
+        let mut type_parent = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "fn validate_reference_extent(reference: &RetrievalReference) { reference.start_byte; }",
+            false,
+            0,
+        );
+        type_parent.symbol_type = Some(crate::domain::SymbolType::Function);
+        let type_origin = super::super::cue_line_key(&type_parent, "RetrievalReference")
+            .expect("type mention is checked source evidence");
+        let mut object_only = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "fn reference_request(root: &Path, reference: &RetrievalReference) -> EvidenceRequest { EvidenceRequest { source_sha256: reference.source_sha256.clone() } }",
+            false,
+            1,
+        );
+        object_only.symbol_type = Some(crate::domain::SymbolType::Function);
+        object_only.origins.push(super::super::CandidateOrigin {
+            key: type_origin,
+            parent_key: type_parent.key(),
+            cue: Some("RetrievalReference".into()),
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        });
+
+        let mut call_parent = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "fn verify_references(reference) {\n    checked_reference(reference);\n}\n",
+            false,
+            2,
+        );
+        call_parent.symbol_type = Some(crate::domain::SymbolType::Function);
+        let call_origin = super::super::cue_line_key(&call_parent, "checked_reference")
+            .expect("call site is checked source evidence");
+        let mut behavior = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "async fn checked_reference(reference: &RetrievalReference) { if !path_in_scope(&reference.relative_path) { return Err(scope_denied()); } }",
+            false,
+            3,
+        );
+        behavior.symbol_type = Some(crate::domain::SymbolType::Function);
+        behavior.origins.push(super::super::CandidateOrigin {
+            key: call_origin,
+            parent_key: call_parent.key(),
+            cue: Some("checked_reference".into()),
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        });
+
+        let candidates = vec![
+            type_parent,
+            object_only.clone(),
+            call_parent,
+            behavior.clone(),
+        ];
+        assert!(candidate_matches_entry(&object_only, &entry));
+        assert!(
+            !candidate_witnesses_entry(&object_only, &entry, &candidates),
+            "shared object nouns alone do not establish the requested behavior"
+        );
+        assert!(candidate_witnesses_entry(&behavior, &entry, &candidates));
+
+        let mut separated = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "fn reauthorize() {}\nfn inspect(reference: &RetrievalReference) {}\n",
+            true,
+            4,
+        );
+        separated.symbol_type = Some(crate::domain::SymbolType::Function);
+        let candidates = vec![separated.clone()];
+        assert!(candidate_matches_entry(&separated, &entry));
+        assert!(
+            !candidate_witnesses_entry(&separated, &entry, &candidates),
+            "purpose and object terms on unrelated source lines do not make a witness"
+        );
+    }
+
+    #[test]
+    fn related_support_prefers_core_function_metadata_over_a_smaller_type() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+                target: None,
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+                target: None,
+                target_origin: None,
+            },
+        ];
+        let limits = RetrievalLimits {
+            passages: 2,
+            retained_bytes: 512,
+            output_bytes: 1024,
+            ..RetrievalLimits::default()
+        };
+        let focal = test_candidate(0, NeedRole::Focal, "focal source", true, 0);
+        let origin = super::super::CandidateOrigin {
+            key: focal.key().expect("test focal has byte coordinates"),
+            parent_key: None,
+            cue: None,
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        };
+        let mut small_type = test_candidate(0, NeedRole::RelatedSupport, "type fields", false, 1);
+        small_type.symbol_type = Some(crate::domain::SymbolType::Class);
+        small_type.origins.push(origin.clone());
+        let mut implementation = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "implementation checks a source digest",
+            false,
+            2,
+        );
+        implementation.symbol_type = Some(crate::domain::SymbolType::Function);
+        implementation.origins.push(origin);
+
+        let selected = select_candidates(&[focal, small_type, implementation], &entries, limits);
+
+        assert_eq!(selected, [0, 2]);
+    }
+
+    #[test]
+    fn compact_checked_origin_line_unlocks_its_target_without_full_parent() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+                target: None,
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+                target: None,
+                target_origin: None,
+            },
+        ];
+        let limits = RetrievalLimits {
+            passages: 3,
+            retained_bytes: 128,
+            output_bytes: 1024,
+            ..RetrievalLimits::default()
+        };
+        let focal = test_candidate(0, NeedRole::Focal, "focal", true, 0);
+        let mut parent = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "fn dispatch() {\n    checked_reference(service, request);\n}\n",
+            false,
+            1,
+        );
+        parent.symbol_type = Some(crate::domain::SymbolType::Function);
+        let parent_key = parent.key().expect("parent has byte coordinates");
+        let cue_key = super::super::cue_line_key(&parent, "checked_reference")
+            .expect("the source cue is on a checked line");
+        let mut target = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "checked_reference validates the active scope",
+            false,
+            2,
+        );
+        target.symbol_type = Some(crate::domain::SymbolType::Function);
+        target.origins.push(super::super::CandidateOrigin {
+            key: cue_key.clone(),
+            parent_key: Some(parent_key),
+            cue: Some("checked_reference".into()),
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        });
+
+        let (candidates, added_bytes) =
+            origin_witness_forms(vec![focal, parent, target], 128, &HashSet::new());
+        let candidates = merge_contained_candidates(candidates);
+        let compact_index = candidates
+            .iter()
+            .position(|candidate| candidate.origin_only)
+            .expect("a compact origin witness was derived from the checked source line");
+        let child_index = candidates
+            .iter()
+            .position(|candidate| !candidate.origins.is_empty())
+            .expect("the dependent target remains in the pool");
+
+        let selected = select_candidates(&candidates, &entries, limits);
+
+        assert!(added_bytes > 0);
+        assert_eq!(
+            candidates[compact_index].evidence.content.trim(),
+            "checked_reference(service, request);"
+        );
+        assert!(selected.contains(&compact_index));
+        assert!(selected.contains(&child_index));
+        assert_eq!(selected.len(), 3);
+        assert!(
+            !selected.iter().any(|index| {
+                !candidates[*index].origin_only
+                    && candidates[*index].evidence.relative_path
+                        == candidates[compact_index].evidence.relative_path
+                    && candidates[*index].evidence.content.len()
+                        > candidates[compact_index].evidence.content.len()
+            }),
+            "the expanded parent is not needed when its checked mention closes the dependency"
+        );
+    }
+
+    #[test]
     fn marginal_selector_covers_more_roles_than_equal_budget_rank_order() {
         let entries = vec![
             NeedEntry {
@@ -922,24 +2059,32 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::Qualification,
                 anchor: None,
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::Effect,
                 anchor: None,
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::RelatedSupport,
                 anchor: None,
                 priority: 50,
+                target: None,
+                target_origin: None,
             },
         ];
         let limits = RetrievalLimits {
@@ -998,12 +2143,16 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::RelatedSupport,
                 anchor: None,
                 priority: 50,
+                target: None,
+                target_origin: None,
             },
         ];
         let limits = RetrievalLimits {
@@ -1046,24 +2195,32 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: Some("current".into()),
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::Alternative,
                 anchor: Some("current".into()),
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 1,
                 role: NeedRole::Focal,
                 anchor: Some("legacy".into()),
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 1,
                 role: NeedRole::Alternative,
                 anchor: Some("legacy".into()),
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
         ];
         let mut current = test_candidate(0, NeedRole::Focal, "current rule", true, 0);
@@ -1093,6 +2250,8 @@ mod tests {
                 start_byte: 0,
                 end_byte: 6,
             },
+            parent_key: None,
+            cue: None,
             role: NeedRole::RelatedSupport,
             authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
         });
@@ -1102,12 +2261,16 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::RelatedSupport,
                 anchor: None,
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
         ];
         assert!(select_candidates(&[target], &entries, RetrievalLimits::default()).is_empty());
@@ -1120,6 +2283,8 @@ mod tests {
         let mut target = test_candidate(0, NeedRole::RelatedSupport, "target details", false, 1);
         target.origins.push(super::super::CandidateOrigin {
             key: source_key,
+            parent_key: None,
+            cue: None,
             role: NeedRole::RelatedSupport,
             authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
         });
@@ -1129,12 +2294,16 @@ mod tests {
                 role: NeedRole::Focal,
                 anchor: None,
                 priority: 100,
+                target: None,
+                target_origin: None,
             },
             NeedEntry {
                 subject: 0,
                 role: NeedRole::RelatedSupport,
                 anchor: None,
                 priority: 60,
+                target: None,
+                target_origin: None,
             },
         ];
         let request = RetrievalRequest {
@@ -1210,6 +2379,45 @@ mod tests {
         assert_eq!(merged[0].evidence.content, "whole owner");
     }
 
+    #[test]
+    fn explicit_anchor_targets_do_not_close_on_unrelated_same_role_candidates() {
+        let entry = NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: Some("checked_reference".into()),
+            target: None,
+            target_origin: None,
+            priority: 60,
+        };
+        let unrelated = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "fn cached_source() {}",
+            false,
+            1,
+        );
+        let matching = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "async fn checked_reference() {}",
+            false,
+            2,
+        );
+
+        assert!(!candidate_matches_entry(&unrelated, &entry));
+        assert!(!candidate_witnesses_entry(
+            &unrelated,
+            &entry,
+            &[unrelated.clone()]
+        ));
+        assert!(candidate_matches_entry(&matching, &entry));
+        assert!(candidate_witnesses_entry(
+            &matching,
+            &entry,
+            &[matching.clone()]
+        ));
+    }
+
     fn test_candidate(
         subject: usize,
         role: NeedRole,
@@ -1221,8 +2429,12 @@ mod tests {
         Candidate {
             subject,
             roles: vec![role],
+            symbol_type: None,
+            outline_member_count: 0,
             cues: Vec::new(),
             origins: Vec::new(),
+            origin_only: false,
+            origin_parent: None,
             evidence: EvidenceItem {
                 project: "workspace".into(),
                 relative_path: format!("{order}.cs").into(),

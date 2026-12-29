@@ -288,6 +288,8 @@ async fn discovery_only_control(
                     focal.subject,
                     NeedRole::Focal,
                     &evidence.content,
+                    None,
+                    &state.candidates,
                 );
                 super::retain_candidate(
                     &request,
@@ -295,8 +297,12 @@ async fn discovery_only_control(
                     super::Candidate {
                         subject: focal.subject,
                         roles,
+                        symbol_type: None,
+                        outline_member_count: 0,
                         cues: super::expansion_cues(&evidence.relative_path, &evidence.content),
                         origins: Vec::new(),
+                        origin_only: false,
+                        origin_parent: None,
                         evidence,
                         direct: true,
                         form: if super::offsets(&item.range) == super::offsets(&item.content_range)
@@ -570,6 +576,84 @@ async fn csharp_and_markdown_share_verified_adaptive_retrieval_and_continuation(
     assert!(
         verified.passages.is_empty(),
         "verification does not redeliver source text"
+    );
+
+    let mut verify_limit_request = request(
+        root,
+        RetrievalAction::Verify {
+            references: vec![helper.reference.clone(), helper.reference.clone()],
+            asserted_material: Vec::new(),
+        },
+    );
+    verify_limit_request.limits.actions = 1;
+    let verify_limited = engine
+        .retrieve(verify_limit_request)
+        .await
+        .expect("verify only the first reference within the action limit");
+    assert_eq!(verify_limited.usage.actions, 1);
+    assert_eq!(verify_limited.usage.reference_checks, 1);
+    assert_eq!(verify_limited.usage.evidence.requests, 1);
+    assert_eq!(verify_limited.verifications.len(), 2);
+    assert_eq!(
+        verify_limited.verifications[0].status,
+        RetrievalVerificationStatus::Verified
+    );
+    assert_eq!(
+        verify_limited.verifications[1].status,
+        RetrievalVerificationStatus::Unavailable
+    );
+    assert_eq!(
+        verify_limited.verifications[1].failure,
+        Some(crate::api::retrieval::RetrievalGapReason::ResourceLimit)
+    );
+    assert_eq!(
+        verify_limited.stop,
+        crate::api::retrieval::RetrievalStopReason::ActionLimit
+    );
+
+    let mut inspect_limit_request = request(
+        root,
+        RetrievalAction::Inspect {
+            reference: helper.reference.clone(),
+            extent: crate::api::retrieval::RetrievalExtent::EnclosingUnit,
+        },
+    );
+    inspect_limit_request.limits.actions = 1;
+    let inspect_limited = engine
+        .retrieve(inspect_limit_request)
+        .await
+        .expect("keep exact Inspect work within the action limit");
+    assert_eq!(inspect_limited.usage.actions, 1);
+    assert_eq!(inspect_limited.usage.queries, 0);
+    assert_eq!(
+        inspect_limited.stop,
+        crate::api::retrieval::RetrievalStopReason::ActionLimit
+    );
+    assert!(
+        inspect_limited
+            .gaps
+            .iter()
+            .any(|gap| { gap.reason == crate::api::retrieval::RetrievalGapReason::ResourceLimit })
+    );
+
+    let mut stale_reference = helper.reference.clone();
+    stale_reference.source_sha256 = "0".repeat(64);
+    let failed_inspect = engine
+        .retrieve(request(
+            root,
+            RetrievalAction::Inspect {
+                reference: stale_reference,
+                extent: crate::api::retrieval::RetrievalExtent::Exact,
+            },
+        ))
+        .await
+        .expect("return a bounded result for the failed source read");
+    assert_eq!(failed_inspect.usage.actions, 1);
+    assert!(
+        failed_inspect
+            .gaps
+            .iter()
+            .any(|gap| gap.reason == crate::api::retrieval::RetrievalGapReason::StaleSource)
     );
 
     let continuation_without_refinement = engine
@@ -863,7 +947,212 @@ fn identifier_cues_prioritize_call_shaped_names_as_retrieval_hints() {
 }
 
 #[test]
-fn source_cues_take_turns_across_distinct_same_role_need_entries() {
+fn source_cue_relevance_matches_compound_names_in_the_need() {
+    let need = "Which source checks reauthorize an evidence reference on reuse?";
+    assert_eq!(super::source_cue_relevance(need, "reference_request"), 50);
+    assert_eq!(super::source_cue_relevance(need, "checked_reference"), 50);
+    assert_eq!(
+        super::source_cue_relevance(need, "EvidenceGapCode::InvalidRange"),
+        20
+    );
+    assert_eq!(super::source_cue_relevance(need, "is_empty"), 0);
+    assert_eq!(
+        super::source_cue_relevance(
+            "How does MCP retrieval request remote consent?",
+            "consent::retrieval_search_options"
+        ),
+        50
+    );
+}
+
+#[test]
+fn coordinated_predicates_create_distinct_targets_without_splitting_enumerations() {
+    let need = RetrievalNeed {
+        original: "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = super::interpret_need(&need);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry.role == NeedRole::Focal)
+            .count(),
+        1,
+        "one original focal subject can carry several requested contribution targets"
+    );
+    let support_targets = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::RelatedSupport)
+        .map(|entry| entry.target.as_deref())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        support_targets,
+        [
+            Some("Which source checks reauthorize an addressable evidence reference on reuse?"),
+            Some("revalidate an addressable evidence reference on reuse?"),
+        ]
+    );
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry.role == NeedRole::RelatedSupport)
+            .count(),
+        2,
+        "each coordinated predicate has its own requested contribution"
+    );
+
+    let enumeration = RetrievalNeed {
+        original: "How does resident retrieval handle Off, Background and Wait freshness policies?"
+            .into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = super::interpret_need(&enumeration);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry.role == NeedRole::Focal)
+            .count(),
+        1,
+        "policy values remain one subject when the conjunction is an enumeration"
+    );
+}
+
+#[test]
+fn direct_source_targets_require_checked_term_overlap_and_source_metadata() {
+    let need = RetrievalNeed {
+        original: "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = super::interpret_need(&need);
+    let targets = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::RelatedSupport)
+        .map(|entry| entry.target.as_deref().expect("coordinated target"))
+        .collect::<Vec<_>>();
+
+    assert!(super::direct_target_relevant(
+        targets[0],
+        "async fn checked_reference(service: &EngineService) { service.paths(PathsOptions::default()); }",
+        Some(crate::domain::SymbolType::Function),
+        true,
+    ));
+    assert!(!super::direct_target_relevant(
+        targets[0],
+        "A selection decision with a real trade-off for request-local reuse.",
+        None,
+        true,
+    ));
+    assert!(super::direct_target_relevant(
+        targets[1],
+        "pub fn revalidate(root: &Path, pack: &EvidencePack) -> Result<(), Error> {}",
+        Some(crate::domain::SymbolType::Function),
+        true,
+    ));
+}
+
+#[test]
+fn lexical_condition_cues_do_not_promote_support_to_qualification() {
+    let need = RetrievalNeed {
+        original: "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::Qualification, NeedRole::RelatedSupport],
+    };
+    let entries = super::interpret_need(&need);
+    let content = "async fn checked_reference(reference: &RetrievalReference) { if !path_in_scope(&reference.relative_path) { return Err(scope_denied()); } }";
+    let origin = super::CandidateOrigin {
+        key: super::CandidateKey {
+            subject: 0,
+            relative_path: "src/retrieval.rs".into(),
+            source_sha256: "a".repeat(64),
+            start_byte: 10,
+            end_byte: 50,
+        },
+        parent_key: None,
+        cue: Some("checked_reference".into()),
+        role: NeedRole::RelatedSupport,
+        authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+    };
+
+    let roles = super::roles_for_checked_evidence(
+        &entries,
+        0,
+        NeedRole::RelatedSupport,
+        content,
+        Some(&origin),
+        &[],
+    );
+    assert!(roles.contains(&NeedRole::RelatedSupport));
+    assert!(!roles.contains(&NeedRole::Qualification));
+
+    let unrelated = super::CandidateOrigin {
+        cue: Some("OpaqueToken".into()),
+        ..origin.clone()
+    };
+    let roles = super::roles_for_checked_evidence(
+        &entries,
+        0,
+        NeedRole::RelatedSupport,
+        content,
+        Some(&unrelated),
+        &[],
+    );
+    assert!(!roles.contains(&NeedRole::Qualification));
+
+    let unrelated_condition = "async fn checked_reference(reference: &RetrievalReference) {\n    if debug_logging_enabled() { debug(); }\n}\n";
+    let roles = super::roles_for_checked_evidence(
+        &entries,
+        0,
+        NeedRole::Qualification,
+        unrelated_condition,
+        Some(&origin),
+        &[],
+    );
+    assert!(
+        !roles.contains(&NeedRole::Qualification),
+        "a nearby generic condition without the target object is only a cue"
+    );
+
+    let prose_roles = super::roles_for_checked_evidence(
+        &entries,
+        0,
+        NeedRole::Qualification,
+        "if this condition applies to the addressable evidence reference, revalidate it",
+        Some(&origin),
+        &[],
+    );
+    assert_eq!(prose_roles, [NeedRole::RelatedSupport]);
+}
+
+#[test]
+fn code_expansion_keeps_observed_pascal_case_type_cues() {
+    assert!(super::source_cue_call_shaped(
+        "let reader = EvidenceReader::new(root);",
+        "EvidenceReader"
+    ));
+    assert!(!super::source_cue_call_shaped(
+        "fn validate(reference: &RetrievalReference) {}",
+        "RetrievalReference"
+    ));
+    let reference_types = super::expansion_cues(
+        Path::new("src/retrieval.rs"),
+        "fn validate_reference_extent(reference: &RetrievalReference) { EvidenceReader::new(root); }",
+    );
+    assert!(
+        reference_types
+            .iter()
+            .any(|cue| cue == "RetrievalReference")
+    );
+    assert!(
+        reference_types.iter().any(|cue| cue == "EvidenceReader"),
+        "expanded code cues: {reference_types:?}"
+    );
+}
+
+#[test]
+fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
     use crate::api::context::result::ContentRange;
 
     let need = need("Tell me about the implementation");
@@ -873,23 +1162,39 @@ fn source_cues_take_turns_across_distinct_same_role_need_entries() {
             role: NeedRole::Focal,
             anchor: None,
             priority: 100,
+            target: None,
+            target_origin: None,
         },
         super::NeedEntry {
             subject: 0,
             role: NeedRole::RelatedSupport,
             anchor: Some("quota".into()),
             priority: 60,
+            target: None,
+            target_origin: None,
         },
         super::NeedEntry {
             subject: 0,
             role: NeedRole::RelatedSupport,
             anchor: Some("audit".into()),
             priority: 60,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Qualification,
+            anchor: Some("condition".into()),
+            priority: 60,
+            target: None,
+            target_origin: None,
         },
     ];
     let candidate = super::Candidate {
         subject: 0,
         roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
         evidence: crate::api::evidence::EvidenceItem {
             project: "/workspace".into(),
             relative_path: "src/subject.rs".into(),
@@ -898,18 +1203,20 @@ fn source_cues_take_turns_across_distinct_same_role_need_entries() {
                 start_line: 1,
                 end_line: 1,
                 start_byte_offset: 0,
-                end_byte_offset: 4,
+                end_byte_offset: "main quota audit".len(),
                 start_byte_column: 0,
-                end_byte_column: 4,
+                end_byte_column: "main quota audit".len(),
             },
-            content: "main".into(),
+            content: "main quota audit".into(),
         },
-        direct: false,
+        direct: true,
         form: crate::api::retrieval::RetrievalForm::Compact,
         order: 0,
         unit_range: None,
         cues: vec!["QuotaCheck".into(), "AuditWrite".into()],
         origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
     };
     let mut state = super::RequestState::default();
     let proposals = super::proposals_for(
@@ -922,8 +1229,10 @@ fn source_cues_take_turns_across_distinct_same_role_need_entries() {
     assert_eq!(proposals.len(), 2);
     assert_eq!(proposals[0].entry, Some(1));
     assert_eq!(proposals[1].entry, Some(2));
-    assert_eq!(proposals[0].served_entries, vec![1, 2]);
-    assert_eq!(proposals[1].served_entries, vec![1, 2]);
+    assert_eq!(proposals[0].role, NeedRole::RelatedSupport);
+    assert_eq!(proposals[1].role, NeedRole::RelatedSupport);
+    assert_eq!(proposals[0].served_entries, vec![1]);
+    assert_eq!(proposals[1].served_entries, vec![2]);
 
     let mut pending = proposals;
     let choice = super::choose_next(
@@ -948,13 +1257,867 @@ fn source_cues_take_turns_across_distinct_same_role_need_entries() {
     }
     let next = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
     assert_eq!(next.len(), 1);
-    assert_eq!(next[0].entry, Some(1));
-    assert_eq!(state.entry_turns.get(&1), Some(&1));
-    assert_eq!(state.entry_turns.get(&2), Some(&1));
+    assert_eq!(next[0].entry, Some(2));
     assert!(matches!(
         &next[0].work,
         super::AcquisitionWork::Search { query } if query == "AuditWrite"
     ));
+    assert_eq!(next[0].role, NeedRole::RelatedSupport);
+    assert_eq!(next[0].served_entries, vec![2]);
+    assert_eq!(state.entry_turns.get(&1), Some(&1));
+    assert_eq!(state.entry_turns.get(&2), None);
+}
+
+#[test]
+fn an_unmatched_direct_cue_stays_exploratory_instead_of_serving_an_open_target() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "What changes the credential state?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: Some("credential authorization check".into()),
+            target_origin: None,
+        },
+    ];
+    let content = "fn focal() {}";
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: Some(crate::domain::SymbolType::Function),
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/focal.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 0,
+        unit_range: None,
+        cues: vec!["OpaquePolicyStep".into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let state = super::RequestState::default();
+
+    let proposals = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
+
+    assert!(matches!(
+        proposals.as_slice(),
+        [super::AcquisitionProposal {
+            entry: None,
+            served_entries,
+            work: super::AcquisitionWork::Search { query },
+            ..
+        }] if served_entries.is_empty() && query == "OpaquePolicyStep"
+    ));
+}
+
+#[test]
+fn non_direct_cues_expand_only_for_a_matching_live_target() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "What happens to credential state?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: Some("authorization check".into()),
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: Some("digest cleanup".into()),
+            target_origin: None,
+        },
+    ];
+    let candidate = |content: &str| super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::RelatedSupport],
+        symbol_type: Some(crate::domain::SymbolType::Function),
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/check.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: false,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 0,
+        unit_range: None,
+        cues: vec!["OpaqueNextStep".into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let relevant = candidate("fn authorization_check(reference) {}");
+    let mut state = super::RequestState::default();
+    state.entry_turns.insert(1, 4);
+    state.entry_turns.insert(2, 0);
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        std::slice::from_ref(&relevant),
+        &state.entry_turns,
+        &state,
+    );
+    assert!(matches!(
+        proposals.as_slice(),
+        [super::AcquisitionProposal {
+            entry: Some(1),
+            work: super::AcquisitionWork::Search { query },
+            ..
+        }] if query == "OpaqueNextStep"
+    ));
+
+    let unrelated = candidate("fn cached_source() {}");
+    assert!(
+        super::proposals_for(
+            &need,
+            &entries,
+            &[unrelated],
+            &std::collections::HashMap::new(),
+            &super::RequestState::default(),
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn a_broad_direct_parent_does_not_repeat_cues_when_a_nested_direct_hit_exists() {
+    use crate::api::context::result::ContentRange;
+
+    let need = need("Which helper is used by this operation?");
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: None,
+            target_origin: None,
+        },
+    ];
+    let candidate = |content: &str, start: usize, end: usize, cues: Vec<&str>| {
+        let range = ContentRange::Text {
+            start_line: 1,
+            end_line: 1,
+            start_byte_offset: start,
+            end_byte_offset: end,
+            start_byte_column: start,
+            end_byte_column: end,
+        };
+        super::Candidate {
+            subject: 0,
+            roles: vec![NeedRole::Focal],
+            symbol_type: Some(crate::domain::SymbolType::Class),
+            outline_member_count: 1,
+            evidence: crate::api::evidence::EvidenceItem {
+                project: "/workspace".into(),
+                relative_path: "src/owner.rs".into(),
+                source_sha256: "a".repeat(64),
+                range: range.clone(),
+                content: content.into(),
+            },
+            direct: true,
+            form: crate::api::retrieval::RetrievalForm::Expanded,
+            order: start,
+            unit_range: None,
+            cues: cues.into_iter().map(str::to_owned).collect(),
+            origins: Vec::new(),
+            origin_only: false,
+            origin_parent: None,
+        }
+    };
+    let parent = candidate("owner and child method", 0, 100, vec!["OpaqueParentCall"]);
+    let child = candidate("child method", 20, 40, Vec::new());
+    let state = super::RequestState::default();
+    assert!(super::has_more_specific_direct_candidate(
+        &parent,
+        &[parent.clone(), child.clone()]
+    ));
+
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        &[parent, child],
+        &state.entry_turns,
+        &state,
+    );
+
+    assert!(
+        proposals.is_empty(),
+        "the broader owner must not re-query its unrelated cues: {proposals:?}"
+    );
+}
+
+#[test]
+fn later_direct_focal_candidates_still_offer_source_cues() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "Which source checks reauthorize an evidence reference on reuse?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 90,
+            target: None,
+            target_origin: None,
+        },
+    ];
+    let candidate = |path: &str, content: &str, cue: &str, order| super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: path.into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Compact,
+        order,
+        unit_range: None,
+        cues: vec![cue.into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let candidates = vec![
+        candidate("src/evidence.rs", "items.is_empty()", "is_empty", 0),
+        candidate(
+            "src/retrieval.rs",
+            "reference_request(reference)",
+            "reference_request",
+            1,
+        ),
+    ];
+    let state = super::RequestState::default();
+    let proposals = super::proposals_for(&need, &entries, &candidates, &state.entry_turns, &state);
+    let queries = proposals
+        .iter()
+        .filter_map(|proposal| match &proposal.work {
+            super::AcquisitionWork::Search { query } => Some(query.as_str()),
+            super::AcquisitionWork::Read(_) => None,
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(queries, ["is_empty", "reference_request"]);
+}
+
+#[test]
+fn local_condition_cue_stops_redundant_acquisition_but_keeps_applicability_gap() {
+    use crate::api::context::result::ContentRange;
+
+    let root = Path::new("/workspace");
+    let need = RetrievalNeed {
+        original: "When does this condition apply?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::Qualification],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Qualification,
+            anchor: None,
+            priority: 90,
+            target: Some("this condition applies".into()),
+            target_origin: None,
+        },
+    ];
+    let content = "if this condition applies";
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: root.to_string_lossy().into_owned(),
+            relative_path: "src/focal.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 0,
+        unit_range: None,
+        cues: Vec::new(),
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let request = request(root, RetrievalAction::Discover { need });
+    let mut state = super::RequestState::default();
+    state.candidates.push(candidate);
+
+    assert!(super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+    let result = super::context::build_result(&request, root, &entries, state);
+
+    assert!(
+        result
+            .passages
+            .iter()
+            .all(|passage| passage.role != NeedRole::Qualification)
+    );
+    assert!(result.gaps.iter().any(|gap| {
+        gap.reason == crate::api::retrieval::RetrievalGapReason::AmbiguousTarget
+            && gap.detail.contains("does not establish its applicability")
+    }));
+}
+
+#[test]
+fn an_acquired_but_undelivered_condition_does_not_close_the_qualification_branch() {
+    use crate::api::context::result::ContentRange;
+
+    let root = Path::new("/workspace");
+    let need = RetrievalNeed {
+        original: "When does this condition apply?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::Qualification],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Qualification,
+            anchor: None,
+            priority: 90,
+            target: Some("this condition applies".into()),
+            target_origin: None,
+        },
+    ];
+    let content = format!("if this condition applies {}", "x".repeat(13 * 1024));
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: root.to_string_lossy().into_owned(),
+            relative_path: "src/focal.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content,
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 0,
+        unit_range: None,
+        cues: Vec::new(),
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let request = request(root, RetrievalAction::Discover { need });
+    let mut state = super::RequestState::default();
+    state.candidates.push(candidate);
+
+    assert!(!super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+    let result = super::context::build_result(&request, root, &entries, state);
+    assert!(result.passages.is_empty());
+    assert!(result.gaps.iter().any(|gap| {
+        gap.reason == crate::api::retrieval::RetrievalGapReason::OmittedSupport
+            && gap
+                .detail
+                .contains("acquired but omitted from caller-visible context")
+    }));
+}
+
+#[test]
+fn complete_focal_only_need_stops_before_source_cue_expansion() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "What should be measured to assess investigation value, host-visible context and cumulative work?".into(),
+        anchors: Vec::new(),
+        emphasis: Vec::new(),
+    };
+    let entries = super::interpret_need(&need);
+    assert_eq!(
+        entries.iter().map(|entry| entry.role).collect::<Vec<_>>(),
+        [NeedRole::Focal]
+    );
+    let content = "## Investigation measurement\nMeasure delivered context and cumulative work.\n";
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "docs/evaluation.md".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 2,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 0,
+        unit_range: None,
+        cues: vec!["RequestContext".into(), "SameRevisionContext".into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let request = request(
+        Path::new("/workspace"),
+        RetrievalAction::Discover { need: need.clone() },
+    );
+    let mut state = super::RequestState::default();
+    state.candidates.push(candidate.clone());
+    assert!(
+        !super::refresh_context_state(&request, Path::new("/workspace"), &entries, &mut state),
+        "a focal-only result does not vacuously close the acquisition loop"
+    );
+
+    let proposals = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
+
+    assert!(
+        proposals.is_empty(),
+        "a complete focal result has no live complementary purpose"
+    );
+}
+
+#[test]
+fn closed_target_keeps_relevant_checked_cue_live_but_stops_unrelated_cues() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "Which source checks reauthorize an addressable evidence reference on reuse?"
+            .into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: Some(need.original.clone()),
+            target_origin: None,
+        },
+    ];
+    let candidate = |cue: &str| super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::RelatedSupport],
+        symbol_type: Some(crate::domain::SymbolType::Function),
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/retrieval.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 3,
+                start_byte_offset: 0,
+                end_byte_offset: 60,
+                start_byte_column: 0,
+                end_byte_column: 0,
+            },
+            content: "fn verify_references() { checked_reference(); }".into(),
+        },
+        direct: false,
+        form: crate::api::retrieval::RetrievalForm::Compact,
+        order: 0,
+        unit_range: None,
+        cues: vec![cue.into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+
+    let relevant = candidate("checked_reference");
+    let mut state = super::RequestState::default();
+    state.closed_entries.insert(1);
+    state.selected_frontier = Some(std::collections::HashSet::from([relevant
+        .key()
+        .expect("candidate has a stable source range")]));
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        std::slice::from_ref(&relevant),
+        &state.entry_turns,
+        &state,
+    );
+    assert!(matches!(
+        proposals.as_slice(),
+        [super::AcquisitionProposal {
+            work: super::AcquisitionWork::Search { query },
+            ..
+        }] if query == "checked_reference"
+    ));
+
+    let unrelated = candidate("OpaqueToken");
+    state.selected_frontier = Some(std::collections::HashSet::from([unrelated
+        .key()
+        .expect("candidate has a stable source range")]));
+    let proposals = super::proposals_for(&need, &entries, &[unrelated], &state.entry_turns, &state);
+    assert!(
+        proposals.is_empty(),
+        "closed targets stop when remaining cues do not connect to the inquiry"
+    );
+}
+
+#[test]
+fn delivered_minimum_support_closes_its_entry_before_neighbor_expansion() {
+    use crate::api::context::result::ContentRange;
+
+    let root = Path::new("/workspace");
+    let need = RetrievalNeed {
+        original: "How is the checked target connected to this focal source?".into(),
+        anchors: Vec::new(),
+        emphasis: Vec::new(),
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: None,
+            target_origin: None,
+        },
+    ];
+    let make_candidate =
+        |path: &str, content: &str, role: NeedRole, direct, order| super::Candidate {
+            subject: 0,
+            roles: vec![role],
+            symbol_type: None,
+            outline_member_count: 0,
+            evidence: crate::api::evidence::EvidenceItem {
+                project: root.to_string_lossy().into_owned(),
+                relative_path: path.into(),
+                source_sha256: (if direct { "a" } else { "b" }).repeat(64),
+                range: ContentRange::Text {
+                    start_line: 1,
+                    end_line: 1,
+                    start_byte_offset: 0,
+                    end_byte_offset: content.len(),
+                    start_byte_column: 0,
+                    end_byte_column: content.len(),
+                },
+                content: content.into(),
+            },
+            direct,
+            form: crate::api::retrieval::RetrievalForm::Expanded,
+            order,
+            unit_range: None,
+            cues: vec!["UnrelatedNeighbor".into()],
+            origins: Vec::new(),
+            origin_only: false,
+            origin_parent: None,
+        };
+    let focal = make_candidate("src/focal.rs", "focal target", NeedRole::Focal, true, 0);
+    let focal_key = focal.key().expect("addressable focal candidate");
+    let qualification_entries = [
+        entries[0].clone(),
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Qualification,
+            anchor: None,
+            priority: 90,
+            target: Some("this condition applies".into()),
+            target_origin: None,
+        },
+    ];
+    assert!(super::qualification_cue_is_local_to_entry(
+        "if this condition applies",
+        &qualification_entries[1]
+    ));
+    assert_eq!(
+        super::roles_for_checked_evidence(
+            &qualification_entries,
+            0,
+            NeedRole::Focal,
+            "if this condition applies",
+            None,
+            std::slice::from_ref(&focal),
+        ),
+        [NeedRole::Focal],
+        "a lexical condition cue stays an observation, not credited applicability"
+    );
+    for non_condition in [
+        "let note = \"if this condition applies to the addressable evidence reference\";",
+        "// if this condition applies to the addressable evidence reference",
+        "# if this condition applies to the addressable evidence reference",
+        "if path is valid { return true; }\n// revalidate the addressable evidence reference",
+        "if path is valid { return true; }\nlet note = \"revalidate the addressable evidence reference\";",
+        "let note = r#\"\nif this condition applies to the addressable evidence reference\n\"#;",
+    ] {
+        assert!(
+            !super::qualification_cue_is_local_to_entry(non_condition, &qualification_entries[1]),
+            "comment or string data must not supply a condition or target terms: {non_condition}"
+        );
+    }
+    let cue_origin = super::CandidateOrigin {
+        key: focal_key.clone(),
+        parent_key: None,
+        cue: None,
+        role: NeedRole::Qualification,
+        authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+    };
+    assert_eq!(
+        super::roles_for_checked_evidence(
+            &qualification_entries,
+            0,
+            NeedRole::Qualification,
+            "when network is offline",
+            Some(&cue_origin),
+            std::slice::from_ref(&focal),
+        ),
+        [NeedRole::RelatedSupport],
+        "a condition unrelated to the requested target remains ordinary support"
+    );
+    let local_origin = super::CandidateOrigin {
+        authority: crate::api::retrieval::RetrievalLinkAuthority::SameRevisionContext,
+        ..cue_origin
+    };
+    assert_eq!(
+        super::roles_for_checked_evidence(
+            &qualification_entries,
+            0,
+            NeedRole::Qualification,
+            "when network is offline",
+            Some(&local_origin),
+            std::slice::from_ref(&focal),
+        ),
+        [NeedRole::RelatedSupport],
+        "same-revision provenance cannot make an unrelated condition applicable"
+    );
+    let mut support = make_candidate(
+        "src/support.rs",
+        "checked target evidence",
+        NeedRole::RelatedSupport,
+        false,
+        1,
+    );
+    support.origins.push(super::CandidateOrigin {
+        key: focal_key,
+        parent_key: None,
+        cue: None,
+        role: NeedRole::RelatedSupport,
+        authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+    });
+    let mut state = super::RequestState::default();
+    state.candidates = vec![focal, support];
+    let request = request(root, RetrievalAction::Discover { need: need.clone() });
+
+    state.closed_entries = super::context::closed_need_entries(&request, root, &entries, &state);
+    assert_eq!(state.closed_entries, [1].into_iter().collect());
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        &state.candidates,
+        &state.entry_turns,
+        &state,
+    );
+    assert!(proposals.is_empty(), "no live target remains to expand");
+}
+
+#[test]
+fn focal_only_need_still_reads_a_clipped_enclosing_unit() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "What does this source unit establish?".into(),
+        anchors: Vec::new(),
+        emphasis: Vec::new(),
+    };
+    let entries = super::interpret_need(&need);
+    let content = "matched source";
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/unit.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 2,
+                end_line: 2,
+                start_byte_offset: 10,
+                end_byte_offset: 10 + content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Compact,
+        order: 0,
+        unit_range: Some(ContentRange::Text {
+            start_line: 1,
+            end_line: 3,
+            start_byte_offset: 0,
+            end_byte_offset: 80,
+            start_byte_column: 0,
+            end_byte_column: 0,
+        }),
+        cues: vec!["source_helper".into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let request = request(
+        Path::new("/workspace"),
+        RetrievalAction::Discover { need: need.clone() },
+    );
+    let mut state = super::RequestState::default();
+    state.candidates.push(candidate.clone());
+    assert!(!super::refresh_context_state(
+        &request,
+        Path::new("/workspace"),
+        &entries,
+        &mut state,
+    ));
+
+    let proposals = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
+
+    assert_eq!(proposals.len(), 1);
+    assert!(matches!(proposals[0].work, super::AcquisitionWork::Read(_)));
 }
 
 #[test]
@@ -1046,8 +2209,12 @@ fn intermediate_evidence_budget_is_cumulative_across_candidates() {
     let make_candidate = |path: &str, content: &str, order| super::Candidate {
         subject: 0,
         roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
         cues: super::expansion_cues(Path::new(path), content),
         origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
         evidence: crate::api::evidence::EvidenceItem {
             project: "/workspace".into(),
             relative_path: path.into(),
@@ -1158,7 +2325,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
     const REFERENCE_TRUST_REQUIRED: &[(&str, &[&str])] = &[
         (
             "crates/zg-engine/src/pipelines/retrieval.rs",
-            &["checked_reference", "path_in_scope", "service.paths"],
+            &["checked_reference", "path_in_scope", "PathsOptions"],
         ),
         (
             "crates/zg-engine/src/api/evidence.rs",
@@ -1224,7 +2391,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         (
             "rust_reference_trust",
             "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?",
-            vec!["source_sha256", "revalidate", "scope"],
+            Vec::new(),
             vec![NeedRole::Qualification, NeedRole::RelatedSupport],
             REFERENCE_TRUST_REQUIRED,
         ),
@@ -1273,6 +2440,35 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 .iter()
                 .all(|witness| witness["delivered"].as_bool() == Some(true))
         };
+        let candidate_witness_receipt =
+            |candidates: &[super::Candidate], selected: Option<&[usize]>| {
+                required_witnesses
+                    .iter()
+                    .map(|(path, markers)| {
+                        let available = candidates.iter().enumerate().any(|(index, candidate)| {
+                            selected.map_or(true, |indices| indices.contains(&index))
+                                && candidate.evidence.relative_path == Path::new(path)
+                                && markers
+                                    .iter()
+                                    .all(|marker| candidate.evidence.content.contains(marker))
+                        });
+                        json!({"path": path, "markers": markers, "available": available})
+                    })
+                    .collect::<Vec<_>>()
+            };
+        let core_candidate_witness_receipt =
+            |items: &[crate::api::context::result::ContextItem]| {
+                required_witnesses
+                    .iter()
+                    .map(|(path, markers)| {
+                        let available = items.iter().any(|item| {
+                            item.relative_path == Path::new(path)
+                                && markers.iter().all(|marker| item.content.contains(marker))
+                        });
+                        json!({"path": path, "markers": markers, "available": available})
+                    })
+                    .collect::<Vec<_>>()
+            };
         let mut core_options = ContextOptions {
             root: Some(root.to_path_buf()),
             routes: vec![ContextRoute {
@@ -1287,6 +2483,49 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
         };
         core_options.query = None;
         core_options.queries.clear();
+        let target_probes = if std::env::var_os("ZG_RAG_CAPTURE_TARGET_PROBES").is_some() {
+            let mut probes = Vec::new();
+            for entry in entries.iter().filter(|entry| {
+                entry.role != NeedRole::Focal && entry.anchor.is_none() && entry.target.is_some()
+            }) {
+                let target = entry.target.as_deref().expect("filtered target");
+                let target_query = super::query_for(&task_need, Some(target));
+                let mut options = core_options.clone();
+                options.routes = vec![ContextRoute {
+                    mode: ContextRouteMode::Fts,
+                    query: target_query.clone(),
+                }];
+                let result = engine
+                    .context(options)
+                    .await
+                    .expect("independent target Core probe");
+                probes.push(json!({
+                    "target": target,
+                    "query": target_query,
+                    "hits": result.items.iter().map(|item| json!({
+                        "path": item.relative_path,
+                        "symbol_type": super::context_item_symbol_type(item),
+                        "source_target_match": super::direct_target_relevant(
+                            target,
+                            &item.content,
+                            super::context_item_symbol_type(item),
+                            entries.iter().any(|entry| {
+                                entry.role == NeedRole::Focal
+                                    && entry.target.as_deref().is_some_and(|target| {
+                                        super::retrieval_terms(target).contains("source")
+                                            || super::retrieval_terms(target).contains("check")
+                                    })
+                            }),
+                        ),
+                        "has_checked_reference": item.content.contains("checked_reference"),
+                        "has_source_digest": item.content.contains("source.sha256"),
+                    })).collect::<Vec<_>>(),
+                }));
+            }
+            probes
+        } else {
+            Vec::new()
+        };
 
         let mut core_times = Vec::new();
         let mut control_times = Vec::new();
@@ -1328,6 +2567,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 "wall_micros": wall_micros,
                 "item_count": core.items.len(),
                 "serialized_api_bytes": serde_json::to_vec(&core).expect("serialize Core result").len(),
+                "initial_pool_witnesses": core_candidate_witness_receipt(&core.items),
                 "process_delta": linux_process_delta(&before, &after),
             }));
 
@@ -1339,6 +2579,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             );
             request.routes = vec![ContextRouteMode::Fts];
             request.allow_remote = false;
+            let context_limits = request.limits;
             let before = linux_process_measurement();
             let started = Instant::now();
             let control = Box::pin(discovery_only_control(&engine, request.clone())).await;
@@ -1378,15 +2619,162 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
 
             let before = linux_process_measurement();
             let started = Instant::now();
+            let request_for_closure = request.clone();
             let result = Box::pin(engine.retrieve(request))
                 .await
                 .expect("adaptive source-grounded retrieval");
+            let candidate_pool = super::context::take_candidate_pool_snapshot();
+            let acquisition_context = super::context::take_acquisition_context_snapshot();
+            let (
+                acquired_candidate_witnesses,
+                deliverable_candidate_witnesses,
+                role_only_witnesses,
+            ) = if let Some(pool) = candidate_pool.as_ref() {
+                let selected =
+                    super::context::select_candidates(&pool.deliverable, &entries, context_limits);
+                let role_only = super::context::select_candidates_role_only_for_test(
+                    &pool.deliverable,
+                    &entries,
+                    context_limits,
+                );
+                (
+                    candidate_witness_receipt(&pool.acquired, None),
+                    candidate_witness_receipt(&pool.deliverable, Some(&selected)),
+                    candidate_witness_receipt(&pool.deliverable, Some(&role_only)),
+                )
+            } else {
+                (Vec::new(), Vec::new(), Vec::new())
+            };
             let wall_micros = started.elapsed().as_micros();
             let after = linux_process_measurement();
             rag_times.push(wall_micros);
             let rendered_text = result.render_text();
             let rag_witnesses = witness_receipt(&result.passages, &rendered_text);
             let all_rag_witnesses = all_witnesses_delivered(&rag_witnesses);
+            let candidate_trace = candidate_pool
+                .as_ref()
+                .map(|pool| {
+                    pool.deliverable
+                        .iter()
+                        .map(|candidate| {
+                            json!({
+                                "path": candidate.evidence.relative_path,
+                                "range": super::offsets(&candidate.evidence.range),
+                                "roles": candidate.roles,
+                                "direct": candidate.direct,
+                                "symbol_type": candidate.symbol_type.map(|kind| format!("{kind:?}")),
+                                "bytes": candidate.evidence.content.len(),
+                                "cues": candidate.cues,
+                                "origins": candidate.origins.iter().map(|origin| json!({
+                                    "path": origin.key.relative_path,
+                                    "start": origin.key.start_byte,
+                                    "cue": origin.cue,
+                                    "authority": origin.authority,
+                                })).collect::<Vec<_>>(),
+                                "target_overlap": entries.iter().filter_map(|entry| {
+                                    entry.target.as_deref().map(|target| json!({
+                                        "role": entry.role,
+                                        "target": target,
+                                        "overlap": super::direct_target_overlap(target, &candidate.evidence.content),
+                                        "matches": super::direct_target_relevant(target, &candidate.evidence.content, candidate.symbol_type, true),
+                                    }))
+                                }).collect::<Vec<_>>(),
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let closed_entry_indices = candidate_pool
+                .as_ref()
+                .map(|pool| {
+                    let mut captured_state = super::RequestState::default();
+                    captured_state.candidates = pool.deliverable.clone();
+                    captured_state.usage.intermediate_bytes = result.usage.intermediate_bytes;
+                    let mut indices = super::context::closed_need_entries(
+                        &request_for_closure,
+                        root,
+                        &entries,
+                        &captured_state,
+                    )
+                    .into_iter()
+                    .collect::<Vec<_>>();
+                    indices.sort_unstable();
+                    indices
+                })
+                .unwrap_or_default();
+            let context_only_replay = candidate_pool.as_ref().map(|pool| {
+                let replay_state = || {
+                    let mut state = super::RequestState::default();
+                    state.candidates = pool.acquired.clone();
+                    state.observations = result.observations.clone();
+                    state.gaps = result.gaps.clone();
+                    state.usage = result.usage;
+                    state.usage.intermediate_bytes = context_limits
+                        .intermediate_bytes
+                        .saturating_sub(pool.available_intermediate_bytes);
+                    state.stop = Some(result.stop);
+                    state.verifications = result.verifications.clone();
+                    state
+                };
+                let selected = super::context::build_result(
+                    &request_for_closure,
+                    root,
+                    &entries,
+                    replay_state(),
+                );
+                let role_only = super::context::build_result_role_only_for_test(
+                    &request_for_closure,
+                    root,
+                    &entries,
+                    replay_state(),
+                );
+                let selected_text = selected.render_text();
+                let role_only_text = role_only.render_text();
+                let selected_witnesses = witness_receipt(&selected.passages, &selected_text);
+                let role_only_witnesses = witness_receipt(&role_only.passages, &role_only_text);
+                json!({
+                    "input_candidates": pool.acquired.len(),
+                    "same_acquired_pool": true,
+                    "adaptive_selector": {
+                        "all_required_witnesses_delivered": all_witnesses_delivered(&selected_witnesses),
+                        "witnesses": selected_witnesses,
+                        "status": selected.status,
+                        "stop": selected.stop,
+                        "passage_count": selected.passages.len(),
+                        "passages": selected.passages.iter().map(|passage| json!({
+                            "path": passage.evidence.relative_path,
+                            "range": [passage.reference.start_byte, passage.reference.end_byte],
+                            "role": passage.role,
+                            "form": passage.form,
+                            "bytes": passage.evidence.content.len(),
+                        })).collect::<Vec<_>>(),
+                        "retained_bytes": selected.usage.retained_bytes,
+                        "rendered_bytes": selected_text.len(),
+                        "omitted_support_gaps": selected.gaps.iter().filter(|gap| {
+                            gap.reason == crate::api::retrieval::RetrievalGapReason::OmittedSupport
+                        }).count(),
+                    },
+                    "role_only_selector": {
+                        "all_required_witnesses_delivered": all_witnesses_delivered(&role_only_witnesses),
+                        "witnesses": role_only_witnesses,
+                        "status": role_only.status,
+                        "stop": role_only.stop,
+                        "passage_count": role_only.passages.len(),
+                        "passages": role_only.passages.iter().map(|passage| json!({
+                            "path": passage.evidence.relative_path,
+                            "range": [passage.reference.start_byte, passage.reference.end_byte],
+                            "role": passage.role,
+                            "form": passage.form,
+                            "bytes": passage.evidence.content.len(),
+                        })).collect::<Vec<_>>(),
+                        "retained_bytes": role_only.usage.retained_bytes,
+                        "rendered_bytes": role_only_text.len(),
+                        "omitted_support_gaps": role_only.gaps.iter().filter(|gap| {
+                            gap.reason == crate::api::retrieval::RetrievalGapReason::OmittedSupport
+                        }).count(),
+                    },
+                })
+            });
             rag_samples.push(json!({
                 "wall_micros": wall_micros,
                 "usage": {
@@ -1406,6 +2794,36 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 "stop": result.stop,
                 "required_witnesses": rag_witnesses,
                 "all_required_witnesses_delivered": all_rag_witnesses,
+                "candidate_pool_capture_enabled": candidate_pool.is_some(),
+                "acquisition_context_snapshot": acquisition_context.as_ref().map(|snapshot| json!({
+                    "closed_entries": snapshot.closed_entries,
+                    "seen_queries": snapshot.seen_queries,
+                    "frontier": snapshot.frontier.iter().map(|(key, cues)| json!({
+                        "path": key.relative_path,
+                        "start": key.start_byte,
+                        "end": key.end_byte,
+                        "cues": cues,
+                    })).collect::<Vec<_>>(),
+                })),
+                "need_entries": entries.iter().enumerate().map(|(index, entry)| json!({
+                    "index": index,
+                    "subject": entry.subject,
+                    "role": entry.role,
+                    "anchor": entry.anchor,
+                    "target": entry.target,
+                    "target_origin": entry.target_origin.as_ref().map(|origin| json!({
+                        "path": origin.relative_path,
+                        "start": origin.start_byte,
+                        "end": origin.end_byte,
+                    })),
+                    "priority": entry.priority,
+                })).collect::<Vec<_>>(),
+                "closed_entry_indices": closed_entry_indices,
+                "candidate_trace": candidate_trace,
+                "context_only_replay": context_only_replay,
+                "acquired_candidate_witnesses": acquired_candidate_witnesses,
+                "new_selector_candidate_witnesses": deliverable_candidate_witnesses,
+                "role_only_selector_candidate_witnesses": role_only_witnesses,
                 "query_sequence": result
                     .observations
                     .iter()
@@ -1486,6 +2904,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "discovery_only_wall_micros": control_times,
             "rag_wall_micros": rag_times,
             "core_paths": core_paths,
+            "direct_target_probes": target_probes,
             "core_candidate_cues": core_candidate_cues,
             "core_samples": core_samples,
             "discovery_only_samples": control_samples,
@@ -1544,7 +2963,17 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
 
     let process_high_water_after_measured_investigations = linux_process_measurement();
     let mut reference_anchor_diagnostics = Vec::new();
-    for query in ["checked_reference", "source_sha256", "acquire_source"] {
+    for query in [
+        "checked_reference",
+        "source_sha256",
+        "acquire_source",
+        "reference_request",
+        "inspect_reference",
+        "reference_bytes",
+        "read_inner",
+        "EvidenceReader",
+        "RetrievalReference",
+    ] {
         let result = engine
             .context(ContextOptions {
                 root: Some(root.to_path_buf()),
@@ -1564,6 +2993,15 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             "query": query,
             "hits": result.items.iter().map(|item| json!({
                 "path": item.relative_path,
+                "range": item.range,
+                "content_range": item.content_range,
+                "excerpt_range": item.excerpt_range,
+                "match_ranges": item.match_ranges,
+                "symbol_type": item.metadata.as_ref().and_then(|metadata| match metadata {
+                    crate::domain::EntityMetadata::Code(code) => code.symbol_type.map(|kind| format!("{kind:?}")),
+                    crate::domain::EntityMetadata::Markdown(_) => None,
+                }),
+                "outline": item.outline.as_ref().map(|outline| outline.chars().take(600).collect::<String>()),
                 "has_checked_reference": item.content.contains("checked_reference"),
                 "has_source_sha256": item.content.contains("source_sha256"),
                 "has_path_in_scope": item.content.contains("path_in_scope"),
@@ -1574,6 +3012,44 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             })).collect::<Vec<_>>(),
         }));
     }
+    let vector_probe = engine
+        .context(ContextOptions {
+            root: Some(root.to_path_buf()),
+            routes: vec![ContextRoute {
+                mode: ContextRouteMode::Vector,
+                query: "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?".into(),
+            }],
+            limit: Some(8),
+            refresh: Some(RefreshPolicy::Off),
+            allow_remote: true,
+            auto_update: false,
+            ..ContextOptions::default()
+        })
+        .await
+        .expect("run a loopback-only deterministic vector diagnostic");
+    reference_anchor_diagnostics.push(json!({
+        "query": "reference trust need",
+        "mode": "vector using only the local deterministic token-hash fixture",
+        "hits": vector_probe.items.iter().map(|item| json!({
+            "path": item.relative_path,
+            "range": item.range,
+            "content_range": item.content_range,
+            "excerpt_range": item.excerpt_range,
+            "match_ranges": item.match_ranges,
+            "symbol_type": item.metadata.as_ref().and_then(|metadata| match metadata {
+                crate::domain::EntityMetadata::Code(code) => code.symbol_type.map(|kind| format!("{kind:?}")),
+                crate::domain::EntityMetadata::Markdown(_) => None,
+            }),
+            "outline": item.outline.as_ref().map(|outline| outline.chars().take(600).collect::<String>()),
+            "has_checked_reference": item.content.contains("checked_reference"),
+            "has_path_in_scope": item.content.contains("path_in_scope"),
+            "has_source_sha256": item.content.contains("source_sha256"),
+            "has_acquire_source": item.content.contains("acquire_source"),
+            "has_expected_digest_check": item.content.contains("request.expected_sha256")
+                && item.content.contains("source.sha256"),
+            "cues": super::expansion_cues(&item.relative_path, &item.content),
+        })).collect::<Vec<_>>(),
+    }));
 
     println!(
         "ZG_RAG_DOGFOOD={}",

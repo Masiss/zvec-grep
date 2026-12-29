@@ -1425,7 +1425,8 @@ async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
     use rmcp::{ServiceExt, model::CallToolRequestParams};
     use sha2::{Digest, Sha256};
     use zg_engine::api::retrieval::{
-        RetrievalAction, RetrievalExtent, RetrievalReference, RetrievalRequest, RetrievalScope,
+        RetrievalAction, RetrievalExtent, RetrievalReference, RetrievalRequest, RetrievalResult,
+        RetrievalScope,
     };
 
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
@@ -1497,6 +1498,60 @@ async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
             "the caller-visible protocol body contains the checked source witness: {}",
             text.text
         );
+        let structured = reply
+            .structured_content
+            .clone()
+            .expect("retrieval response carries typed reference data");
+        let inspected: RetrievalResult =
+            serde_json::from_value(structured).expect("decode caller-visible retrieval result");
+        let delivered_reference = inspected
+            .passages
+            .first()
+            .expect("Inspect returns the referenced source passage")
+            .reference
+            .clone();
+        assert_eq!(delivered_reference.workspace, root);
+        assert_eq!(delivered_reference.scope, RetrievalScope::default());
+        assert_eq!(delivered_reference.relative_path, Path::new("notes.md"));
+        assert_eq!(
+            delivered_reference.source_sha256,
+            digest_hex(&Sha256::digest(content.as_bytes()))
+        );
+        assert_eq!(delivered_reference.start_byte, 0);
+        assert_eq!(delivered_reference.end_byte, content.len());
+
+        let follow_input = RetrievalRequest::new(
+            &root,
+            RetrievalAction::Follow {
+                reference: delivered_reference.clone(),
+                need: None,
+            },
+        );
+        let mut follow_request = CallToolRequestParams::new(RETRIEVAL_TOOL_NAME);
+        follow_request.arguments = serde_json::to_value(follow_input)
+            .expect("round-trip typed Follow request")
+            .as_object()
+            .cloned();
+        let follow_reply = client
+            .call_tool(follow_request)
+            .await
+            .expect("host follows a reference from the preceding payload alone");
+        assert!(
+            !follow_reply.is_error.unwrap_or(false),
+            "caller-visible reference round-trips through Follow: {follow_reply:?}"
+        );
+        let ContentBlock::Text(follow_text) = &follow_reply.content[0] else {
+            panic!("Follow returns canonical rendered context");
+        };
+        assert!(follow_text.text.contains(content.trim_end()));
+        let followed: RetrievalResult = serde_json::from_value(
+            follow_reply
+                .structured_content
+                .clone()
+                .expect("Follow returns typed reference data"),
+        )
+        .expect("decode Follow retrieval result");
+        assert_eq!(followed.passages[0].reference, delivered_reference);
         let delivered_text_bytes = text.text.len();
         let serialized_response_bytes =
             serde_json::to_vec(&reply).expect("serialize host response").len();

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use super::CandidateOrigin;
+use super::{CandidateKey, CandidateOrigin};
 use crate::api::{
     evidence::EvidenceRequest,
     retrieval::{NeedRole, RetrievalNeed},
@@ -13,6 +13,10 @@ pub(super) struct NeedEntry {
     pub(super) subject: usize,
     pub(super) role: NeedRole,
     pub(super) anchor: Option<String>,
+    /// Exact target opened by an observed source cue, if this is a derived need.
+    pub(super) target: Option<String>,
+    /// Checked source location that introduced the target.
+    pub(super) target_origin: Option<CandidateKey>,
     pub(super) priority: u8,
 }
 
@@ -33,6 +37,10 @@ pub(super) struct AcquisitionProposal {
     pub(super) work: AcquisitionWork,
     pub(super) origin: Option<CandidateOrigin>,
     pub(super) priority: u8,
+    /// Query-term connection for a source-derived cue; direct work has no cue score.
+    pub(super) cue_relevance: u8,
+    /// Number of distinct observed candidate owners carrying this exact cue.
+    pub(super) cue_frequency: usize,
     pub(super) order: usize,
 }
 
@@ -60,7 +68,15 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
     let anchors = if need.anchors.is_empty() {
         vec![None]
     } else {
-        need.anchors.iter().cloned().map(Some).collect()
+        need.anchors.iter().cloned().map(Some).collect::<Vec<_>>()
+    };
+    let targets = if need.anchors.is_empty() {
+        coordinated_target_clauses(&need.original)
+            .into_iter()
+            .map(Some)
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
     };
     let mut entries = anchors
         .into_iter()
@@ -68,7 +84,9 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
         .map(|(subject, anchor)| NeedEntry {
             subject,
             role: NeedRole::Focal,
+            target: None,
             anchor,
+            target_origin: None,
             priority: 100,
         })
         .collect::<Vec<_>>();
@@ -78,12 +96,16 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
         for role in &need.emphasis {
             if *role != NeedRole::Focal {
                 for subject in 0..subject_count {
-                    entries.push(NeedEntry {
-                        subject,
-                        role: *role,
-                        anchor: need.anchors.get(subject).cloned(),
-                        priority: 90,
-                    });
+                    for target in targets_for_subject(&targets) {
+                        entries.push(NeedEntry {
+                            subject,
+                            role: *role,
+                            anchor: need.anchors.get(subject).cloned(),
+                            target,
+                            target_origin: None,
+                            priority: 90,
+                        });
+                    }
                 }
             }
         }
@@ -116,24 +138,131 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
     for (cue, role) in cues {
         if contains_phrase(&searchable, cue) {
             for subject in 0..subject_count {
-                entries.push(NeedEntry {
-                    subject,
-                    role,
-                    anchor: need.anchors.get(subject).cloned(),
-                    priority: 60,
-                });
+                for target in targets_for_subject(&targets) {
+                    entries.push(NeedEntry {
+                        subject,
+                        role,
+                        anchor: need.anchors.get(subject).cloned(),
+                        target,
+                        target_origin: None,
+                        priority: 60,
+                    });
+                }
             }
         }
     }
     deduplicate_entries(entries)
 }
 
+fn targets_for_subject(targets: &[Option<String>]) -> Vec<Option<String>> {
+    if targets.is_empty() {
+        vec![None]
+    } else {
+        targets.to_vec()
+    }
+}
+
 fn deduplicate_entries(entries: Vec<NeedEntry>) -> Vec<NeedEntry> {
     let mut seen = HashSet::new();
     entries
         .into_iter()
-        .filter(|entry| seen.insert((entry.subject, entry.role, entry.anchor.clone())))
+        .filter(|entry| {
+            seen.insert((
+                entry.subject,
+                entry.role,
+                entry.anchor.clone(),
+                entry.target.clone(),
+                entry.target_origin.clone(),
+            ))
+        })
         .collect()
+}
+
+/// Split coordinated English predicate clauses into independent target slots.
+/// Noun enumerations such as "Off, Background and Wait" stay one subject.
+fn coordinated_target_clauses(input: &str) -> Vec<String> {
+    let lowercase = input.to_ascii_lowercase();
+    let mut clauses = Vec::new();
+    let mut start = 0;
+    for (separator, _) in lowercase.match_indices(" and ") {
+        clauses.push(input[start..separator].trim());
+        start = separator + " and ".len();
+    }
+    if clauses.is_empty() {
+        return Vec::new();
+    }
+    clauses.push(input[start..].trim());
+    if clauses.len() < 2 || !clauses.iter().all(|clause| has_predicate_shape(clause)) {
+        return Vec::new();
+    }
+    let mut clauses = clauses
+        .into_iter()
+        .filter(|clause| !clause.is_empty())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    if clauses.len() == 2
+        && clauses[0]
+            .split_whitespace()
+            .last()
+            .is_some_and(is_predicate_word)
+        && clauses[1]
+            .split_whitespace()
+            .next()
+            .is_some_and(is_predicate_word)
+    {
+        let suffix = clauses[1]
+            .split_once(char::is_whitespace)
+            .map_or_else(String::new, |(_, suffix)| suffix.trim().to_owned());
+        if !suffix.is_empty() {
+            clauses[0].push(' ');
+            clauses[0].push_str(&suffix);
+        }
+    }
+    clauses
+}
+
+fn has_predicate_shape(clause: &str) -> bool {
+    const AUXILIARIES: &[&str] = &[
+        "am", "are", "can", "could", "did", "do", "does", "had", "has", "have", "is", "may",
+        "might", "must", "shall", "should", "was", "were", "will", "would",
+    ];
+    clause
+        .split(|character: char| !character.is_ascii_alphabetic())
+        .any(|word| {
+            is_predicate_word(word) || AUXILIARIES.contains(&word.to_ascii_lowercase().as_str())
+        })
+}
+
+fn is_predicate_word(word: &str) -> bool {
+    let word = word.trim_matches(|character: char| !character.is_ascii_alphabetic());
+    ["ate", "ize", "ise", "ify", "ied", "ed", "ing"]
+        .iter()
+        .any(|suffix| word.to_ascii_lowercase().ends_with(suffix))
+}
+
+/// Project an already-recognized clause into its requested action and object
+/// terms. This keeps a shared object noun from satisfying a behavioral request
+/// when the evidence does not also connect to the requested action.
+pub(super) fn target_aspects(target: &str) -> Option<(HashSet<String>, HashSet<String>)> {
+    let words = target
+        .split(|character: char| !character.is_ascii_alphabetic())
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>();
+    let predicate_index = words.iter().position(|word| is_predicate_word(word))?;
+    let purpose_start = predicate_index
+        .checked_sub(1)
+        .filter(|index| words[*index].len() > 3 && words[*index].ends_with('s'))
+        .unwrap_or(predicate_index);
+    let target_start = words
+        .iter()
+        .enumerate()
+        .skip(predicate_index + 1)
+        .find_map(|(index, word)| matches!(word.as_str(), "a" | "an" | "the").then_some(index + 1))
+        .unwrap_or(predicate_index + 1);
+    let purpose = super::retrieval_terms(&words[purpose_start..=predicate_index].join(" "));
+    let object = super::retrieval_terms(&words[target_start.min(words.len())..].join(" "));
+    (!purpose.is_empty() && !object.is_empty()).then_some((purpose, object))
 }
 
 fn without_quoted_literals(input: &str) -> String {
@@ -310,6 +439,14 @@ fn compare_proposals(
                 )
         })
         .then_with(|| work_class(&left.work).cmp(&work_class(&right.work)))
+        .then_with(|| right.cue_relevance.cmp(&left.cue_relevance))
+        .then_with(|| {
+            if left.cue_relevance > 0 {
+                left.cue_frequency.cmp(&right.cue_frequency)
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
         .then_with(|| compare_pressure(reservation(left), reservation(right), capacity))
         .then_with(|| left.order.cmp(&right.order))
 }
@@ -448,6 +585,27 @@ mod tests {
         assert!(writes.iter().any(|entry| entry.role == NeedRole::Effect));
     }
 
+    #[test]
+    fn coordinated_need_keeps_action_and_object_terms_separate() {
+        let clauses = coordinated_target_clauses(
+            "Which source checks reauthorize and revalidate an addressable evidence reference on reuse?",
+        );
+        assert_eq!(clauses.len(), 2);
+
+        let (purpose, object) = target_aspects(&clauses[0]).expect("first clause has both aspects");
+        assert!(purpose.contains("check"));
+        assert!(purpose.contains("reauthorize"));
+        assert!(object.contains("addressable"));
+        assert!(object.contains("evidence"));
+        assert!(object.contains("reference"));
+
+        let (purpose, object) =
+            target_aspects(&clauses[1]).expect("second clause has both aspects");
+        assert!(purpose.contains("revalidate"));
+        assert!(object.contains("evidence"));
+        assert!(object.contains("reference"));
+    }
+
     fn search(subject: usize, role: NeedRole, priority: u8, order: usize) -> AcquisitionProposal {
         AcquisitionProposal {
             subject,
@@ -459,6 +617,8 @@ mod tests {
             },
             origin: None,
             priority,
+            cue_relevance: 0,
+            cue_frequency: 0,
             order,
         }
     }
@@ -486,8 +646,56 @@ mod tests {
             }),
             origin: None,
             priority,
+            cue_relevance: 0,
+            cue_frequency: 0,
             order,
         }
+    }
+
+    #[test]
+    fn connected_rare_source_cue_beats_generic_cue_after_fairness_ties() {
+        let mut generic = search(0, NeedRole::RelatedSupport, 90, 0);
+        generic.entry = Some(1);
+        generic.served_entries = vec![1];
+        generic.work = AcquisitionWork::Search {
+            query: "is_empty".into(),
+        };
+
+        let mut common = search(0, NeedRole::RelatedSupport, 90, 1);
+        common.entry = Some(1);
+        common.served_entries = vec![1];
+        common.work = AcquisitionWork::Search {
+            query: "reference_bytes".into(),
+        };
+        common.cue_relevance = 1;
+        common.cue_frequency = 2;
+
+        let mut connected = search(0, NeedRole::RelatedSupport, 90, 2);
+        connected.entry = Some(1);
+        connected.served_entries = vec![1];
+        connected.work = AcquisitionWork::Search {
+            query: "reference_request".into(),
+        };
+        connected.cue_relevance = 1;
+        connected.cue_frequency = 1;
+
+        let mut proposals = vec![generic, common, connected];
+        let choice = choose_next(
+            &mut proposals,
+            &HashMap::from([(0, 1)]),
+            &HashMap::from([(1, 1)]),
+            ScheduleCapacity {
+                actions: 2,
+                evidence_requests: 1,
+                intermediate_bytes: 8,
+            },
+        )
+        .expect("the source probes share the same envelope");
+
+        assert!(matches!(
+            choice.proposal.work,
+            AcquisitionWork::Search { query } if query == "reference_request"
+        ));
     }
 
     #[test]

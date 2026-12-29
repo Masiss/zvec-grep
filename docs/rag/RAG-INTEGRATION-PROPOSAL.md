@@ -20,14 +20,14 @@ This document records integration evidence and the M2 diagnostic plan.
 |---|---|---|
 | Shared retrieval engine | `ZvecGrep::retrieve` is the sole retrieval implementation. Direct MCP and the resident `IndexOperationProvider` delegate to it. | Engine, public Rust API, MCP and daemon runtime tests now execute on Linux with an isolated native SDK. No adapter retrieval implementation was added. |
 | Request actions and references | Discover, Inspect, Follow and Verify use bounded typed requests. References are untrusted locators; every use checks the current workspace, scope and scan eligibility and revalidates the whole source and exact range. | Public API runtime coverage verifies an excluded source is `OutOfScope`; Windows replacement-race parity remains unqualified. |
-| Acquisition and context | Scheduler tracks request-local entry identities, counts a shared action once per served entry and once per subject, compares componentwise work reservations, and protects a direct check by its distinct entry owner. Exact evidence shared across subjects renders once; identical gaps are deduplicated without collapsing distinct subjects. | Deterministic counterexamples cover same-subject same-role entries, shared-entry service accounting and direct-check veto. Rust dogfood remains partial on three broad needs at the current evidence ceiling; reduce avoidable work or prove useful witnesses justify a different envelope. |
+| Acquisition and context | Scheduler tracks request-local entry identities, counts a shared action once per served entry and once per subject, protects a direct check, and evaluates target purpose separately from target object terms. Context-only replay grades canonical caller-visible output from one acquired pool. | Reference trust now acquires and delivers both literal witness groups; the role-only selector on the same pool delivers neither. MCP/resident multi-anchor probes still reach the 16-request cap and need independent utility grading. |
 | Evidence integrity | Existing evidence reader is reused for safe opens, whole-source hash verification, exact range checks, request-local reuse/invalidation, cancellation and cumulative accounting. Public evidence behavior remains unchanged. | Unix replacement-race regression passes. Windows parity is a platform-specific qualification gate; retrieval exposure is disabled there until safe source access is qualified. |
-| Result and delivery | Typed groups, links, passages, gaps, verification status, cumulative usage and one canonical renderer remain engine-owned. MCP caps a serialized `CallToolResult` at 1 MiB. | RMCP duplex test receives one checked source text block: 495 text bytes and 557 serialized response bytes. Full Discovery delivery through an external host/model and host token truncation remain unmeasured. |
+| Result and delivery | Typed groups, links, passages, gaps, verification status, cumulative usage and one canonical renderer remain engine-owned. MCP caps a serialized `CallToolResult` at 1 MiB. | The MCP suite passes 64 tests, including adaptive checked-source host-wire delivery and stateless reference Follow round-trip. External host/model truncation and token accounting remain unmeasured. |
 | Empty, failed and cancellation outcomes | `Empty` is reserved for completed zero-hit discovery. Runtime cancellation stays out of schema and is passed by MCP/resident callers; engine checks between operations and 64 KiB source-read chunks. | Engine and MCP cancellation regressions pass. A blocking OS read cannot be preempted mid-call; process-tree shutdown and Windows cancellation parity remain unqualified. |
 | Source-derived query privacy | Caller-provided search text can use only currently authorized routes. Queries derived from checked source text and Inspect expansion suppress inherited remote permission. | Deterministic policy and local FTS-only runtime probes pass. No private workspace text was sent to an external service. |
 | Direct/resident lifecycle | MCP retrieval is default-off and `--mcp-retrieval` opt-in. Direct and resident providers call the same engine. Resident `Wait` still repeats the engine `Wait`, as approved. | Indexed retrieval parity now passes for `Off`, `Background` and `Wait` on a disposable loopback-embedded fixture. Groups, links, passages and evidence counters match. `Background` disposition intentionally reflects resident scheduling state. |
 | Resource bounds | Defaults remain 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source reads, 64 KiB intermediate text, 12 KiB retained source and 32 KiB rendered output. MCP has a 1 MiB serialized-response ceiling. | These are implementation ceilings, not qualified workload targets. Dogfood measured request counters and process RSS/I/O; concurrent host-level and token accounting remain open. |
-| Generic contract and qualification | A six-file local snapshot includes Rust and the Technical Specification Markdown. The generic Markdown need completes with one checked passage under the same contract. | The pilot is first-party, FTS-only and four hand-selected needs with three repetitions. It does not qualify C#, all Markdown, semantic/vector retrieval or a broad generic family. Formal statistical qualification is deferred. |
+| Generic contract and qualification | A ten-source local snapshot includes Rust plus the Technical Specification Markdown. The Markdown evidence need completes with one checked passage under the same contract. | The pilot is first-party, FTS-only and four hand-selected needs with three repetitions. It does not qualify real C#, all Markdown, semantic/vector retrieval or a broad generic family. Formal statistical qualification is deferred. |
 
 The review found no need to reimplement Core search, extraction, source reading,
 refresh or indexing. The changes are at the shared engine scheduler/context
@@ -433,12 +433,12 @@ MCP wire delivery, model-visible token accounting and concurrent process-tree
 peaks were unmeasured; the later ten-source section records the direct MCP
 wire test.
 
-### Ten-source reference-trust expansion and latest receipt
+### Prior ten-source diagnostic before the context correction (superseded)
 
-The latest diagnostic adds `crates/zg-engine/src/api/evidence.rs` to the
+That diagnostic added `crates/zg-engine/src/api/evidence.rs` to the
 nine-source snapshot so the reference-trust task covers both per-use scope and
 authorization checks and the shared reader's expected whole-source digest
-check. The snapshot SHA-256 is
+check. The then-current corpus snapshot SHA-256 was
 `a7ce696a8e9dbadaa18c057359efda8aa73ee94b2aa9c7d6762f3a65afe00ee7`; all ten
 files indexed successfully. This remains a local FTS-only diagnostic with the
 embedding stub used only during disposable index construction, three warm
@@ -495,6 +495,77 @@ groups; the cue sequence still began with `is_empty`. This parameter change was
 also reverted. The failure is not fixed by increasing the per-candidate cue
 count under the current scheduler and envelope.
 
+### Current trace and fixed-pool context replay (2026-12-29)
+
+The new trace follows the loss across all stages. For reference trust, the
+`checked_reference` cue is now dispatched; both the authorization and digest
+witnesses are acquired. On a frozen acquired pool, the replays retain identical
+observations, acquisition gaps, verification receipts, usage and limits while
+changing only the selector; full result construction and canonical rendering
+deliver both groups with the adaptive selector. The role-only selector on that
+same pool delivers neither. This distinguishes the
+fixed selector contribution from acquisition and corrects the prior 0/2
+interpretation.
+
+The current measurement uses the ten-source corpus snapshot
+`dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`, FTS-only
+retrieval, three warm repetitions, debug test binary and fixed Core →
+discovery-only → adaptive ordering. The test harness and grader are excluded
+from indexed sources. P50 and counters are diagnostic only; the fixed ordering,
+small task family and absence of an independent semantic grader prevent product
+or SLA claims.
+
+| Need | Core / discovery-only / adaptive p50 (ms) | Queries / evidence requests | Source read / retained / rendered bytes | Literal groups / stop |
+|---|---:|---:|---:|---:|
+| Rust MCP cancellation and consent | 42.3 / 65.6 / 704.8 | 8 / 16 | 208,436 / 4,296 / 10,468 | 2/2 · `EvidenceLimit` |
+| Rust resident freshness | 31.7 / 63.9 / 1,533.4 | 10 / 15 | 333,036 / 6,769 / 14,083 | 2/2 · `EvidenceLimit` |
+| Rust reference trust | 41.9 / 78.5 / 2,850.8 | 5 / 16 | 207,660 / 12,213 / 17,173 | 2/2 · `EvidenceLimit` |
+| Markdown evidence instrument | 69.8 / 83.9 / 80.1 | 1 / 1 | 91,255 / 1,212 / 1,951 | 1/1 · `NoUsefulAction` |
+
+For the frozen-pool replay, adaptive / role-only output was respectively: MCP
+2/2 / 2/2 (4,296 / 4,869 retained; 10,468 / 11,808 rendered bytes); resident
+2/2 / 2/2 (6,769 / 5,447 retained; 14,083 / 12,758 rendered); reference trust
+2/2 / 0/2 (12,213 / 3,656 retained; 17,173 / 7,568 rendered); and Markdown
+1/1 / 1/1 (1,212 / 1,212 retained; 1,951 / 1,951 rendered). MCP/resident
+receive three caller anchors with two requested support roles per subject.
+They deliver the literal probes with either selector but remain Partial at the
+16-request ceiling. The replay shows a literal-marker delivery gain only for
+reference trust; additional MCP/resident passages do not yet have independent
+semantic utility grades.
+
+Source words remain acquisition cues, not proof of a qualification. The engine
+does not assign the Qualification role from local lexical co-occurrence. A
+selected local condition cue closes that acquisition branch but leaves an
+`AmbiguousTarget` gap explaining that applicability is unresolved. An acquired
+cue omitted from the selected payload does not close the branch and is reported
+as omitted support. Explicit anchor entries require the checked candidate to
+contain the anchor terms before it can close that entry. This prevents a
+same-role candidate from satisfying an unrelated subject or target.
+
+Non-direct source cues now expand only against a matching live need entry.
+Direct focal cues can still explore an opaque dependency, but the proposal is
+unattributed until checked evidence matches a target; it cannot consume that
+entry's fairness turn by assumption. A broad direct parent skips its source
+cues when a nested direct hit for the same subject and revision already gives a
+more specific extent. Cue relevance/frequency and selected-form analysis are
+computed once per proposal/result cycle instead of being rescanned per sort
+comparison and stop check.
+
+The marker grader checks source path plus literal markers in the complete
+caller-visible passage. It is a deterministic development probe, not semantic
+grading. The per-run process high-water was 202,892 KiB including the 1,604 ms
+index build; adaptive-sample RSS boundaries were about 158–159 MiB. Coarse
+adaptive CPU ticks tracked wall time closely in this run, but do not identify a
+hot function. These do not isolate per-request/native peaks or establish
+concurrency capacity. Engine
+source-byte reads, process logical I/O and coarse CPU ticks are recorded
+separately in the receipt. The latest MCP suite passes 64/64, including
+adaptive checked-source delivery and reference round-trip. The C#/Markdown
+integration fixture also passes with `actions=1` Inspect and Verify limits.
+
+See [`receipts/m1-context-stop-20261229/RECEIPT.md`](receipts/m1-context-stop-20261229/RECEIPT.md)
+for exact commands and stage receipts.
+
 ### M2 envelope and acceptance criteria
 
 Do not copy an earlier absolute MiB, latency or improvement threshold into M2.
@@ -508,9 +579,9 @@ and concurrency level `c` before fixing those margins.
 For the next engineering diagnostic, use the measured ten-source Rust/Markdown
 profile at one local process and one request at a time, with cold index
 construction separated from warm requests. Keep the current enforceable
-request ceilings as the numerical work envelope below. The observed 205,648
-KiB process high-water and 158,152–160,508 KiB warm RSS boundaries are baseline
-measurements for this fixture, not adopted product caps. Do not infer a
+request ceilings as the numerical work envelope below. The observed 202,892
+KiB process high-water and 157,848–158,856 KiB adaptive-sample RSS boundaries
+are baseline measurements for this fixture, not adopted product caps. Do not infer a
 concurrency envelope from them. Before fixing a RAM or latency margin, measure
 the same host and source snapshot at the intended concurrency alongside current
 ZG, including process-tree peaks and cold/warm states.
@@ -520,14 +591,14 @@ criteria without claiming statistical qualification: every independently
 specified required witness group for a positive fixed task must be present in
 the first caller-visible payload (100% delivery, zero critical omissions), and
 negative tasks must contain zero fabricated supported relationships. Every
-request must remain within the exact counter ceilings below. This ten-source
-pilot currently fails the reference-trust positive task at 0/2 groups. Keep
-per-family paired latency and host-token ratios as measured outputs until a
-matched baseline and external host/model delivery exist. The current adaptive/Core
-warm p50 ratios are about 4.3x, 6.1x, 4.1x and 1.4x for the three Rust tasks and
-Markdown respectively, so the Technical Specification's 1.10 wall-time ratio
-candidate is not supported by this baseline and is not adopted as an M2
-threshold.
+request must remain within the exact counter ceilings below. The literal
+reference-trust marker probe is now 2/2, but the marker grader is not independent
+semantic grading and applicability remains unresolved. Keep per-family paired
+latency and host-token ratios as measured outputs until matched baselines,
+independent task grades and external host/model delivery exist. The observed
+adaptive/Core warm p50 ratios (about 16.7x, 48.4x, 68.1x and 1.2x in this debug diagnostic) are noisy and
+task-dependent; the Technical Specification's 1.10 wall-time ratio candidate
+is not adopted as an M2 threshold.
 
 For the next engineering gate, keep the existing numerical request ceilings as
 hard limits: 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source

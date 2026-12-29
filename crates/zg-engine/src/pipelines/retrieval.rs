@@ -32,6 +32,8 @@ const MAX_DERIVED_CUE_BYTES: usize = 256;
 pub(super) struct Candidate {
     pub(super) subject: usize,
     pub(super) roles: Vec<NeedRole>,
+    pub(super) symbol_type: Option<crate::domain::SymbolType>,
+    pub(super) outline_member_count: usize,
     pub(super) evidence: EvidenceItem,
     pub(super) direct: bool,
     pub(super) form: RetrievalForm,
@@ -39,6 +41,10 @@ pub(super) struct Candidate {
     pub(super) unit_range: Option<ContentRange>,
     pub(super) cues: Vec<String>,
     pub(super) origins: Vec<CandidateOrigin>,
+    /// A compact, checked source mention retained only to close a cue dependency.
+    pub(super) origin_only: bool,
+    /// The expanded candidate whose cue line this compact form preserves.
+    pub(super) origin_parent: Option<CandidateKey>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -52,7 +58,11 @@ pub(super) struct CandidateKey {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct CandidateOrigin {
+    /// Exact source interval of the cue mention that opened the target.
     pub(super) key: CandidateKey,
+    /// Expanded candidate that originally contained the observed cue.
+    pub(super) parent_key: Option<CandidateKey>,
+    pub(super) cue: Option<String>,
     pub(super) role: NeedRole,
     pub(super) authority: RetrievalLinkAuthority,
 }
@@ -70,7 +80,7 @@ impl Candidate {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct RequestState {
     candidates: Vec<Candidate>,
     observations: Vec<RetrievalObservationSummary>,
@@ -81,6 +91,8 @@ struct RequestState {
     next_order: usize,
     subject_turns: HashMap<usize, usize>,
     entry_turns: HashMap<usize, usize>,
+    closed_entries: HashSet<usize>,
+    selected_frontier: Option<HashSet<CandidateKey>>,
     reserved_intermediate_bytes: usize,
     stop: Option<RetrievalStopReason>,
     verifications: Vec<RetrievalVerification>,
@@ -97,6 +109,22 @@ fn check_cancelled(request: &RetrievalRequest) -> crate::EngineResult<()> {
         ));
     }
     Ok(())
+}
+
+fn refresh_context_state(
+    request: &RetrievalRequest,
+    root: &Path,
+    entries: &[NeedEntry],
+    state: &mut RequestState,
+) -> bool {
+    let context_state = context::acquisition_context_state(request, root, entries, state);
+    state.closed_entries = context_state.closed_entries;
+    let has_nonfocal_entry = entries.iter().any(|entry| entry.role != NeedRole::Focal);
+    state.selected_frontier = has_nonfocal_entry.then_some(context_state.selected_frontier);
+    has_nonfocal_entry
+        && entries.iter().enumerate().all(|(index, entry)| {
+            entry.role == NeedRole::Focal || state.closed_entries.contains(&index)
+        })
 }
 
 // This is the orchestration boundary for one request and keeps its phases in order.
@@ -156,8 +184,12 @@ pub(crate) async fn run(
                         Candidate {
                             subject: 0,
                             roles: vec![NeedRole::Focal],
+                            symbol_type: None,
+                            outline_member_count: 0,
                             cues: expansion_cues(&evidence.relative_path, &evidence.content),
                             origins: Vec::new(),
+                            origin_only: false,
+                            origin_parent: None,
                             evidence,
                             direct: true,
                             form: RetrievalForm::Compact,
@@ -236,6 +268,8 @@ pub(crate) async fn run(
             subject: 0,
             role: NeedRole::Focal,
             anchor: None,
+            target: None,
+            target_origin: None,
             priority: 100,
         }],
     };
@@ -267,7 +301,7 @@ async fn run_discovery(
             state.stop = Some(RetrievalStopReason::ActionLimit);
             break;
         }
-        let query = query_for(need, entry.anchor.as_deref());
+        let query = query_for(need, entry.anchor.as_deref().or(entry.target.as_deref()));
         if state.seen_queries.insert(query.clone()) {
             *state.subject_turns.entry(entry.subject).or_default() += 1;
             for (served_entry, need_entry) in entries.iter().enumerate() {
@@ -304,8 +338,15 @@ async fn run_discovery(
 
     loop {
         check_cancelled(request)?;
+        if state.stop.is_some() {
+            break;
+        }
         if state.usage.actions >= request.limits.actions {
             state.stop = Some(RetrievalStopReason::ActionLimit);
+            break;
+        }
+        if refresh_context_state(request, root, &entries, state) {
+            state.stop = Some(RetrievalStopReason::NoUsefulAction);
             break;
         }
         let mut proposals =
@@ -365,6 +406,8 @@ async fn run_discovery(
                             proposal.subject,
                             proposal.role,
                             &evidence.content,
+                            origin.as_ref(),
+                            &state.candidates,
                         );
                         let roles =
                             roles_distinct_from_focal(proposal.subject, &evidence, roles, state);
@@ -377,8 +420,12 @@ async fn run_discovery(
                             Candidate {
                                 subject: proposal.subject,
                                 roles: roles.clone(),
+                                symbol_type: None,
+                                outline_member_count: 0,
                                 cues: expansion_cues(&evidence.relative_path, &evidence.content),
                                 origins: adjusted_origins(origin.clone(), &roles),
+                                origin_only: false,
+                                origin_parent: None,
                                 evidence,
                                 direct: false,
                                 form: RetrievalForm::Expanded,
@@ -446,14 +493,88 @@ fn proposals_for(
     let mut proposed_evidence = HashSet::new();
     let mut projected_turns = entry_turns.clone();
     let original = need.original.to_ascii_lowercase();
+    let mut cue_relevance = HashMap::new();
+    let mut cue_owners = HashMap::<String, HashSet<CandidateKey>>::new();
     for candidate in candidates {
-        let focal_frontier = candidate.direct
-            && candidate.roles.contains(&NeedRole::Focal)
-            && first_focal.insert(candidate.subject);
-        if candidate.direct && candidate.roles.contains(&NeedRole::Focal) && !focal_frontier {
+        let Some(key) = candidate.key() else {
+            continue;
+        };
+        for cue in candidate.cues.iter().collect::<HashSet<_>>() {
+            cue_relevance
+                .entry(cue.clone())
+                .or_insert_with(|| source_cue_relevance(&original, cue));
+            cue_owners
+                .entry(cue.clone())
+                .or_default()
+                .insert(key.clone());
+        }
+    }
+    let cue_frequency = cue_owners
+        .into_iter()
+        .map(|(cue, owners)| (cue, owners.len()))
+        .collect::<HashMap<_, _>>();
+    for candidate in candidates {
+        if state
+            .selected_frontier
+            .as_ref()
+            .is_some_and(|frontier| candidate.key().is_none_or(|key| !frontier.contains(&key)))
+        {
             continue;
         }
-        if let Some(unit_range) = &candidate.unit_range
+        let direct_focal_seed = candidate.direct && candidate.roles.contains(&NeedRole::Focal);
+        let has_specific_direct_child =
+            direct_focal_seed && has_more_specific_direct_candidate(candidate, candidates);
+        let focal_frontier = direct_focal_seed
+            && !has_specific_direct_child
+            && first_focal.insert(candidate.subject);
+        let skip_duplicate_focal_unit =
+            direct_focal_seed && !has_specific_direct_child && !focal_frontier;
+        let open_entries = entries
+            .iter()
+            .enumerate()
+            .filter(|(index, entry)| {
+                entry.subject == candidate.subject
+                    && entry.role != NeedRole::Focal
+                    && !state.closed_entries.contains(index)
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        let eligible_entries = open_entries
+            .iter()
+            .copied()
+            .filter(|index| {
+                if direct_focal_seed {
+                    context::candidate_matches_target(candidate, &entries[*index])
+                } else {
+                    context::candidate_matches_entry(candidate, &entries[*index])
+                }
+            })
+            .collect::<Vec<_>>();
+        let eligible_search_entries = eligible_entries
+            .iter()
+            .copied()
+            .filter(|index| {
+                entries[*index].role != NeedRole::Qualification || entries[*index].target.is_some()
+            })
+            .collect::<Vec<_>>();
+        let has_requested_complement =
+            direct_focal_seed && !open_entries.is_empty() || !eligible_entries.is_empty();
+        let has_search_complement =
+            direct_focal_seed && !open_entries.is_empty() || !eligible_search_entries.is_empty();
+        let has_live_relevant_cue = !candidate.direct
+            && candidate.cues.iter().any(|cue| {
+                cue_relevance.get(cue).copied().unwrap_or_default() > 0
+                    && !state.seen_queries.contains(cue)
+            });
+        let needs_structural_expansion = candidate
+            .unit_range
+            .as_ref()
+            .is_some_and(|unit_range| offsets(unit_range) != offsets(&candidate.evidence.range));
+        if !has_requested_complement && !needs_structural_expansion && !has_live_relevant_cue {
+            continue;
+        }
+        if !skip_duplicate_focal_unit
+            && let Some(unit_range) = &candidate.unit_range
             && let Some(request) = evidence_request_for_range(
                 &candidate.evidence,
                 unit_range,
@@ -462,19 +583,13 @@ fn proposals_for(
         {
             let key = evidence_key(&request);
             if !state.seen_evidence.contains(&key) && proposed_evidence.insert(key) {
-                let role = if entries.iter().any(|entry| {
-                    entry.subject == candidate.subject && entry.role == NeedRole::Qualification
-                }) {
-                    NeedRole::Qualification
-                } else {
-                    NeedRole::RelatedSupport
-                };
-                let served_entries = served_entry_indices(entries, candidate.subject);
-                let entry_index = least_served_entry(entries, candidate.subject, &projected_turns);
-                let priority = entry_index.map_or(0, |index| {
+                let entry_index =
+                    least_served_eligible_entry(entries, &open_entries, &projected_turns);
+                let (role, priority) = entry_index.map_or((NeedRole::RelatedSupport, 0), |index| {
                     *projected_turns.entry(index).or_default() += 1;
-                    entries[index].priority
+                    (entries[index].role, entries[index].priority)
                 });
+                let served_entries = entry_index.into_iter().collect();
                 proposals.push(AcquisitionProposal {
                     subject: candidate.subject,
                     role,
@@ -483,10 +598,14 @@ fn proposals_for(
                     work: AcquisitionWork::Read(request),
                     origin: candidate.key().map(|key| CandidateOrigin {
                         key,
+                        parent_key: None,
+                        cue: None,
                         role,
                         authority: RetrievalLinkAuthority::SameRevisionContext,
                     }),
                     priority,
+                    cue_relevance: 0,
+                    cue_frequency: 0,
                     order,
                 });
                 order += 1;
@@ -495,45 +614,57 @@ fn proposals_for(
                 }
             }
         }
-        for identifier in candidate.cues.iter().take(2) {
-            let normalized_identifier = identifier.to_ascii_lowercase();
-            if need.anchors.iter().any(|anchor| anchor == identifier)
-                || contains_phrase(&original, &normalized_identifier)
-            {
-                continue;
-            }
-            if state.seen_queries.contains(identifier)
-                || !proposed_queries.insert(identifier.clone())
-            {
+        if has_specific_direct_child || (!has_search_complement && !has_live_relevant_cue) {
+            continue;
+        }
+        let mut candidate_cues = candidate.cues.iter().enumerate().collect::<Vec<_>>();
+        candidate_cues.sort_by(|(left_order, left), (right_order, right)| {
+            let left_relevance = cue_relevance.get(*left).copied().unwrap_or_default();
+            let right_relevance = cue_relevance.get(*right).copied().unwrap_or_default();
+            right_relevance
+                .cmp(&left_relevance)
+                .then_with(|| {
+                    if left_relevance > 0 {
+                        cue_frequency
+                            .get(*left)
+                            .copied()
+                            .unwrap_or_default()
+                            .cmp(&cue_frequency.get(*right).copied().unwrap_or_default())
+                    } else {
+                        std::cmp::Ordering::Equal
+                    }
+                })
+                .then_with(|| left_order.cmp(right_order))
+        });
+        let eligible_cues = candidate_cues
+            .into_iter()
+            .filter_map(|(_, identifier)| {
+                let relevance = cue_relevance.get(identifier).copied().unwrap_or_default();
+                let normalized = identifier.to_ascii_lowercase();
+                ((has_search_complement || relevance > 0)
+                    && (!skip_duplicate_focal_unit || relevance > 0)
+                    && !need.anchors.iter().any(|anchor| anchor == identifier)
+                    && !contains_phrase(&original, &normalized)
+                    && !state.seen_queries.contains(identifier)
+                    && !proposed_queries.contains(identifier))
+                .then_some((identifier, relevance))
+            })
+            .take(2)
+            .collect::<Vec<_>>();
+        for (identifier, cue_relevance) in eligible_cues {
+            if !proposed_queries.insert(identifier.clone()) {
                 continue;
             }
             if proposals.len() >= MAX_PENDING_PROPOSALS {
                 return proposals;
             }
-            let role = entries
-                .iter()
-                .find(|entry| {
-                    entry.subject == candidate.subject
-                        && matches!(
-                            entry.role,
-                            NeedRole::Definition
-                                | NeedRole::RelatedSupport
-                                | NeedRole::Effect
-                                | NeedRole::Alternative
-                        )
-                })
-                .or_else(|| {
-                    entries.iter().find(|entry| {
-                        entry.subject == candidate.subject && entry.role != NeedRole::Focal
-                    })
-                })
-                .map_or(NeedRole::RelatedSupport, |entry| entry.role);
-            let served_entries = served_entry_indices(entries, candidate.subject);
-            let entry_index = least_served_entry(entries, candidate.subject, &projected_turns);
-            let priority = entry_index.map_or(0, |index| {
+            let entry_index =
+                least_served_eligible_entry(entries, &eligible_search_entries, &projected_turns);
+            let (role, priority) = entry_index.map_or((NeedRole::RelatedSupport, 0), |index| {
                 *projected_turns.entry(index).or_default() += 1;
-                entries[index].priority
+                (entries[index].role, entries[index].priority)
             });
+            let served_entries = entry_index.into_iter().collect();
             proposals.push(AcquisitionProposal {
                 subject: candidate.subject,
                 role,
@@ -542,12 +673,20 @@ fn proposals_for(
                 work: AcquisitionWork::Search {
                     query: identifier.clone(),
                 },
-                origin: candidate.key().map(|key| CandidateOrigin {
-                    key,
-                    role,
-                    authority: RetrievalLinkAuthority::CheckedSourceCue,
+                origin: candidate.key().map(|parent_key| {
+                    let key =
+                        cue_line_key(candidate, &identifier).unwrap_or_else(|| parent_key.clone());
+                    CandidateOrigin {
+                        key,
+                        parent_key: Some(parent_key),
+                        cue: Some(identifier.clone()),
+                        role,
+                        authority: RetrievalLinkAuthority::CheckedSourceCue,
+                    }
                 }),
                 priority,
+                cue_relevance,
+                cue_frequency: cue_frequency.get(identifier).copied().unwrap_or_default(),
                 order,
             });
             order += 1;
@@ -556,15 +695,144 @@ fn proposals_for(
     proposals
 }
 
-fn least_served_entry(
+fn has_more_specific_direct_candidate(candidate: &Candidate, candidates: &[Candidate]) -> bool {
+    let candidate_extent = candidate
+        .unit_range
+        .as_ref()
+        .and_then(offsets)
+        .or_else(|| offsets(&candidate.evidence.range));
+    let Some((start, end)) = candidate_extent else {
+        return false;
+    };
+    candidates.iter().any(|other| {
+        if !other.direct
+            || other.subject != candidate.subject
+            || other.evidence.relative_path != candidate.evidence.relative_path
+            || other.evidence.source_sha256 != candidate.evidence.source_sha256
+            || other.key() == candidate.key()
+        {
+            return false;
+        }
+        offsets(&other.evidence.range).is_some_and(|(other_start, other_end)| {
+            start <= other_start && other_end <= end && (start, end) != (other_start, other_end)
+        })
+    })
+}
+
+fn source_cue_relevance(original: &str, cue: &str) -> u8 {
+    let mut parts = HashSet::new();
+    let mut part = String::new();
+    let mut previous_lower_or_digit = false;
+    for character in cue.chars() {
+        if !character.is_ascii_alphanumeric() {
+            if !part.is_empty() {
+                parts.insert(std::mem::take(&mut part));
+            }
+            previous_lower_or_digit = false;
+            continue;
+        }
+        if character.is_ascii_uppercase() && previous_lower_or_digit && !part.is_empty() {
+            parts.insert(std::mem::take(&mut part));
+        }
+        part.push(character.to_ascii_lowercase());
+        previous_lower_or_digit = character.is_ascii_lowercase() || character.is_ascii_digit();
+    }
+    if !part.is_empty() {
+        parts.insert(part);
+    }
+    let informative = parts
+        .into_iter()
+        .filter(|part| part.len() >= 3)
+        .collect::<Vec<_>>();
+    if informative.is_empty() {
+        return 0;
+    }
+    let matched = informative
+        .iter()
+        .filter(|part| contains_phrase(original, part))
+        .count();
+    u8::try_from(matched.saturating_mul(100) / informative.len()).unwrap_or(u8::MAX)
+}
+
+fn direct_target_relevant(
+    target: &str,
+    content: &str,
+    symbol_type: Option<crate::domain::SymbolType>,
+    requires_symbol: bool,
+) -> bool {
+    direct_target_overlap(target, content) >= 2 && (!requires_symbol || symbol_type.is_some())
+}
+
+fn direct_target_seed_relevant(
+    targets: &[&str],
+    content: &str,
+    symbol_type: Option<crate::domain::SymbolType>,
+    requires_symbol: bool,
+) -> bool {
+    targets.iter().any(|target| {
+        direct_target_overlap(target, content) > 0 && (!requires_symbol || symbol_type.is_some())
+    })
+}
+
+fn direct_target_overlap(target: &str, content: &str) -> usize {
+    let target_terms = retrieval_terms(target);
+    let content_terms = retrieval_terms(content);
+    target_terms.intersection(&content_terms).count()
+}
+
+fn retrieval_terms(input: &str) -> HashSet<String> {
+    const STOP_WORDS: &[&str] = &[
+        "a", "an", "and", "are", "as", "be", "can", "could", "did", "do", "does", "for", "from",
+        "had", "has", "have", "how", "in", "into", "is", "it", "may", "might", "must", "of", "on",
+        "or", "should", "the", "this", "that", "to", "was", "were", "what", "when", "which", "who",
+        "will", "with", "would",
+    ];
+    let mut terms = HashSet::new();
+    let mut part = String::new();
+    let mut previous_lower_or_digit = false;
+    for character in input.chars() {
+        if !character.is_ascii_alphanumeric() {
+            if !part.is_empty() {
+                insert_retrieval_term(&mut terms, std::mem::take(&mut part), STOP_WORDS);
+            }
+            previous_lower_or_digit = false;
+            continue;
+        }
+        if character.is_ascii_uppercase() && previous_lower_or_digit && !part.is_empty() {
+            insert_retrieval_term(&mut terms, std::mem::take(&mut part), STOP_WORDS);
+        }
+        part.push(character.to_ascii_lowercase());
+        previous_lower_or_digit = character.is_ascii_lowercase() || character.is_ascii_digit();
+    }
+    if !part.is_empty() {
+        insert_retrieval_term(&mut terms, part, STOP_WORDS);
+    }
+    terms
+}
+
+fn insert_retrieval_term(terms: &mut HashSet<String>, mut term: String, stop_words: &[&str]) {
+    if term.ends_with("ies") && term.len() > 4 {
+        term.truncate(term.len() - 3);
+        term.push('y');
+    } else if term.ends_with("ed") && term.len() > 4 {
+        term.truncate(term.len() - 2);
+    } else if term.ends_with('s') && term.len() > 4 {
+        term.pop();
+    }
+    if term.len() >= 3 && !stop_words.contains(&term.as_str()) {
+        terms.insert(term);
+    }
+}
+
+fn least_served_eligible_entry(
     entries: &[NeedEntry],
-    subject: usize,
+    eligible_entries: &[usize],
     turns: &HashMap<usize, usize>,
 ) -> Option<usize> {
-    entries
+    eligible_entries
         .iter()
-        .enumerate()
-        .filter(|(_, entry)| entry.subject == subject && entry.role != NeedRole::Focal)
+        .copied()
+        .filter_map(|index| entries.get(index).map(|entry| (index, entry)))
         .min_by(|(left_index, left), (right_index, right)| {
             right
                 .priority
@@ -579,15 +847,6 @@ fn least_served_entry(
                 .then_with(|| left_index.cmp(right_index))
         })
         .map(|(index, _)| index)
-}
-
-fn served_entry_indices(entries: &[NeedEntry], subject: usize) -> Vec<usize> {
-    entries
-        .iter()
-        .enumerate()
-        .filter(|(_, entry)| entry.subject == subject && entry.role != NeedRole::Focal)
-        .map(|(index, _)| index)
-        .collect()
 }
 
 async fn source_derived_context(
@@ -661,11 +920,24 @@ async fn search_and_acquire(
     } else {
         None
     };
+    let hit_limit = if direct {
+        request.limits.hits_per_action
+    } else {
+        let available = request
+            .limits
+            .evidence_requests
+            .saturating_sub(reader.usage().requests)
+            .saturating_sub(protected.map_or(0, |reservation| reservation.evidence_requests));
+        request
+            .limits
+            .hits_per_action
+            .min(available.saturating_add(1) / 2)
+    };
     let options = context_options(
         root,
         query,
         &request.scope,
-        request.limits.hits_per_action,
+        hit_limit,
         &request.routes,
         request.refresh,
         allow_remote,
@@ -717,6 +989,16 @@ async fn search_and_acquire(
             .collect()
     };
     state.usage.candidates = state.usage.candidates.saturating_add(items.len());
+    let target_slots = entries
+        .iter()
+        .filter(|entry| entry.subject == subject && entry.role != NeedRole::Focal)
+        .filter_map(|entry| entry.target.as_deref())
+        .collect::<Vec<_>>();
+    let coordinated_code_targets = target_slots.iter().any(|target| {
+        let terms = retrieval_terms(target);
+        terms.contains("source") || terms.contains("check")
+    });
+    let mut focal_delivered = false;
     for item in items {
         if direct
             && entries
@@ -724,6 +1006,19 @@ async fn search_and_acquire(
                 .find(|entry| entry.subject == subject && entry.role == NeedRole::Focal)
                 .and_then(|entry| entry.anchor.as_deref())
                 .is_some_and(|anchor| !context_item_matches_anchor(&item, anchor))
+        {
+            continue;
+        }
+        if direct
+            && role == NeedRole::Focal
+            && focal_delivered
+            && !target_slots.is_empty()
+            && !direct_target_seed_relevant(
+                &target_slots,
+                &item.content,
+                context_item_symbol_type(&item),
+                coordinated_code_targets,
+            )
         {
             continue;
         }
@@ -743,6 +1038,7 @@ async fn search_and_acquire(
             });
             continue;
         };
+        let candidate_subject = subject;
         let key = evidence_key(&evidence_request);
         if state.seen_evidence.insert(key.clone()) {
             let reserved = protected.map_or(0, |value| value.evidence_requests);
@@ -765,21 +1061,33 @@ async fn search_and_acquire(
             }
             match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
                 Ok(evidence) if evidence.content == item.content => {
+                    let roles = roles_for_checked_evidence(
+                        entries,
+                        candidate_subject,
+                        role,
+                        &evidence.content,
+                        origin.as_ref(),
+                        &state.candidates,
+                    );
                     let roles =
-                        roles_for_checked_evidence(entries, subject, role, &evidence.content);
-                    let roles = roles_distinct_from_focal(subject, &evidence, roles, state);
+                        roles_distinct_from_focal(candidate_subject, &evidence, roles, state);
                     if roles.is_empty() {
                         continue;
                     }
+                    let has_nonfocal_role = roles.iter().any(|role| *role != NeedRole::Focal);
                     let origins = adjusted_origins(origin.clone(), &roles);
-                    if !retain_candidate(
+                    let retained = retain_candidate(
                         request,
                         state,
                         Candidate {
-                            subject,
+                            subject: candidate_subject,
                             roles,
+                            symbol_type: context_item_symbol_type(&item),
+                            outline_member_count: context_item_outline_member_count(&item),
                             cues: expansion_cues(&evidence.relative_path, &evidence.content),
                             origins,
+                            origin_only: false,
+                            origin_parent: None,
                             evidence,
                             direct,
                             form: if offsets(&item.range) == offsets(&item.content_range) {
@@ -790,8 +1098,24 @@ async fn search_and_acquire(
                             order: state.next_order,
                             unit_range: Some(item.range.clone()),
                         },
-                    ) {
+                    );
+                    if !retained {
                         break;
+                    }
+                    if has_nonfocal_role && refresh_context_state(request, root, entries, state) {
+                        state.stop = Some(RetrievalStopReason::NoUsefulAction);
+                        break;
+                    }
+                    if direct
+                        && role == NeedRole::Focal
+                        && context::has_delivered_focal_subject(
+                            request, root, entries, state, subject,
+                        )
+                    {
+                        focal_delivered = true;
+                        if target_slots.is_empty() {
+                            break;
+                        }
                     }
                 }
                 Ok(_) => state.gaps.push(RetrievalGap {
@@ -816,20 +1140,32 @@ async fn search_and_acquire(
         }) {
             let evidence = existing.evidence.clone();
             let cues = existing.cues.clone();
-            let roles = roles_for_checked_evidence(entries, subject, role, &evidence.content);
-            let roles = roles_distinct_from_focal(subject, &evidence, roles, state);
+            let roles = roles_for_checked_evidence(
+                entries,
+                candidate_subject,
+                role,
+                &evidence.content,
+                origin.as_ref(),
+                &state.candidates,
+            );
+            let roles = roles_distinct_from_focal(candidate_subject, &evidence, roles, state);
             if roles.is_empty() {
                 continue;
             }
+            let has_nonfocal_role = roles.iter().any(|role| *role != NeedRole::Focal);
             let origins = adjusted_origins(origin.clone(), &roles);
-            if !retain_candidate(
+            let retained = retain_candidate(
                 request,
                 state,
                 Candidate {
-                    subject,
+                    subject: candidate_subject,
                     roles,
+                    symbol_type: existing.symbol_type,
+                    outline_member_count: existing.outline_member_count,
                     cues,
                     origins,
+                    origin_only: false,
+                    origin_parent: None,
                     evidence,
                     direct,
                     form: if offsets(&item.range) == offsets(&item.content_range) {
@@ -840,8 +1176,22 @@ async fn search_and_acquire(
                     order: state.next_order,
                     unit_range: Some(item.range.clone()),
                 },
-            ) {
+            );
+            if !retained {
                 break;
+            }
+            if has_nonfocal_role && refresh_context_state(request, root, entries, state) {
+                state.stop = Some(RetrievalStopReason::NoUsefulAction);
+                break;
+            }
+            if direct
+                && role == NeedRole::Focal
+                && context::has_delivered_focal_subject(request, root, entries, state, subject)
+            {
+                focal_delivered = true;
+                if target_slots.is_empty() {
+                    break;
+                }
             }
         }
     }
@@ -852,33 +1202,185 @@ fn roles_for_checked_evidence(
     entries: &[NeedEntry],
     subject: usize,
     proposed_role: NeedRole,
-    content: &str,
+    _content: &str,
+    _origin: Option<&CandidateOrigin>,
+    _candidates: &[Candidate],
 ) -> Vec<NeedRole> {
-    let normalized = content.to_ascii_lowercase();
-    let has_qualification_cue = ["if", "unless", "except", "when", "provided that"]
-        .iter()
-        .any(|cue| contains_phrase(&normalized, cue));
-    let requested_qualification = entries
-        .iter()
-        .any(|entry| entry.subject == subject && entry.role == NeedRole::Qualification);
-    let primary = if proposed_role == NeedRole::Qualification && !has_qualification_cue {
+    let primary = if proposed_role == NeedRole::Qualification {
         NeedRole::RelatedSupport
     } else {
         proposed_role
     };
     let mut roles = vec![primary];
-    if requested_qualification && has_qualification_cue && !roles.contains(&NeedRole::Qualification)
-    {
-        roles.push(NeedRole::Qualification);
-    }
+    let alternative_subjects = entries
+        .iter()
+        .filter(|entry| entry.role == NeedRole::Alternative)
+        .map(|entry| entry.subject)
+        .collect::<HashSet<_>>();
     if proposed_role == NeedRole::Focal
-        && entries
-            .iter()
-            .any(|entry| entry.subject == subject && entry.role == NeedRole::Alternative)
+        && alternative_subjects.len() >= 2
+        && alternative_subjects.contains(&subject)
     {
         roles.push(NeedRole::Alternative);
     }
     roles
+}
+
+pub(in crate::pipelines::retrieval) fn qualification_cue_is_local_to_entry(
+    content: &str,
+    entry: &NeedEntry,
+) -> bool {
+    let lines = qualification_text_lines(content);
+    let Some((purpose_terms, object_terms)) = entry
+        .target
+        .as_deref()
+        .and_then(acquisition::target_aspects)
+    else {
+        let terms = entry
+            .target
+            .as_deref()
+            .or(entry.anchor.as_deref())
+            .map_or_else(HashSet::new, retrieval_terms);
+        return lines.iter().any(|line| {
+            ["if", "unless", "except", "when", "provided that"]
+                .iter()
+                .any(|cue| contains_phrase(&line.to_ascii_lowercase(), cue))
+                && !terms.is_disjoint(&retrieval_terms(line))
+        });
+    };
+
+    lines.iter().enumerate().any(|(index, line)| {
+        if !["if", "unless", "except", "when", "provided that"]
+            .iter()
+            .any(|cue| contains_phrase(&line.to_ascii_lowercase(), cue))
+        {
+            return false;
+        }
+        let line_terms = retrieval_terms(line);
+        if object_terms.is_disjoint(&line_terms) {
+            return false;
+        }
+        let start = index.saturating_sub(1);
+        let end = index.saturating_add(2).min(lines.len());
+        let nearby_terms = retrieval_terms(&lines[start..end].join(" "));
+        !purpose_terms.is_disjoint(&nearby_terms) && !object_terms.is_disjoint(&nearby_terms)
+    })
+}
+
+fn qualification_text_lines(content: &str) -> Vec<String> {
+    let mut block_comment = false;
+    let mut html_comment = false;
+    let mut raw_string_close = None::<String>;
+    content
+        .lines()
+        .map(|line| {
+            if line.trim_start().starts_with('#') {
+                return String::new();
+            }
+            let chars = line.chars().collect::<Vec<_>>();
+            let mut visible = String::new();
+            let mut index = 0;
+            while index < chars.len() {
+                if let Some(close) = raw_string_close.as_ref() {
+                    if let Some(close_index) = find_char_sequence(&chars, index, close) {
+                        index = close_index + close.chars().count();
+                        raw_string_close = None;
+                    } else {
+                        break;
+                    }
+                    continue;
+                }
+                if block_comment {
+                    if chars.get(index..index + 2) == Some(&['*', '/']) {
+                        block_comment = false;
+                        index += 2;
+                    } else {
+                        index += 1;
+                    }
+                    continue;
+                }
+                if html_comment {
+                    if chars.get(index..index + 3) == Some(&['-', '-', '>']) {
+                        html_comment = false;
+                        index += 3;
+                    } else {
+                        index += 1;
+                    }
+                    continue;
+                }
+                if chars.get(index..index + 2) == Some(&['/', '/']) {
+                    break;
+                }
+                if chars.get(index..index + 2) == Some(&['/', '*']) {
+                    block_comment = true;
+                    index += 2;
+                    continue;
+                }
+                if chars.get(index..index + 4) == Some(&['<', '!', '-', '-']) {
+                    html_comment = true;
+                    index += 4;
+                    continue;
+                }
+                if let Some((after_open, close)) = raw_string_open(&chars, index) {
+                    raw_string_close = Some(close);
+                    index = after_open;
+                    continue;
+                }
+                if chars[index] == '#' {
+                    break;
+                }
+                let quote = chars[index];
+                let quoted = quote == '"'
+                    || quote == '`'
+                    || (quote == '\'' && chars[index + 1..].contains(&'\''));
+                if quoted {
+                    index += 1;
+                    while index < chars.len() {
+                        if chars[index] == '\\' {
+                            index = (index + 2).min(chars.len());
+                        } else if chars[index] == quote {
+                            index += 1;
+                            break;
+                        } else {
+                            index += 1;
+                        }
+                    }
+                    continue;
+                }
+                visible.push(chars[index]);
+                index += 1;
+            }
+            visible
+        })
+        .collect()
+}
+
+fn raw_string_open(chars: &[char], index: usize) -> Option<(usize, String)> {
+    let raw_index = if chars.get(index) == Some(&'r') {
+        index
+    } else if chars.get(index..index + 2) == Some(&['b', 'r']) {
+        index + 1
+    } else {
+        return None;
+    };
+    let mut quote_index = raw_index + 1;
+    while chars.get(quote_index) == Some(&'#') {
+        quote_index += 1;
+    }
+    if chars.get(quote_index) != Some(&'"') {
+        return None;
+    }
+    let hashes = "#".repeat(quote_index - raw_index - 1);
+    Some((quote_index + 1, format!("\"{hashes}")))
+}
+
+fn find_char_sequence(chars: &[char], start: usize, needle: &str) -> Option<usize> {
+    let needle = needle.chars().collect::<Vec<_>>();
+    chars
+        .get(start..)?
+        .windows(needle.len())
+        .position(|window| window == needle)
+        .map(|offset| start + offset)
 }
 
 fn adjusted_origins(origin: Option<CandidateOrigin>, roles: &[NeedRole]) -> Vec<CandidateOrigin> {
@@ -1067,6 +1569,42 @@ fn context_item_request(root: &Path, item: &ContextItem) -> Option<EvidenceReque
         end_byte,
         expected_start_line,
         expected_end_line,
+    })
+}
+
+fn context_item_symbol_type(item: &ContextItem) -> Option<crate::domain::SymbolType> {
+    item.metadata.as_ref().and_then(|metadata| match metadata {
+        crate::domain::EntityMetadata::Code(code) => code.symbol_type,
+        crate::domain::EntityMetadata::Markdown(_) => None,
+    })
+}
+
+fn context_item_outline_member_count(item: &ContextItem) -> usize {
+    item.outline.as_ref().map_or(0, |outline| {
+        outline
+            .lines()
+            .filter(|line| line.trim_start().starts_with("- function "))
+            .count()
+    })
+}
+
+fn cue_line_key(candidate: &Candidate, cue: &str) -> Option<CandidateKey> {
+    let parent_key = candidate.key()?;
+    let occurrence = candidate.evidence.content.find(cue)?;
+    let line_start = candidate.evidence.content[..occurrence]
+        .rfind('\n')
+        .map_or(0, |newline| newline + 1);
+    let line_end = candidate.evidence.content[occurrence..]
+        .find('\n')
+        .map_or(candidate.evidence.content.len(), |newline| {
+            occurrence + newline
+        });
+    Some(CandidateKey {
+        subject: parent_key.subject,
+        relative_path: parent_key.relative_path,
+        source_sha256: parent_key.source_sha256,
+        start_byte: parent_key.start_byte.saturating_add(line_start),
+        end_byte: parent_key.start_byte.saturating_add(line_end),
     })
 }
 
@@ -1273,6 +1811,10 @@ fn add_candidate(state: &mut RequestState, candidate: Candidate) {
                 existing.origins.push(origin);
             }
         }
+        existing.outline_member_count = existing
+            .outline_member_count
+            .max(candidate.outline_member_count);
+        existing.symbol_type = existing.symbol_type.or(candidate.symbol_type);
         existing.direct |= candidate.direct;
         if existing.unit_range.is_none() {
             existing.unit_range = candidate.unit_range;
@@ -1359,6 +1901,14 @@ fn identifier_cues(text: &str) -> Vec<String> {
         let qualified = cue != word;
         let suffix = text[cue_end..].trim_start();
         let call_shaped = suffix.starts_with('(');
+        if qualified
+            && STOP.iter().any(|stop| leaf.eq_ignore_ascii_case(stop))
+            && word.chars().next().is_some_and(char::is_uppercase)
+        {
+            cues.push((!call_shaped, false, start, word.to_owned()));
+            cursor = cue_end;
+            continue;
+        }
         if cue.len() < 3
             || cue.len() > MAX_DERIVED_CUE_BYTES
             || STOP.iter().any(|stop| leaf.eq_ignore_ascii_case(stop))
@@ -1374,9 +1924,25 @@ fn identifier_cues(text: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     cues.into_iter()
         .filter(|(_, _, _, word)| seen.insert(word.clone()))
-        .take(4)
+        .take(12)
         .map(|(_, _, _, word)| word)
         .collect()
+}
+
+pub(super) fn source_cue_call_shaped(content: &str, identifier: &str) -> bool {
+    content.match_indices(identifier).any(|(start, matched)| {
+        let tail = content[start + matched.len()..].trim_start();
+        if tail.starts_with('(') {
+            return true;
+        }
+        let Some(qualified_tail) = tail.strip_prefix("::") else {
+            return false;
+        };
+        let method_end = qualified_tail
+            .find(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+            .unwrap_or(qualified_tail.len());
+        method_end > 0 && qualified_tail[method_end..].trim_start().starts_with('(')
+    })
 }
 
 fn expansion_cues(path: &Path, content: &str) -> Vec<String> {
@@ -1392,16 +1958,22 @@ fn expansion_cues(path: &Path, content: &str) -> Vec<String> {
         ) => identifier_cues(content)
             .into_iter()
             .filter(|identifier| {
-                content.match_indices(identifier).any(|(start, matched)| {
-                    content[start + matched.len()..]
-                        .trim_start()
-                        .starts_with('(')
-                })
+                source_cue_call_shaped(content, identifier) || is_type_cue(identifier)
             })
             .collect(),
         Some("md" | "mdx" | "markdown") => markdown_reference_cues(content),
         _ => Vec::new(),
     }
+}
+
+fn is_type_cue(identifier: &str) -> bool {
+    let leaf = identifier.rsplit("::").next().unwrap_or(identifier);
+    let mut characters = leaf.chars();
+    characters
+        .next()
+        .is_some_and(|character| character.is_ascii_uppercase())
+        && characters.any(|character| character.is_ascii_lowercase())
+        && !leaf.contains('_')
 }
 
 fn markdown_reference_cues(text: &str) -> Vec<String> {
@@ -1525,6 +2097,7 @@ async fn inspect_reference(
     state: &mut RequestState,
 ) -> crate::EngineResult<()> {
     check_cancelled(request)?;
+    state.usage.actions = 1;
     let exact = match reader
         .read_with_cancellation(&reference_request(root, reference), request.signal.as_ref())?
     {
@@ -1539,7 +2112,6 @@ async fn inspect_reference(
             return Ok(());
         }
     };
-    state.usage.actions = 1;
     let exact_key = offsets(&exact.range).map(|(start_byte, end_byte)| CandidateKey {
         subject: 0,
         relative_path: exact.relative_path.clone(),
@@ -1553,8 +2125,12 @@ async fn inspect_reference(
         Candidate {
             subject: 0,
             roles: vec![NeedRole::Focal],
+            symbol_type: None,
+            outline_member_count: 0,
             cues: expansion_cues(&exact.relative_path, &exact.content),
             origins: Vec::new(),
+            origin_only: false,
+            origin_parent: None,
             evidence: exact.clone(),
             direct: true,
             form: RetrievalForm::Compact,
@@ -1566,6 +2142,15 @@ async fn inspect_reference(
     }
     if extent == RetrievalExtent::Exact {
         state.stop = Some(RetrievalStopReason::NoUsefulAction);
+        return Ok(());
+    }
+    if state.usage.actions >= request.limits.actions {
+        state.stop = Some(RetrievalStopReason::ActionLimit);
+        state.gaps.push(RetrievalGap {
+            subject: None,
+            reason: RetrievalGapReason::ResourceLimit,
+            detail: "action allowance is exhausted before requested reference expansion".into(),
+        });
         return Ok(());
     }
     let query = exact.content.chars().take(128).collect::<String>();
@@ -1633,16 +2218,22 @@ async fn inspect_reference(
                     Candidate {
                         subject: 0,
                         roles: vec![NeedRole::RelatedSupport],
+                        symbol_type: context_item_symbol_type(&item),
+                        outline_member_count: context_item_outline_member_count(&item),
                         cues: expansion_cues(&evidence.relative_path, &evidence.content),
                         origins: exact_key
                             .clone()
                             .map(|key| CandidateOrigin {
                                 key,
+                                parent_key: None,
+                                cue: None,
                                 role: NeedRole::RelatedSupport,
                                 authority: RetrievalLinkAuthority::SameRevisionContext,
                             })
                             .into_iter()
                             .collect(),
+                        origin_only: false,
+                        origin_parent: None,
                         evidence,
                         direct: false,
                         form: RetrievalForm::Expanded,
@@ -1715,6 +2306,26 @@ async fn verify_references(
     let mut refreshed_paths = HashSet::new();
     for (index, reference) in references.iter().enumerate() {
         check_cancelled(request)?;
+        if state.usage.actions >= request.limits.actions {
+            state.stop = Some(RetrievalStopReason::ActionLimit);
+            state.gaps.push(RetrievalGap {
+                subject: None,
+                reason: RetrievalGapReason::ResourceLimit,
+                detail: "action allowance is exhausted; remaining references were not checked"
+                    .into(),
+            });
+            state
+                .verifications
+                .extend(references[index..].iter().cloned().map(|reference| {
+                    RetrievalVerification {
+                        reference,
+                        status: RetrievalVerificationStatus::Unavailable,
+                        failure: Some(RetrievalGapReason::ResourceLimit),
+                    }
+                }));
+            break;
+        }
+        state.usage.actions = state.usage.actions.saturating_add(1);
         let checked = checked_reference(service, request, root, reference, &mut state.usage).await;
         let verification = match checked {
             Err(error) => map_reference_check_error(reference, error)?,
@@ -1770,7 +2381,6 @@ async fn verify_references(
         }
         state.verifications.push(verification);
     }
-    state.usage.actions = references.len();
     state.usage.evidence = reader.usage();
     let all_verified = state
         .verifications
@@ -1785,7 +2395,7 @@ async fn verify_references(
         } else {
             RetrievalStatus::Partial
         },
-        stop: RetrievalStopReason::NoUsefulAction,
+        stop: state.stop.unwrap_or(RetrievalStopReason::NoUsefulAction),
         observations: Vec::new(),
         groups: Vec::<RetrievalGroup>::new(),
         links: Vec::new(),
