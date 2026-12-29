@@ -1,0 +1,167 @@
+{
+  "cases": {
+    "markdown_release_artifacts": {
+      "canonical_sha256": "cca4ee1df93c324d8f331c06f0bea34ebc591c8d583f0bdbb4460a881d20553b",
+      "off_refresh_count": [
+        1,
+        1,
+        1
+      ],
+      "off_refresh_us": [
+        762,
+        773,
+        755
+      ],
+      "off_wall_us": [
+        15098,
+        13675,
+        15629
+      ],
+      "on_cache_hits": [
+        0,
+        0,
+        0
+      ],
+      "on_refresh_count": [
+        1,
+        1,
+        1
+      ],
+      "on_refresh_us": [
+        719,
+        719,
+        706
+      ],
+      "on_wall_us": [
+        12007,
+        13131,
+        12351
+      ],
+      "stable_work_and_visible_fields_equal": true,
+      "usage": {
+        "actions": 1,
+        "cached_source_reuses": 0,
+        "evidence_requests": 1,
+        "intermediate_bytes": 6955,
+        "output_bytes": 8110,
+        "queries": 1,
+        "retained_bytes": 6955,
+        "source_bytes_read": 21472,
+        "unique_sources": 1
+      },
+      "witnesses": [
+        {
+          "delivered": false,
+          "markers": [
+            "workflow_dispatch",
+            "cuda=true,publish=false"
+          ],
+          "path": "CONTRIBUTING.md"
+        },
+        {
+          "delivered": true,
+          "markers": [
+            "download the exact native npm artifacts",
+            "without recompiling native code or repacking"
+          ],
+          "path": "CONTRIBUTING.md"
+        },
+        {
+          "delivered": true,
+          "markers": [
+            "verify tarball SHA256",
+            "fresh prefix"
+          ],
+          "path": "CONTRIBUTING.md"
+        },
+        {
+          "delivered": true,
+          "markers": [
+            "CUDAExecutionProvider",
+            "positive layer offload"
+          ],
+          "path": "CONTRIBUTING.md"
+        }
+      ]
+    },
+    "rust_resident_lifecycle": {
+      "canonical_sha256": "bab6bfce3308fa4f3a430002db0114e1aaecee08ab35dc683d55682ffcef536f",
+      "off_refresh_count": [
+        31,
+        31,
+        31
+      ],
+      "off_refresh_us": [
+        38146,
+        37973,
+        38909
+      ],
+      "off_wall_us": [
+        149719,
+        149094,
+        155013
+      ],
+      "on_cache_hits": [
+        9,
+        9,
+        9
+      ],
+      "on_refresh_count": [
+        22,
+        22,
+        22
+      ],
+      "on_refresh_us": [
+        25684,
+        25955,
+        25884
+      ],
+      "on_wall_us": [
+        128033,
+        130796,
+        132119
+      ],
+      "stable_work_and_visible_fields_equal": true,
+      "usage": {
+        "actions": 11,
+        "cached_source_reuses": 11,
+        "evidence_requests": 13,
+        "intermediate_bytes": 19215,
+        "output_bytes": 14897,
+        "queries": 11,
+        "retained_bytes": 7094,
+        "source_bytes_read": 22200,
+        "unique_sources": 2
+      },
+      "witnesses": [
+        {
+          "delivered": false,
+          "markers": [
+            "debt_marker_is_quiet",
+            "MAINTENANCE_QUIET"
+          ],
+          "path": "crates/zg-daemon/src/workspace_runtime/lifecycle.rs"
+        },
+        {
+          "delivered": true,
+          "markers": [
+            "state.active != 0",
+            "idle_ttl",
+            "has_active_root"
+          ],
+          "path": "crates/zg-daemon/src/workspace_runtime/lifecycle.rs"
+        },
+        {
+          "delivered": true,
+          "markers": [
+            "running_and_queued_jobs_survive_idle_expiry_then_retire_without_another_ttl"
+          ],
+          "path": "crates/zg-daemon/src/workspace_runtime/tests/lifecycle.rs"
+        }
+      ]
+    }
+  },
+  "same_binary": true,
+  "snapshot_revision": "1cf061cf",
+  "source_snapshot_sha256": "b2f50bb6a232a0823cb31a340f576fcee99b1acdab36cd8738f925870d3d45f7"
+}

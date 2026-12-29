@@ -1,0 +1,53 @@
+{
+  "cache_enabled": false,
+  "cases": [
+    {
+      "adaptive_samples": [
+        {
+          "context_refresh_count": 31,
+          "context_refresh_micros": 32743,
+          "queries": 11,
+          "wall_micros": 133462
+        },
+        {
+          "context_refresh_count": 31,
+          "context_refresh_micros": 31955,
+          "queries": 11,
+          "wall_micros": 131600
+        },
+        {
+          "context_refresh_count": 31,
+          "context_refresh_micros": 32075,
+          "queries": 11,
+          "wall_micros": 127698
+        }
+      ],
+      "id": "rust_resident_lifecycle"
+    },
+    {
+      "adaptive_samples": [
+        {
+          "context_refresh_count": 1,
+          "context_refresh_micros": 583,
+          "queries": 1,
+          "wall_micros": 14239
+        },
+        {
+          "context_refresh_count": 1,
+          "context_refresh_micros": 566,
+          "queries": 1,
+          "wall_micros": 10612
+        },
+        {
+          "context_refresh_count": 1,
+          "context_refresh_micros": 553,
+          "queries": 1,
+          "wall_micros": 10413
+        }
+      ],
+      "id": "markdown_release_artifacts"
+    }
+  ],
+  "snapshot_revision": "1cf061cf",
+  "source_snapshot_sha256": "b2f50bb6a232a0823cb31a340f576fcee99b1acdab36cd8738f925870d3d45f7"
+}

@@ -204,6 +204,74 @@ fn need(text: &str) -> RetrievalNeed {
 }
 
 #[test]
+fn context_state_refresh_cache_reuses_unchanged_candidate_state() {
+    use crate::api::context::result::ContentRange;
+
+    let workspace = tempfile::tempdir().expect("temporary workspace");
+    let root = workspace.path();
+    let mut request = request(
+        root,
+        RetrievalAction::Discover {
+            need: need("When does this operation stop?"),
+        },
+    );
+    request.routes = vec![crate::api::context::options::ContextRouteMode::Fts];
+    let entries = super::interpret_need(&need("When does this operation stop?"));
+    let mut state = super::RequestState {
+        profile_stage_timing: true,
+        ..super::RequestState::default()
+    };
+
+    assert!(!super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+    assert!(!super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+    assert_eq!(state.context_refresh_count, 1);
+    assert_eq!(state.context_refresh_cache_hits, 1);
+
+    let content = "fn operation() {}";
+    super::add_candidate(
+        &mut state,
+        super::Candidate {
+            subject: 0,
+            roles: vec![NeedRole::Focal],
+            symbol_type: None,
+            outline_member_count: 0,
+            evidence: crate::api::evidence::EvidenceItem {
+                project: root.to_string_lossy().into_owned(),
+                relative_path: "src/operation.rs".into(),
+                source_sha256: "a".repeat(64),
+                range: ContentRange::Text {
+                    start_line: 1,
+                    end_line: 1,
+                    start_byte_offset: 0,
+                    end_byte_offset: content.len(),
+                    start_byte_column: 0,
+                    end_byte_column: content.len(),
+                },
+                content: content.into(),
+            },
+            direct: true,
+            form: crate::api::retrieval::RetrievalForm::Expanded,
+            order: 0,
+            unit_range: None,
+            cues: Vec::new(),
+            origins: Vec::new(),
+            origin_only: false,
+            origin_parent: None,
+        },
+    );
+
+    assert!(!super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+    assert_eq!(state.context_refresh_count, 2);
+    assert_eq!(state.context_refresh_cache_hits, 1);
+}
+
+#[test]
 fn source_derived_queries_do_not_inherit_remote_authorization() {
     let request = request(
         Path::new("/workspace"),
@@ -2102,6 +2170,7 @@ fn local_condition_does_not_stop_before_a_pending_enclosing_unit_read() {
     state
         .seen_evidence
         .insert(super::evidence_key(enclosing_read));
+    super::invalidate_context_state(&mut state);
     assert!(super::refresh_context_state(
         &request, root, &entries, &mut state
     ));
@@ -4076,9 +4145,14 @@ async fn independent_rust_markdown_release_cost_profile() {
                     "engine_elapsed_micros": engine_elapsed_micros,
                     "engine_other_micros": engine_elapsed_micros
                         .saturating_sub(dispatch_elapsed)
-                        .saturating_sub(timing.context_build_micros),
+                        .saturating_sub(timing.context_build_micros)
+                        .saturating_sub(timing.context_refresh_micros),
                     "context_build_micros": timing.context_build_micros,
                     "context_selector_micros": timing.selector_micros,
+                    "context_refresh_count": timing.context_refresh_count,
+                    "context_refresh_cache_hits": timing.context_refresh_cache_hits,
+                    "context_refresh_micros": timing.context_refresh_micros,
+                    "context_state_cache_disabled": timing.context_state_cache_disabled,
                     "evidence_requests_outside_queries": adaptive.usage.evidence.requests.saturating_sub(evidence_requests),
                     "dispatches": dispatches,
                 })
@@ -4100,6 +4174,7 @@ async fn independent_rust_markdown_release_cost_profile() {
                 "distractor_delivered": distractor_delivered,
                 "passage_count": adaptive.passages.len(),
                 "rendered_bytes": rendered.len(),
+                "rendered_sha256": hex::encode(Sha256::digest(rendered.as_bytes())),
                 "usage": {
                     "actions": adaptive.usage.actions,
                     "queries": adaptive.usage.queries,

@@ -98,6 +98,16 @@ struct RequestState {
     // Checked descendants may drive follow-up acquisition without delivery credit.
     acquisition_leads: HashSet<CandidateKey>,
     reserved_intermediate_bytes: usize,
+    // Reused only while entries, candidates, and the seen-work ledgers are unchanged.
+    context_state_cache: Option<(Vec<NeedEntry>, bool)>,
+    #[cfg(test)]
+    context_refresh_count: usize,
+    #[cfg(test)]
+    context_refresh_cache_hits: usize,
+    #[cfg(test)]
+    context_refresh_micros: u128,
+    #[cfg(test)]
+    context_state_cache_disabled: bool,
     stop: Option<RetrievalStopReason>,
     verifications: Vec<RetrievalVerification>,
     #[cfg(test)]
@@ -143,12 +153,37 @@ fn check_cancelled(request: &RetrievalRequest) -> crate::EngineResult<()> {
     Ok(())
 }
 
+// Candidate, seen-query, and seen-evidence mutation paths all call this helper.
+fn invalidate_context_state(state: &mut RequestState) {
+    state.context_state_cache = None;
+}
+
 fn refresh_context_state(
     request: &RetrievalRequest,
     root: &Path,
     entries: &[NeedEntry],
     state: &mut RequestState,
 ) -> bool {
+    #[cfg(test)]
+    let cache_enabled = !state.context_state_cache_disabled;
+    #[cfg(not(test))]
+    let cache_enabled = true;
+    if cache_enabled
+        && let Some((cached_entries, should_stop)) = state.context_state_cache.as_ref()
+        && cached_entries == entries
+    {
+        #[cfg(test)]
+        {
+            state.context_refresh_cache_hits = state.context_refresh_cache_hits.saturating_add(1);
+        }
+        return *should_stop;
+    }
+    #[cfg(test)]
+    let refresh_started = state.profile_stage_timing.then(std::time::Instant::now);
+    #[cfg(test)]
+    if state.profile_stage_timing {
+        state.context_refresh_count = state.context_refresh_count.saturating_add(1);
+    }
     let context_state = context::acquisition_context_state(request, root, entries, state);
     state.closed_entries = context_state.closed_entries;
     state.acquisition_leads = context_state.acquisition_leads;
@@ -158,7 +193,15 @@ fn refresh_context_state(
         && entries.iter().enumerate().all(|(index, entry)| {
             entry.role == NeedRole::Focal || state.closed_entries.contains(&index)
         });
-    all_requested_entries_closed && !has_pending_structural_read(state)
+    let should_stop = all_requested_entries_closed && !has_pending_structural_read(state);
+    state.context_state_cache = Some((entries.to_vec(), should_stop));
+    #[cfg(test)]
+    if let Some(started) = refresh_started {
+        state.context_refresh_micros = state
+            .context_refresh_micros
+            .saturating_add(started.elapsed().as_micros());
+    }
+    should_stop
 }
 
 fn has_pending_structural_read(state: &RequestState) -> bool {
@@ -373,6 +416,8 @@ async fn run_discovery(
     #[cfg(test)]
     {
         state.profile_stage_timing = std::env::var_os("ZG_RAG_PROFILE_STAGES").is_some();
+        state.context_state_cache_disabled =
+            std::env::var_os("ZG_RAG_DISABLE_CONTEXT_STATE_CACHE").is_some();
     }
     let focal_entries = entries
         .iter()
@@ -387,6 +432,7 @@ async fn run_discovery(
         }
         let query = query_for(need, entry.anchor.as_deref().or(entry.target.as_deref()));
         if state.seen_queries.insert(query.clone()) {
+            invalidate_context_state(state);
             *state.subject_turns.entry(entry.subject).or_default() += 1;
             for (served_entry, need_entry) in entries.iter().enumerate() {
                 if need_entry.subject == entry.subject {
@@ -484,7 +530,9 @@ async fn run_discovery(
             AcquisitionWork::Read(evidence_request) => {
                 state.usage.actions = state.usage.actions.saturating_add(1);
                 let key = evidence_key(&evidence_request);
-                state.seen_evidence.insert(key);
+                if state.seen_evidence.insert(key) {
+                    invalidate_context_state(state);
+                }
                 match reader.read_with_cancellation(&evidence_request, request.signal.as_ref())? {
                     Ok(evidence) => {
                         let roles = roles_for_checked_evidence(
@@ -537,7 +585,9 @@ async fn run_discovery(
                 }
             }
             AcquisitionWork::Search { query } => {
-                state.seen_queries.insert(query.clone());
+                if state.seen_queries.insert(query.clone()) {
+                    invalidate_context_state(state);
+                }
                 state.reserved_intermediate_bytes = choice
                     .protected_direct
                     .map_or(0, |reservation| reservation.intermediate_bytes);
@@ -1244,6 +1294,7 @@ async fn search_and_acquire(
             }
         }
         if state.seen_evidence.insert(key.clone()) {
+            invalidate_context_state(state);
             let reserved = protected.map_or(0, |value| value.evidence_requests);
             if reader.usage().requests >= request.limits.evidence_requests.saturating_sub(reserved)
             {
@@ -2068,6 +2119,7 @@ fn retain_candidate(
 }
 
 fn add_candidate(state: &mut RequestState, candidate: Candidate) {
+    invalidate_context_state(state);
     let range = offsets(&candidate.evidence.range);
     if let Some(existing) = state.candidates.iter_mut().find(|existing| {
         existing.subject == candidate.subject

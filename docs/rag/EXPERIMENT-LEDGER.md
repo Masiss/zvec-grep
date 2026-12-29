@@ -144,3 +144,9 @@ because the decision was never filed. Read the path before relying on or re-runn
    case, and the old ladder had no cell for it — it would have been filed as "inconclusive" or "negative".
    Record it as its own class with the criterion that failed, then decide by an explicitly labelled transfer
    check, never by re-reading the same cohort.
+
+## M2 engineering diagnostics (2026-12-30)
+
+| id | date | hypothesis | change (opt-in flag / commit) | prereg | receipt | verdict |
+|---|---|---|---|---|---|---|
+| M2-context-refresh-reuse | 12-30 | repeated context-state refreshes on an unchanged candidate state are avoidable | request-local cache invalidated by candidate/query/evidence deltas; cfg(test) timing and cache-off parity control | docs/rag/receipts/m2-context-refresh-20261230/PREREG.md + dated errata | docs/rag/receipts/m2-context-refresh-20261230/RECEIPT.md | KEPT: removed 9 repeated refreshes (31→22) in the Rust lifecycle task; same-binary payload hashes/work fields match; refresh-stage p50 38.146→25.884 ms. M2 qualification remains open. |

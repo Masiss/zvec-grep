@@ -86,6 +86,14 @@ fn build_result_with_selector(
             .collect::<Vec<_>>()
     });
     #[cfg(test)]
+    let context_refresh_count = state.context_refresh_count;
+    #[cfg(test)]
+    let context_refresh_cache_hits = state.context_refresh_cache_hits;
+    #[cfg(test)]
+    let context_refresh_micros = state.context_refresh_micros;
+    #[cfg(test)]
+    let context_state_cache_disabled = state.context_state_cache_disabled;
+    #[cfg(test)]
     let capture_candidate_pool = std::env::var_os("ZG_RAG_CAPTURE_CANDIDATES").is_some();
     #[cfg(test)]
     let query_dispatches = capture_candidate_pool.then(|| state.query_dispatches.clone());
@@ -375,6 +383,10 @@ fn build_result_with_selector(
             dispatches,
             context_build_micros: started.elapsed().as_micros(),
             selector_micros: selector_elapsed_micros,
+            context_refresh_count,
+            context_refresh_cache_hits,
+            context_refresh_micros,
+            context_state_cache_disabled,
         });
     }
     BuiltResult {
@@ -1221,6 +1233,10 @@ pub(super) struct ContextStageTiming {
     pub(super) dispatches: Vec<DispatchStageTiming>,
     pub(super) context_build_micros: u128,
     pub(super) selector_micros: u128,
+    pub(super) context_refresh_count: usize,
+    pub(super) context_refresh_cache_hits: usize,
+    pub(super) context_refresh_micros: u128,
+    pub(super) context_state_cache_disabled: bool,
 }
 
 #[cfg(test)]
@@ -3052,8 +3068,9 @@ mod tests {
                 )
         }));
 
-        state.candidates.push(descendant.clone());
+        super::super::add_candidate(&mut state, descendant.clone());
         state.seen_queries.insert("NextPolicy".into());
+        super::super::invalidate_context_state(&mut state);
         assert!(!super::super::refresh_context_state(
             &request,
             std::path::Path::new("/workspace"),
