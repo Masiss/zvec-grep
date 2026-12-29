@@ -1336,7 +1336,8 @@ fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
     assert_eq!(next[0].entry, Some(2));
     assert!(matches!(
         &next[0].work,
-        super::AcquisitionWork::Search { query } if query == "AuditWrite"
+        super::AcquisitionWork::Search { query }
+            if query == "AuditWrite"
     ));
     assert_eq!(next[0].role, NeedRole::RelatedSupport);
     assert_eq!(next[0].served_entries, vec![2]);
@@ -1345,7 +1346,7 @@ fn source_cues_take_turns_across_need_entries_and_keep_entry_roles() {
 }
 
 #[test]
-fn an_unmatched_direct_cue_stays_exploratory_instead_of_serving_an_open_target() {
+fn an_unmatched_direct_cue_does_not_search_for_an_unrelated_open_target() {
     use crate::api::context::result::ContentRange;
 
     let need = RetrievalNeed {
@@ -1404,14 +1405,208 @@ fn an_unmatched_direct_cue_stays_exploratory_instead_of_serving_an_open_target()
 
     let proposals = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
 
+    assert!(
+        proposals.is_empty(),
+        "unmatched cue proposals: {proposals:?}"
+    );
+}
+
+#[test]
+fn opaque_cue_is_attributed_to_the_matching_anchor_entry() {
+    use crate::api::context::result::ContentRange;
+
+    let need = RetrievalNeed {
+        original: "Why did this transaction get rejected?".into(),
+        anchors: vec!["process_transaction".into()],
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: Some("process_transaction".into()),
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: Some("process_transaction".into()),
+            priority: 60,
+            target: None,
+            target_origin: None,
+        },
+    ];
+    let content = "fn process_transaction() { if Policy42() { reject(); } }";
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: Some(crate::domain::SymbolType::Function),
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/transaction.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: content.len(),
+                start_byte_column: 0,
+                end_byte_column: content.len(),
+            },
+            content: content.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 0,
+        unit_range: None,
+        cues: vec!["Policy42".into()],
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let state = super::RequestState::default();
+    let proposals = super::proposals_for(&need, &entries, &[candidate], &state.entry_turns, &state);
+
     assert!(matches!(
         proposals.as_slice(),
         [super::AcquisitionProposal {
-            entry: None,
+            entry: Some(1),
             served_entries,
             work: super::AcquisitionWork::Search { query },
+            cue_relevance: 0,
             ..
-        }] if served_entries.is_empty() && query == "OpaquePolicyStep"
+        }] if served_entries == &[1]
+            && query == "Policy42"
+    ));
+}
+
+#[test]
+fn checked_opaque_descendant_can_continue_a_live_entry() {
+    use crate::api::context::result::ContentRange;
+    use crate::api::retrieval::RetrievalLinkAuthority;
+
+    let need = RetrievalNeed {
+        original: "Why did this transaction get rejected?".into(),
+        anchors: vec!["process_transaction".into()],
+        emphasis: vec![NeedRole::RelatedSupport],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: Some("process_transaction".into()),
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: Some("process_transaction".into()),
+            priority: 60,
+            target: None,
+            target_origin: None,
+        },
+    ];
+    let direct_candidate = |path: &str, cue: &str, order| {
+        let content = format!("fn process_transaction() {{ {cue}(); }}");
+        super::Candidate {
+            subject: 0,
+            roles: vec![NeedRole::Focal],
+            symbol_type: Some(crate::domain::SymbolType::Function),
+            outline_member_count: 0,
+            evidence: crate::api::evidence::EvidenceItem {
+                project: "/workspace".into(),
+                relative_path: path.into(),
+                source_sha256: "a".repeat(64),
+                range: ContentRange::Text {
+                    start_line: 1,
+                    end_line: 1,
+                    start_byte_offset: 0,
+                    end_byte_offset: content.len(),
+                    start_byte_column: 0,
+                    end_byte_column: content.len(),
+                },
+                content,
+            },
+            direct: true,
+            form: crate::api::retrieval::RetrievalForm::Expanded,
+            order,
+            unit_range: None,
+            cues: vec![cue.into()],
+            origins: Vec::new(),
+            origin_only: false,
+            origin_parent: None,
+        }
+    };
+    let parent = direct_candidate("src/transaction.rs", "Policy42", 0);
+    let parent_key = parent.key().expect("direct candidate is addressable");
+    let mut multi_hop = super::RequestState::default();
+    multi_hop.candidates.push(parent);
+    multi_hop.seen_queries.insert("Policy42".into());
+    let descendant_content = "fn policy_step() { DecisiveGate(); }";
+    let descendant = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::RelatedSupport],
+        symbol_type: Some(crate::domain::SymbolType::Function),
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: "/workspace".into(),
+            relative_path: "src/policy.rs".into(),
+            source_sha256: "b".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: descendant_content.len(),
+                start_byte_column: 0,
+                end_byte_column: descendant_content.len(),
+            },
+            content: descendant_content.into(),
+        },
+        direct: false,
+        form: crate::api::retrieval::RetrievalForm::Expanded,
+        order: 1,
+        unit_range: None,
+        cues: vec!["DecisiveGate".into()],
+        origins: vec![super::CandidateOrigin {
+            key: parent_key.clone(),
+            parent_key: Some(parent_key.clone()),
+            cue: Some("Policy42".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        }],
+        origin_only: false,
+        origin_parent: None,
+    };
+    let descendant_key = descendant.key().expect("checked child is addressable");
+    multi_hop.candidates.push(descendant);
+    multi_hop.selected_frontier = Some(std::collections::HashSet::from([
+        parent_key.clone(),
+        descendant_key,
+    ]));
+    assert!(super::candidate_has_entry_lineage(
+        &multi_hop.candidates[1],
+        &entries[1],
+        &multi_hop.candidates,
+    ));
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        &multi_hop.candidates,
+        &multi_hop.entry_turns,
+        &multi_hop,
+    );
+    assert!(matches!(
+        proposals.as_slice(),
+        [super::AcquisitionProposal {
+            entry: Some(1),
+            work: super::AcquisitionWork::Search { query },
+            ..
+        }] if query == "DecisiveGate"
     ));
 }
 
@@ -1661,7 +1856,7 @@ fn later_direct_focal_candidates_still_offer_source_cues() {
         })
         .collect::<Vec<_>>();
 
-    assert_eq!(queries, ["is_empty", "reference_request"]);
+    assert_eq!(queries, ["reference_request"]);
 }
 
 #[test]

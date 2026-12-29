@@ -587,16 +587,30 @@ fn proposals_for(
             })
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
-        let eligible_entries = open_entries
+        let matching_entries = entries
             .iter()
-            .copied()
+            .enumerate()
+            .filter(|(_, entry)| {
+                entry.subject == candidate.subject && entry.role != NeedRole::Focal
+            })
+            .map(|(index, _)| index)
             .filter(|index| {
                 if direct_focal_seed {
                     context::candidate_matches_target(candidate, &entries[*index])
                 } else {
                     context::candidate_matches_entry(candidate, &entries[*index])
+                        || candidate_has_entry_lineage(
+                            candidate,
+                            &entries[*index],
+                            &state.candidates,
+                        )
                 }
             })
+            .collect::<Vec<_>>();
+        let eligible_entries = matching_entries
+            .iter()
+            .copied()
+            .filter(|index| !state.closed_entries.contains(index))
             .collect::<Vec<_>>();
         let eligible_search_entries = eligible_entries
             .iter()
@@ -605,20 +619,33 @@ fn proposals_for(
                 entries[*index].role != NeedRole::Qualification || entries[*index].target.is_some()
             })
             .collect::<Vec<_>>();
-        let has_requested_complement =
-            direct_focal_seed && !open_entries.is_empty() || !eligible_entries.is_empty();
-        let has_search_complement =
-            direct_focal_seed && !open_entries.is_empty() || !eligible_search_entries.is_empty();
-        let has_live_relevant_cue = !candidate.direct
-            && candidate.cues.iter().any(|cue| {
-                cue_relevance.get(cue).copied().unwrap_or_default() > 0
-                    && !state.seen_queries.contains(cue)
-            });
+        let reopenable_search_entries = matching_entries
+            .iter()
+            .copied()
+            .filter(|index| state.closed_entries.contains(index))
+            .filter(|index| {
+                entries[*index].role != NeedRole::Qualification || entries[*index].target.is_some()
+            })
+            .filter(|_| {
+                candidate
+                    .cues
+                    .iter()
+                    .any(|cue| cue_relevance.get(cue).copied().unwrap_or_default() > 0)
+            })
+            .collect::<Vec<_>>();
+        let mut cue_entries = if direct_focal_seed {
+            eligible_entries.clone()
+        } else {
+            eligible_search_entries.clone()
+        };
+        cue_entries.extend(reopenable_search_entries);
+        let has_requested_complement = !eligible_entries.is_empty();
+        let has_search_complement = !cue_entries.is_empty();
         let needs_structural_expansion = candidate
             .unit_range
             .as_ref()
             .is_some_and(|unit_range| offsets(unit_range) != offsets(&candidate.evidence.range));
-        if !has_requested_complement && !needs_structural_expansion && !has_live_relevant_cue {
+        if !has_requested_complement && !needs_structural_expansion && !has_search_complement {
             continue;
         }
         if !skip_duplicate_focal_unit
@@ -662,7 +689,7 @@ fn proposals_for(
                 }
             }
         }
-        if has_specific_direct_child || (!has_search_complement && !has_live_relevant_cue) {
+        if has_specific_direct_child || !has_search_complement {
             continue;
         }
         let mut candidate_cues = candidate.cues.iter().enumerate().collect::<Vec<_>>();
@@ -684,46 +711,67 @@ fn proposals_for(
                 })
                 .then_with(|| left_order.cmp(right_order))
         });
-        let eligible_cues = candidate_cues
-            .into_iter()
-            .filter_map(|(_, identifier)| {
-                let relevance = cue_relevance.get(identifier).copied().unwrap_or_default();
-                let normalized = identifier.to_ascii_lowercase();
-                ((has_search_complement || relevance > 0)
-                    && (!skip_duplicate_focal_unit || relevance > 0)
-                    && !need.anchors.iter().any(|anchor| anchor == identifier)
-                    && !contains_phrase(&original, &normalized)
-                    && !state.seen_queries.contains(identifier)
-                    && !proposed_queries.contains(identifier))
-                .then_some((identifier, relevance))
-            })
-            .take(2)
-            .collect::<Vec<_>>();
-        for (identifier, cue_relevance) in eligible_cues {
-            if !proposed_queries.insert(identifier.clone()) {
+        let mut eligible_cues = Vec::new();
+        for (_, identifier) in candidate_cues {
+            let cue_relevance = cue_relevance.get(identifier).copied().unwrap_or_default();
+            let normalized = identifier.to_ascii_lowercase();
+            if (skip_duplicate_focal_unit && cue_relevance == 0)
+                || need.anchors.iter().any(|anchor| anchor == identifier)
+                || contains_phrase(&original, &normalized)
+                || state
+                    .seen_queries
+                    .iter()
+                    .chain(&proposed_queries)
+                    .any(|query| contains_phrase(&query.to_ascii_lowercase(), &normalized))
+            {
                 continue;
             }
+            let mut ordered_entries = cue_entries
+                .iter()
+                .copied()
+                .filter(|index| !state.closed_entries.contains(index) || cue_relevance > 0)
+                .filter(|index| {
+                    entries[*index].anchor.is_some()
+                        || entries[*index].target.is_some()
+                        || cue_relevance > 0
+                })
+                .collect::<Vec<_>>();
+            ordered_entries.sort_by_key(|index| {
+                (
+                    projected_turns.get(index).copied().unwrap_or_default(),
+                    *index,
+                )
+            });
+            let Some((entry_index, query)) = ordered_entries.into_iter().find_map(|index| {
+                let query = identifier.clone();
+                (!state.seen_queries.contains(&query) && !proposed_queries.contains(&query))
+                    .then_some((index, query))
+            }) else {
+                continue;
+            };
+            if eligible_cues.len() >= 2 {
+                break;
+            }
+            proposed_queries.insert(query.clone());
+            *projected_turns.entry(entry_index).or_default() += 1;
+            eligible_cues.push((identifier, cue_relevance, entry_index, query));
+        }
+        for (identifier, cue_relevance, entry_index, query) in eligible_cues {
             if proposals.len() >= MAX_PENDING_PROPOSALS {
                 return proposals;
             }
-            let entry_index =
-                least_served_eligible_entry(entries, &eligible_search_entries, &projected_turns);
-            let (role, priority) = entry_index.map_or((NeedRole::RelatedSupport, 0), |index| {
-                *projected_turns.entry(index).or_default() += 1;
-                (entries[index].role, entries[index].priority)
-            });
-            let served_entries = entry_index.into_iter().collect();
+            let role = entries[entry_index].role;
+            let priority = entries[entry_index].priority;
+            let served_entries = vec![entry_index];
             proposals.push(AcquisitionProposal {
                 subject: candidate.subject,
                 role,
-                entry: entry_index,
+                entry: Some(entry_index),
                 served_entries,
-                work: AcquisitionWork::Search {
-                    query: identifier.clone(),
-                },
+                work: AcquisitionWork::Search { query },
                 origin: candidate.key().map(|parent_key| {
                     let key =
-                        cue_line_key(candidate, &identifier).unwrap_or_else(|| parent_key.clone());
+                        cue_line_key(candidate, identifier).unwrap_or_else(|| parent_key.clone());
                     CandidateOrigin {
                         key,
                         parent_key: Some(parent_key),
@@ -765,6 +813,24 @@ fn has_more_specific_direct_candidate(candidate: &Candidate, candidates: &[Candi
             start <= other_start && other_end <= end && (start, end) != (other_start, other_end)
         })
     })
+}
+
+fn candidate_has_entry_lineage(
+    candidate: &Candidate,
+    entry: &NeedEntry,
+    candidates: &[Candidate],
+) -> bool {
+    candidate.subject == entry.subject
+        && candidate.roles.contains(&entry.role)
+        && candidate.origins.iter().any(|origin| {
+            origin.role == entry.role
+                && origin.authority == RetrievalLinkAuthority::CheckedSourceCue
+                && origin.parent_key.as_ref().is_some_and(|parent_key| {
+                    candidates
+                        .iter()
+                        .any(|parent| parent.key().as_ref() == Some(parent_key))
+                })
+        })
 }
 
 fn source_cue_relevance(original: &str, cue: &str) -> u8 {
