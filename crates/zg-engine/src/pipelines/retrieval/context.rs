@@ -1,11 +1,11 @@
 //! Deterministic witness, contribution, and context selection.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 use crate::api::retrieval::{
     NeedRole, RetrievalGap, RetrievalGapReason, RetrievalGroup, RetrievalLimits, RetrievalLink,
-    RetrievalLinkDisposition, RetrievalLinkKind, RetrievalPassage, RetrievalReference,
-    RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason,
+    RetrievalLinkAuthority, RetrievalLinkDisposition, RetrievalLinkKind, RetrievalPassage,
+    RetrievalReference, RetrievalRequest, RetrievalResult, RetrievalStatus, RetrievalStopReason,
 };
 
 use super::{Candidate, CandidateKey, acquisition::NeedEntry};
@@ -677,7 +677,10 @@ pub(super) fn select_candidates(
 #[derive(Default)]
 pub(super) struct AcquisitionContextState {
     pub(super) closed_entries: HashSet<usize>,
+    /// Selected, caller-visible sources that can still drive direct or structural work.
     pub(super) selected_frontier: HashSet<CandidateKey>,
+    /// Checked descendants reachable from an open selected root; never delivery credit.
+    pub(super) acquisition_leads: HashSet<CandidateKey>,
 }
 
 #[cfg(test)]
@@ -685,6 +688,7 @@ pub(super) struct AcquisitionContextState {
 pub(super) struct AcquisitionContextSnapshot {
     pub(super) closed_entries: Vec<usize>,
     pub(super) frontier: Vec<(CandidateKey, Vec<String>)>,
+    pub(super) acquisition_leads: Vec<(CandidateKey, Vec<String>)>,
     pub(super) seen_queries: Vec<String>,
 }
 
@@ -707,8 +711,9 @@ pub(super) fn take_acquisition_context_snapshot() -> Option<AcquisitionContextSn
     lock.lock().ok()?.take()
 }
 
-/// Derive live target completion and the next expansion frontier from forms
-/// that survive selection and the actual caller-visible result envelope.
+/// Derive caller-visible target completion and checked acquisition leads.
+/// Only selected passages can close an entry; checked descendants may continue
+/// an unresolved chain without becoming delivered context.
 pub(super) fn acquisition_context_state(
     request: &RetrievalRequest,
     root: &std::path::Path,
@@ -758,7 +763,7 @@ pub(super) fn acquisition_context_state(
             let group_id = format!("G{}", entry.subject + 1);
             let group = result.groups.iter().find(|group| group.id == group_id)?;
             let delivered_candidate = candidates.iter().find(|candidate| {
-                candidate_witnesses_entry(candidate, entry, &candidates)
+                candidate_witnesses_entry(candidate, entry, candidates)
                     && result
                         .passages
                         .iter()
@@ -883,33 +888,188 @@ pub(super) fn acquisition_context_state(
         }
     }
 
+    let (selected_frontier, acquisition_leads) = derive_acquisition_frontiers(
+        selected_frontier,
+        &built.candidates,
+        &state.candidates,
+        entries,
+        &closed_entries,
+    );
+
     #[cfg(test)]
     if std::env::var_os("ZG_RAG_CAPTURE_CANDIDATES").is_some() {
-        let mut closed = closed_entries.iter().copied().collect::<Vec<_>>();
-        closed.sort_unstable();
-        let frontier = state
-            .candidates
-            .iter()
-            .filter_map(|candidate| {
-                let key = candidate.key()?;
-                selected_frontier
-                    .contains(&key)
-                    .then(|| (key, candidate.cues.clone()))
-            })
-            .collect();
-        let mut seen_queries = state.seen_queries.iter().cloned().collect::<Vec<_>>();
-        seen_queries.sort();
-        store_acquisition_context_snapshot(AcquisitionContextSnapshot {
-            closed_entries: closed,
-            frontier,
-            seen_queries,
-        });
+        capture_acquisition_context_snapshot(
+            &closed_entries,
+            &selected_frontier,
+            &acquisition_leads,
+            state,
+        );
     }
 
     AcquisitionContextState {
         closed_entries,
         selected_frontier,
+        acquisition_leads,
     }
+}
+
+fn derive_acquisition_frontiers(
+    mut selected_frontier: HashSet<CandidateKey>,
+    selected_candidates: &[Candidate],
+    source_candidates: &[Candidate],
+    entries: &[NeedEntry],
+    closed_entries: &HashSet<usize>,
+) -> (HashSet<CandidateKey>, HashSet<CandidateKey>) {
+    extend_selected_frontier_to_source_candidates(
+        &mut selected_frontier,
+        selected_candidates,
+        source_candidates,
+        entries,
+        closed_entries,
+    );
+    let acquisition_leads = checked_descendant_leads(
+        entries,
+        closed_entries,
+        &selected_frontier,
+        source_candidates,
+    );
+    (selected_frontier, acquisition_leads)
+}
+
+#[cfg(test)]
+fn capture_acquisition_context_snapshot(
+    closed_entries: &HashSet<usize>,
+    selected_frontier: &HashSet<CandidateKey>,
+    acquisition_leads: &HashSet<CandidateKey>,
+    state: &super::RequestState,
+) {
+    let mut closed = closed_entries.iter().copied().collect::<Vec<_>>();
+    closed.sort_unstable();
+    let entries_for = |keys: &HashSet<CandidateKey>| {
+        state
+            .candidates
+            .iter()
+            .filter_map(|candidate| {
+                let key = candidate.key()?;
+                keys.contains(&key).then(|| (key, candidate.cues.clone()))
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut seen_queries = state.seen_queries.iter().cloned().collect::<Vec<_>>();
+    seen_queries.sort();
+    store_acquisition_context_snapshot(AcquisitionContextSnapshot {
+        closed_entries: closed,
+        frontier: entries_for(selected_frontier),
+        acquisition_leads: entries_for(acquisition_leads),
+        seen_queries,
+    });
+}
+
+fn extend_selected_frontier_to_source_candidates(
+    selected_frontier: &mut HashSet<CandidateKey>,
+    selected_candidates: &[Candidate],
+    source_candidates: &[Candidate],
+    entries: &[NeedEntry],
+    closed_entries: &HashSet<usize>,
+) {
+    let selected_roots = selected_candidates
+        .iter()
+        .filter(|candidate| {
+            candidate
+                .key()
+                .is_some_and(|key| selected_frontier.contains(&key))
+        })
+        .collect::<Vec<_>>();
+    for candidate in source_candidates {
+        let Some(key) = candidate.key() else {
+            continue;
+        };
+        let visible_in_selected_root = selected_roots
+            .iter()
+            .any(|root_candidate| candidate_covers_origin(root_candidate, &key));
+        let serves_live_entry = entries.iter().enumerate().any(|(entry_index, entry)| {
+            entry.role != NeedRole::Focal
+                && !closed_entries.contains(&entry_index)
+                && (candidate_matches_entry(candidate, entry)
+                    || (candidate.direct
+                        && candidate.roles.contains(&NeedRole::Focal)
+                        && candidate_matches_target(candidate, entry)))
+        });
+        if visible_in_selected_root && serves_live_entry {
+            selected_frontier.insert(key);
+        }
+    }
+}
+
+fn checked_descendant_leads(
+    entries: &[NeedEntry],
+    closed_entries: &HashSet<usize>,
+    selected_frontier: &HashSet<CandidateKey>,
+    candidates: &[Candidate],
+) -> HashSet<CandidateKey> {
+    let mut leads = HashSet::new();
+    for (entry_index, entry) in entries.iter().enumerate() {
+        if entry.role == NeedRole::Focal || closed_entries.contains(&entry_index) {
+            continue;
+        }
+        let mut reachable = HashSet::new();
+        let mut pending = VecDeque::new();
+        for candidate in candidates {
+            let Some(key) = candidate.key() else {
+                continue;
+            };
+            let direct_focal_root = candidate.direct
+                && candidate.roles.contains(&NeedRole::Focal)
+                && candidate_matches_target(candidate, entry);
+            if selected_frontier.contains(&key)
+                && (candidate_matches_entry(candidate, entry) || direct_focal_root)
+                && reachable.insert(key.clone())
+            {
+                pending.push_back(key);
+            }
+        }
+
+        while let Some(parent_key) = pending.pop_front() {
+            let Some(parent) = candidates
+                .iter()
+                .find(|candidate| candidate.key().as_ref() == Some(&parent_key))
+            else {
+                continue;
+            };
+            for child in candidates {
+                if child.origin_only
+                    || child.subject != entry.subject
+                    || !child.roles.contains(&entry.role)
+                {
+                    continue;
+                }
+                let Some(child_key) = child.key() else {
+                    continue;
+                };
+                if reachable.contains(&child_key) {
+                    continue;
+                }
+                let checked_edge = child.origins.iter().any(|origin| {
+                    origin.role == entry.role
+                        && origin.authority == RetrievalLinkAuthority::CheckedSourceCue
+                        && origin.parent_key.as_ref().is_some_and(|origin_parent| {
+                            origin_parent == &parent_key
+                                || candidate_covers_origin(parent, origin_parent)
+                        })
+                        && origin.cue.as_deref().is_some_and(|cue| {
+                            super::cue_line_key(parent, cue).as_ref() == Some(&origin.key)
+                                && candidate_covers_origin(parent, &origin.key)
+                        })
+                });
+                if checked_edge {
+                    reachable.insert(child_key.clone());
+                    leads.insert(child_key.clone());
+                    pending.push_back(child_key);
+                }
+            }
+        }
+    }
+    leads
 }
 
 pub(super) fn closed_need_entries(
@@ -1068,6 +1228,7 @@ pub(super) fn select_candidates_role_only_for_test(
     selected
 }
 
+#[allow(clippy::too_many_lines)] // Keep focal reservation and greedy selection on one request-local ledger.
 fn select_candidates_with_held(
     candidates: &[Candidate],
     entries: &[NeedEntry],
@@ -1120,6 +1281,13 @@ fn select_candidates_with_held(
         }
     }
 
+    let mut priority_levels = entries
+        .iter()
+        .map(|entry| entry.priority)
+        .collect::<Vec<_>>();
+    priority_levels.sort_unstable_by(|left, right| right.cmp(left));
+    priority_levels.dedup();
+
     let mut remaining = (0..candidates.len())
         .filter(|index| !selected.contains(index))
         .collect::<Vec<_>>();
@@ -1146,24 +1314,42 @@ fn select_candidates_with_held(
                 if bytes > limits.retained_bytes.saturating_sub(used_bytes) {
                     return None;
                 }
-                let gain = marginal_gain(
+                let profile = marginal_entry_profile(
+                    candidate,
+                    &selected_entries,
+                    &selected_witnesses,
+                    entries,
+                    candidates,
+                    &priority_levels,
+                );
+                let has_new_entry = profile.iter().any(|count| *count > 0);
+                let residual_gain = marginal_gain(
                     candidate,
                     &selected_entries,
                     &selected_witnesses,
                     entries,
                     candidates,
                 );
-                (gain > 0).then_some((position, *index, gain, bytes))
+                let authority = candidate_authority(candidate, candidates);
+                (has_new_entry || residual_gain > 0).then_some((
+                    position,
+                    *index,
+                    profile,
+                    residual_gain,
+                    authority,
+                    bytes,
+                ))
             })
-            .max_by_key(|(_, index, gain, bytes)| {
+            .max_by_key(|(_, index, profile, residual_gain, authority, bytes)| {
                 (
-                    *gain,
-                    (*gain).saturating_mul(1024) / (*bytes).max(1),
+                    profile.clone(),
+                    *authority,
+                    *residual_gain,
                     std::cmp::Reverse(*bytes),
                     std::cmp::Reverse(candidates[*index].order),
                 )
             });
-        let Some((position, index, _, bytes)) = choice else {
+        let Some((position, index, _, _, _, bytes)) = choice else {
             break;
         };
         let candidate = &candidates[index];
@@ -1185,6 +1371,103 @@ fn select_candidates_with_held(
         remaining.remove(position);
     }
     selected
+}
+
+fn marginal_entry_profile(
+    candidate: &Candidate,
+    selected_entries: &HashSet<usize>,
+    selected_witnesses: &HashSet<(NeedRole, CandidateKey)>,
+    entries: &[NeedEntry],
+    candidates: &[Candidate],
+    priority_levels: &[u8],
+) -> Vec<usize> {
+    let mut new_entries = HashSet::new();
+    collect_new_entries(
+        candidate,
+        selected_entries,
+        selected_witnesses,
+        entries,
+        candidates,
+        &mut new_entries,
+    );
+    if candidate.origin_only
+        && let Some(key) = candidate.key()
+    {
+        for child in candidates.iter().filter(|child| {
+            !child.origin_only && child.origins.iter().any(|origin| origin.key == key)
+        }) {
+            collect_new_entries(
+                child,
+                selected_entries,
+                selected_witnesses,
+                entries,
+                candidates,
+                &mut new_entries,
+            );
+        }
+    }
+
+    let mut profile = vec![0; priority_levels.len()];
+    for entry_index in new_entries {
+        if let Some(priority_index) = priority_levels
+            .iter()
+            .position(|priority| *priority == entries[entry_index].priority)
+        {
+            profile[priority_index] += 1;
+        }
+    }
+    profile
+}
+
+fn collect_new_entries(
+    candidate: &Candidate,
+    selected_entries: &HashSet<usize>,
+    selected_witnesses: &HashSet<(NeedRole, CandidateKey)>,
+    entries: &[NeedEntry],
+    candidates: &[Candidate],
+    new_entries: &mut HashSet<usize>,
+) {
+    let Some(key) = candidate.key() else {
+        return;
+    };
+    for (entry_index, entry) in entries.iter().enumerate() {
+        if selected_entries.contains(&entry_index)
+            || selected_witnesses.contains(&(entry.role, key.clone()))
+        {
+            continue;
+        }
+        if candidate_witnesses_entry(candidate, entry, candidates) {
+            new_entries.insert(entry_index);
+        }
+    }
+}
+
+fn candidate_authority(candidate: &Candidate, candidates: &[Candidate]) -> u8 {
+    let rank = |authority| match authority {
+        RetrievalLinkAuthority::SameRevisionContext => 2,
+        RetrievalLinkAuthority::CheckedSourceCue => 1,
+    };
+    if candidate.origin_only {
+        return candidate
+            .key()
+            .into_iter()
+            .flat_map(|key| {
+                candidates
+                    .iter()
+                    .filter(move |child| {
+                        !child.origin_only && child.origins.iter().any(|origin| origin.key == key)
+                    })
+                    .flat_map(|child| child.origins.iter().map(|origin| rank(origin.authority)))
+            })
+            .min()
+            .unwrap_or(2);
+    }
+    candidate
+        .origins
+        .iter()
+        .map(|origin| rank(origin.authority))
+        .min()
+        .unwrap_or(3)
 }
 
 fn marginal_gain(
@@ -1965,7 +2248,7 @@ mod tests {
 
     #[test]
     fn compact_checked_origin_line_unlocks_its_target_without_full_parent() {
-        let entries = vec![
+        let mut entries = vec![
             NeedEntry {
                 subject: 0,
                 role: NeedRole::Focal,
@@ -2001,6 +2284,8 @@ mod tests {
         let parent_key = parent.key().expect("parent has byte coordinates");
         let cue_key = super::super::cue_line_key(&parent, "checked_reference")
             .expect("the source cue is on a checked line");
+        entries[1].target = Some("checked_reference".into());
+        entries[1].target_origin = Some(cue_key.clone());
         let mut target = test_candidate(
             0,
             NeedRole::RelatedSupport,
@@ -2037,7 +2322,7 @@ mod tests {
             "checked_reference(service, request);"
         );
         assert!(selected.contains(&compact_index));
-        assert!(selected.contains(&child_index));
+        assert!(selected.contains(&child_index), "selected={selected:?}");
         assert_eq!(selected.len(), 3);
         assert!(
             !selected.iter().any(|index| {
@@ -2133,6 +2418,543 @@ mod tests {
         assert!(retained_bytes(&rank_order) <= limits.retained_bytes);
         assert_eq!(role_coverage(&policy), 3);
         assert_eq!(role_coverage(&rank_order), 2);
+    }
+
+    #[test]
+    fn exhaustive_context_oracle_keeps_independent_same_role_targets() {
+        let entries = vec![
+            oracle_entry(NeedRole::Focal, None),
+            oracle_entry(NeedRole::RelatedSupport, Some("audit")),
+            oracle_entry(NeedRole::RelatedSupport, Some("cleanup")),
+        ];
+        let candidates = vec![
+            test_candidate(0, NeedRole::Focal, "focal", true, 0),
+            test_candidate(0, NeedRole::RelatedSupport, "audit witness", false, 1),
+            test_candidate(0, NeedRole::RelatedSupport, "cleanup witness", false, 2),
+        ];
+        let oracle_candidates = vec![
+            oracle_candidate("focal", &candidates[0], &[], &[], 0, 24),
+            oracle_candidate("audit", &candidates[1], &[("audit-target", 60)], &[], 3, 32),
+            oracle_candidate(
+                "cleanup",
+                &candidates[2],
+                &[("cleanup-target", 60)],
+                &[],
+                3,
+                32,
+            ),
+        ];
+        let limits = RetrievalLimits {
+            passages: 3,
+            retained_bytes: 64,
+            output_bytes: 256,
+            ..RetrievalLimits::default()
+        };
+
+        let expected = exhaustive_context_oracle(&oracle_candidates, limits);
+        let selected = select_candidates(&candidates, &entries, limits);
+
+        assert_eq!(expected, vec![0, 1, 2]);
+        assert_eq!(selected, expected);
+        assert_eq!(oracle_coverage(&oracle_candidates, &selected), vec![2]);
+    }
+
+    #[test]
+    fn exhaustive_context_oracle_prefers_target_aspect_to_cheap_lexical_match() {
+        let entries = vec![oracle_entry(NeedRole::Focal, None), oracle_target_entry()];
+        let mut candidates = vec![
+            test_candidate(0, NeedRole::Focal, "focal", true, 0),
+            // The object term is present, but the target's requested aspect is not.
+            test_candidate(0, NeedRole::RelatedSupport, "cache", true, 1),
+            test_candidate(
+                0,
+                NeedRole::RelatedSupport,
+                "revalidating the cache checks current scope and source revision",
+                true,
+                2,
+            ),
+        ];
+        candidates[1].symbol_type = Some(crate::domain::SymbolType::Function);
+        candidates[2].symbol_type = Some(crate::domain::SymbolType::Function);
+        let oracle_candidates = vec![
+            oracle_candidate("focal", &candidates[0], &[], &[], 0, 24),
+            oracle_candidate("lexical-only", &candidates[1], &[], &[], 1, 16),
+            oracle_candidate(
+                "supported-target",
+                &candidates[2],
+                &[("revalidation-support", 60)],
+                &[],
+                3,
+                72,
+            ),
+        ];
+        let limits = RetrievalLimits {
+            passages: 2,
+            retained_bytes: 128,
+            output_bytes: 256,
+            ..RetrievalLimits::default()
+        };
+
+        let expected = exhaustive_context_oracle(&oracle_candidates, limits);
+        let selected = select_candidates(&candidates, &entries, limits);
+
+        assert_eq!(expected, vec![0, 2]);
+        assert_eq!(selected, expected);
+        assert_eq!(oracle_coverage(&oracle_candidates, &expected), vec![1]);
+        assert_eq!(oracle_coverage(&oracle_candidates, &selected), vec![1]);
+    }
+
+    #[test]
+    fn exhaustive_context_oracle_orders_purpose_before_lower_priority_count() {
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: None,
+                priority: 100,
+                target: None,
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Qualification,
+                anchor: None,
+                priority: 90,
+                target: Some("limiting the stream".into()),
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+                target: Some("blocking the request".into()),
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+                target: Some("checking the source".into()),
+                target_origin: None,
+            },
+        ];
+        let candidates = vec![
+            test_candidate(0, NeedRole::Focal, "focal", true, 0),
+            test_candidate(0, NeedRole::Qualification, "limiting the stream", true, 1),
+            test_candidate(
+                0,
+                NeedRole::RelatedSupport,
+                "blocking the request and checking the source",
+                true,
+                2,
+            ),
+        ];
+        let oracle_candidates = vec![
+            oracle_candidate("focal", &candidates[0], &[], &[], 3, 24),
+            oracle_candidate(
+                "qualification",
+                &candidates[1],
+                &[("stream-qualification", 90)],
+                &[],
+                3,
+                32,
+            ),
+            oracle_candidate(
+                "two-lower-priority-targets",
+                &candidates[2],
+                &[("request-support", 60), ("source-support", 60)],
+                &[],
+                3,
+                64,
+            ),
+        ];
+        let limits = RetrievalLimits {
+            passages: 2,
+            retained_bytes: 128,
+            output_bytes: 256,
+            ..RetrievalLimits::default()
+        };
+
+        let expected = exhaustive_context_oracle(&oracle_candidates, limits);
+        let selected = select_candidates(&candidates, &entries, limits);
+
+        assert_eq!(expected, vec![0, 1]);
+        assert_eq!(selected, expected);
+        assert_eq!(oracle_coverage(&oracle_candidates, &selected), vec![1, 0]);
+    }
+
+    #[test]
+    fn exhaustive_context_oracle_uses_weakest_authority_before_serialized_cost() {
+        let candidates = [
+            test_candidate(0, NeedRole::Focal, "focal", true, 0),
+            test_candidate(0, NeedRole::RelatedSupport, "cheap", false, 1),
+            test_candidate(
+                0,
+                NeedRole::RelatedSupport,
+                "more complete checked witness",
+                false,
+                2,
+            ),
+        ];
+        let oracle_candidates = vec![
+            oracle_candidate("focal", &candidates[0], &[], &[], 3, 24),
+            oracle_candidate(
+                "weaker-link",
+                &candidates[1],
+                &[("support", 60)],
+                &[],
+                1,
+                16,
+            ),
+            oracle_candidate(
+                "stronger-link",
+                &candidates[2],
+                &[("support", 60)],
+                &[],
+                2,
+                72,
+            ),
+        ];
+        let limits = RetrievalLimits {
+            passages: 2,
+            retained_bytes: 128,
+            output_bytes: 256,
+            ..RetrievalLimits::default()
+        };
+
+        let selected = exhaustive_context_oracle(&oracle_candidates, limits);
+
+        assert_eq!(selected, vec![0, 2]);
+        assert_eq!(oracle_coverage(&oracle_candidates, &selected), vec![1]);
+    }
+
+    #[test]
+    fn selector_respects_weakest_link_authority_before_source_cost() {
+        use crate::api::context::result::ContentRange;
+        use crate::api::retrieval::RetrievalLinkAuthority;
+
+        let entries = vec![
+            oracle_entry(NeedRole::Focal, None),
+            oracle_entry(NeedRole::RelatedSupport, None),
+        ];
+        let root_content = "fn root() { weak(); strong support detail; }";
+        let root = test_candidate(0, NeedRole::Focal, root_content, true, 0);
+        let root_key = root.key().expect("root has a verified source key");
+        let weak_cue = super::super::cue_line_key(&root, "weak")
+            .expect("weak cue has an addressable source line");
+        let mut weak = test_candidate(0, NeedRole::RelatedSupport, "cheap", false, 1);
+        weak.origins.push(super::super::CandidateOrigin {
+            key: weak_cue,
+            parent_key: Some(root_key.clone()),
+            cue: Some("weak".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let strong_text = "strong support detail";
+        let strong_start = root_content
+            .find(strong_text)
+            .expect("strong witness is inside the root source");
+        let mut strong = test_candidate(0, NeedRole::RelatedSupport, strong_text, false, 2);
+        strong.evidence.relative_path = root.evidence.relative_path.clone();
+        strong.evidence.source_sha256 = root.evidence.source_sha256.clone();
+        strong.evidence.range = ContentRange::Text {
+            start_line: 1,
+            end_line: 1,
+            start_byte_offset: strong_start,
+            end_byte_offset: strong_start + strong_text.len(),
+            start_byte_column: strong_start,
+            end_byte_column: strong_start + strong_text.len(),
+        };
+        strong.origins.push(super::super::CandidateOrigin {
+            key: root_key,
+            parent_key: None,
+            cue: None,
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::SameRevisionContext,
+        });
+
+        let candidates = [root.clone(), weak.clone(), strong.clone()];
+        let oracle_candidates = vec![
+            oracle_candidate("focal", &root, &[], &[], 3, 24),
+            oracle_candidate("weak-cue", &weak, &[("support", 60)], &[], 1, 16),
+            oracle_candidate("same-revision", &strong, &[("support", 60)], &[], 2, 72),
+        ];
+        let limits = RetrievalLimits {
+            passages: 2,
+            retained_bytes: 128,
+            output_bytes: 256,
+            ..RetrievalLimits::default()
+        };
+
+        let expected = exhaustive_context_oracle(&oracle_candidates, limits);
+        let selected = select_candidates(&candidates, &entries, limits);
+
+        assert_eq!(expected, vec![0, 2]);
+        assert_eq!(selected, expected);
+        assert_eq!(oracle_coverage(&oracle_candidates, &selected), vec![1]);
+    }
+
+    #[test]
+    fn exhaustive_context_oracle_requires_origin_closure_before_child_credit() {
+        let entries = vec![
+            oracle_entry(NeedRole::Focal, None),
+            oracle_entry(NeedRole::RelatedSupport, Some("origin")),
+            oracle_entry(NeedRole::Effect, Some("target")),
+        ];
+        let focal = test_candidate(0, NeedRole::Focal, "focal", true, 0);
+        let mut origin = test_candidate(0, NeedRole::RelatedSupport, "origin mention", false, 1);
+        origin.origin_only = true;
+        let origin_key = origin.key().expect("origin candidate has a source key");
+        let mut child = test_candidate(0, NeedRole::Effect, "target decision", false, 2);
+        child.origins.push(super::super::CandidateOrigin {
+            key: origin_key.clone(),
+            parent_key: Some(origin_key),
+            cue: Some("origin".into()),
+            role: NeedRole::RelatedSupport,
+            authority: crate::api::retrieval::RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let candidates = vec![focal.clone(), origin.clone(), child.clone()];
+        let oracle_candidates = vec![
+            oracle_candidate("focal", &focal, &[], &[], 0, 24),
+            oracle_candidate("origin", &origin, &[("origin-mention", 60)], &[], 2, 32),
+            oracle_candidate(
+                "child",
+                &child,
+                &[("target-effect", 70)],
+                &["origin"],
+                3,
+                32,
+            ),
+        ];
+        let limits = RetrievalLimits {
+            passages: 3,
+            retained_bytes: 64,
+            output_bytes: 256,
+            ..RetrievalLimits::default()
+        };
+
+        let expected = exhaustive_context_oracle(&oracle_candidates, limits);
+        let selected = select_candidates(&candidates, &entries, limits);
+        assert_eq!(expected, vec![0, 1, 2]);
+        assert_eq!(selected, expected);
+        assert_eq!(oracle_coverage(&oracle_candidates, &selected), vec![1, 1]);
+
+        let without_origin = vec![focal, child];
+        let missing_origin_oracle = vec![
+            oracle_candidate("focal", &without_origin[0], &[], &[], 0, 24),
+            oracle_candidate(
+                "child",
+                &without_origin[1],
+                &[("target-effect", 70)],
+                &["origin"],
+                3,
+                32,
+            ),
+        ];
+        let missing_origin_selected = select_candidates(&without_origin, &entries, limits);
+
+        assert_eq!(
+            exhaustive_context_oracle(&missing_origin_oracle, limits),
+            vec![0]
+        );
+        assert_eq!(missing_origin_selected, vec![0]);
+        assert_eq!(
+            oracle_coverage(&missing_origin_oracle, &missing_origin_selected),
+            vec![0]
+        );
+    }
+
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn refreshed_context_frontier_keeps_checked_opaque_descendant_live() {
+        use crate::api::context::result::ContentRange;
+        use crate::api::retrieval::RetrievalLinkAuthority;
+
+        let need = crate::api::retrieval::RetrievalNeed {
+            original: "Why did this transaction get rejected?".into(),
+            anchors: vec!["process_transaction".into()],
+            emphasis: vec![NeedRole::RelatedSupport],
+        };
+        let request = RetrievalRequest {
+            root: "/workspace".into(),
+            scope: crate::api::retrieval::RetrievalScope::default(),
+            action: crate::api::retrieval::RetrievalAction::Discover { need: need.clone() },
+            limits: RetrievalLimits::default(),
+            routes: vec![crate::api::context::options::ContextRouteMode::Fts],
+            refresh: None,
+            caller_held: Vec::new(),
+            allow_remote: false,
+            authorized_remote: Vec::new(),
+            authorization_model: None,
+            signal: None,
+        };
+        let entries = vec![
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: Some("process_transaction".into()),
+                priority: 100,
+                target: None,
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::RelatedSupport,
+                anchor: None,
+                priority: 60,
+                target: Some("revalidating the cache".into()),
+                target_origin: None,
+            },
+        ];
+        let root_content = "fn process_transaction() {\n    revalidating();\n    cache();\n    Policy42();\n    fn policy_step() { NextPolicy(); }\n    fn final_policy_step() { DecisiveGate(); }\n}\n";
+        let mut root = test_candidate(0, NeedRole::Focal, root_content, true, 0);
+        root.symbol_type = Some(crate::domain::SymbolType::Function);
+        let root_key = root.key().expect("direct root is addressable");
+        let root_cue_key = super::super::cue_line_key(&root, "Policy42")
+            .expect("root cue is on an addressable checked line");
+
+        let set_nested_source = |candidate: &mut Candidate, snippet: &str| {
+            let start = root_content
+                .find(snippet)
+                .expect("nested snippet is present in root source");
+            let line_start = root_content[..start]
+                .rfind('\n')
+                .map_or(0, |newline| newline + 1);
+            let line = root_content[..start]
+                .bytes()
+                .filter(|byte| *byte == b'\n')
+                .count()
+                + 1;
+            candidate.evidence.relative_path = root.evidence.relative_path.clone();
+            candidate.evidence.source_sha256 = root.evidence.source_sha256.clone();
+            candidate.evidence.range = ContentRange::Text {
+                start_line: line,
+                end_line: line,
+                start_byte_offset: start,
+                end_byte_offset: start + snippet.len(),
+                start_byte_column: start - line_start,
+                end_byte_column: start - line_start + snippet.len(),
+            };
+        };
+
+        let middle_text = "fn policy_step() { NextPolicy(); }";
+        let mut middle = test_candidate(0, NeedRole::RelatedSupport, middle_text, false, 1);
+        set_nested_source(&mut middle, middle_text);
+        middle.cues = vec!["NextPolicy".into()];
+        middle.origins.push(super::super::CandidateOrigin {
+            key: root_cue_key,
+            parent_key: Some(root_key),
+            cue: Some("Policy42".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let middle_key = middle
+            .key()
+            .expect("checked middle candidate is addressable");
+        let middle_cue_key = super::super::cue_line_key(&middle, "NextPolicy")
+            .expect("middle cue is on an addressable checked line");
+
+        let descendant_text = "fn final_policy_step() { DecisiveGate(); }";
+        let mut descendant = test_candidate(0, NeedRole::RelatedSupport, descendant_text, false, 2);
+        set_nested_source(&mut descendant, descendant_text);
+        descendant.cues = vec!["DecisiveGate".into()];
+        descendant.origins.push(super::super::CandidateOrigin {
+            key: middle_cue_key,
+            parent_key: Some(middle_key.clone()),
+            cue: Some("NextPolicy".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let descendant_key = descendant.key().expect("opaque descendant is addressable");
+        let mut state = super::super::RequestState {
+            candidates: vec![root.clone(), middle.clone()],
+            ..super::super::RequestState::default()
+        };
+        state.seen_queries.insert("Policy42".into());
+
+        assert!(!super::super::refresh_context_state(
+            &request,
+            std::path::Path::new("/workspace"),
+            &entries,
+            &mut state,
+        ));
+        let frontier = state
+            .selected_frontier
+            .as_ref()
+            .expect("non-focal request has a selected frontier");
+        assert!(frontier.contains(&root.key().expect("root key remains stable")));
+        assert!(!frontier.contains(&middle_key));
+        assert!(state.acquisition_leads.contains(&middle_key));
+        let first_hop = super::super::proposals_for(
+            &need,
+            &entries,
+            &state.candidates,
+            &state.entry_turns,
+            &state,
+        );
+        assert!(first_hop.iter().any(|proposal| {
+            proposal.entry == Some(1)
+                && matches!(
+                    &proposal.work,
+                    super::super::AcquisitionWork::Search { query } if query == "NextPolicy"
+                )
+        }));
+
+        state.candidates.push(descendant.clone());
+        state.seen_queries.insert("NextPolicy".into());
+        assert!(!super::super::refresh_context_state(
+            &request,
+            std::path::Path::new("/workspace"),
+            &entries,
+            &mut state,
+        ));
+        assert!(state.acquisition_leads.contains(&middle_key));
+        assert!(state.acquisition_leads.contains(&descendant_key));
+        let second_hop = super::super::proposals_for(
+            &need,
+            &entries,
+            &state.candidates,
+            &state.entry_turns,
+            &state,
+        );
+        assert!(second_hop.iter().any(|proposal| {
+            proposal.entry == Some(1)
+                && matches!(
+                    &proposal.work,
+                    super::super::AcquisitionWork::Search { query } if query == "DecisiveGate"
+                )
+        }));
+
+        let orphan_state = super::super::RequestState {
+            candidates: vec![middle, descendant],
+            ..super::super::RequestState::default()
+        };
+        let orphan = super::acquisition_context_state(
+            &request,
+            std::path::Path::new("/workspace"),
+            &entries,
+            &orphan_state,
+        );
+        assert!(
+            orphan.acquisition_leads.is_empty(),
+            "orphaned lineage has no root"
+        );
+        let unselected_root_leads = super::checked_descendant_leads(
+            &entries,
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
+            &[
+                root,
+                orphan_state.candidates[0].clone(),
+                orphan_state.candidates[1].clone(),
+            ],
+        );
+        assert!(
+            unselected_root_leads.is_empty(),
+            "a checked chain without a selected root cannot open acquisition"
+        );
     }
 
     #[test]
@@ -2408,13 +3230,13 @@ mod tests {
         assert!(!candidate_witnesses_entry(
             &unrelated,
             &entry,
-            &[unrelated.clone()]
+            std::slice::from_ref(&unrelated)
         ));
         assert!(candidate_matches_entry(&matching, &entry));
         assert!(candidate_witnesses_entry(
             &matching,
             &entry,
-            &[matching.clone()]
+            std::slice::from_ref(&matching)
         ));
     }
 
@@ -2454,5 +3276,202 @@ mod tests {
             order,
             unit_range: None,
         }
+    }
+
+    type OracleBest = (Vec<usize>, Vec<usize>, u8, usize, usize);
+
+    #[derive(Clone, Debug)]
+    struct OracleContribution {
+        id: &'static str,
+        priority: u8,
+    }
+
+    #[derive(Clone, Debug)]
+    struct OracleCandidate {
+        id: &'static str,
+        contributions: Vec<OracleContribution>,
+        prerequisites: Vec<&'static str>,
+        mandatory: bool,
+        authority_rank: u8,
+        source_bytes: usize,
+        serialized_bytes: usize,
+    }
+
+    fn oracle_entry(role: NeedRole, anchor: Option<&str>) -> NeedEntry {
+        NeedEntry {
+            subject: 0,
+            role,
+            anchor: anchor.map(str::to_owned),
+            priority: if role == NeedRole::Focal { 100 } else { 60 },
+            target: None,
+            target_origin: None,
+        }
+    }
+
+    fn oracle_target_entry() -> NeedEntry {
+        NeedEntry {
+            subject: 0,
+            role: NeedRole::RelatedSupport,
+            anchor: None,
+            priority: 60,
+            target: Some("revalidating the cache".into()),
+            target_origin: None,
+        }
+    }
+
+    fn oracle_candidate(
+        id: &'static str,
+        candidate: &Candidate,
+        contributions: &[(&'static str, u8)],
+        prerequisites: &[&'static str],
+        authority_rank: u8,
+        serialized_bytes: usize,
+    ) -> OracleCandidate {
+        OracleCandidate {
+            id,
+            contributions: contributions
+                .iter()
+                .map(|(id, priority)| OracleContribution {
+                    id,
+                    priority: *priority,
+                })
+                .collect(),
+            prerequisites: prerequisites.to_vec(),
+            mandatory: candidate.direct && candidate.roles.contains(&NeedRole::Focal),
+            authority_rank,
+            source_bytes: candidate.evidence.content.len(),
+            serialized_bytes,
+        }
+    }
+
+    fn exhaustive_context_oracle(
+        candidates: &[OracleCandidate],
+        limits: RetrievalLimits,
+    ) -> Vec<usize> {
+        assert!(candidates.len() < usize::BITS as usize);
+        let mut priority_levels = candidates
+            .iter()
+            .flat_map(|candidate| candidate.contributions.iter().map(|item| item.priority))
+            .collect::<Vec<_>>();
+        priority_levels.sort_unstable_by(|left, right| right.cmp(left));
+        priority_levels.dedup();
+
+        let mut best: Option<OracleBest> = None;
+        for mask in 0usize..(1usize << candidates.len()) {
+            let selected = (0..candidates.len())
+                .filter(|index| mask & (1usize << index) != 0)
+                .collect::<Vec<_>>();
+            if selected.len() > limits.passages
+                || candidates
+                    .iter()
+                    .enumerate()
+                    .any(|(index, candidate)| candidate.mandatory && !selected.contains(&index))
+                || !oracle_dependencies_closed(candidates, &selected)
+            {
+                continue;
+            }
+            let source_bytes = selected
+                .iter()
+                .map(|index| candidates[*index].source_bytes)
+                .sum::<usize>();
+            let serialized_bytes = selected
+                .iter()
+                .map(|index| candidates[*index].serialized_bytes)
+                .sum::<usize>();
+            if source_bytes > limits.retained_bytes || serialized_bytes > limits.output_bytes {
+                continue;
+            }
+
+            let coverage = oracle_coverage_at_priorities(candidates, &selected, &priority_levels);
+            let authority = oracle_weakest_authority(candidates, &selected);
+            let replace = match best.as_ref() {
+                None => true,
+                Some((
+                    best_selected,
+                    best_coverage,
+                    best_authority,
+                    best_serialized,
+                    best_source,
+                )) => {
+                    coverage > *best_coverage
+                        || (coverage == *best_coverage
+                            && (authority > *best_authority
+                                || (authority == *best_authority
+                                    && (serialized_bytes < *best_serialized
+                                        || (serialized_bytes == *best_serialized
+                                            && (source_bytes < *best_source
+                                                || (source_bytes == *best_source
+                                                    && selected < *best_selected)))))))
+                }
+            };
+            if replace {
+                best = Some((
+                    selected,
+                    coverage,
+                    authority,
+                    serialized_bytes,
+                    source_bytes,
+                ));
+            }
+        }
+        best.map_or_else(Vec::new, |(selected, ..)| selected)
+    }
+
+    fn oracle_coverage(candidates: &[OracleCandidate], selected: &[usize]) -> Vec<usize> {
+        let mut priority_levels = candidates
+            .iter()
+            .flat_map(|candidate| candidate.contributions.iter().map(|item| item.priority))
+            .collect::<Vec<_>>();
+        priority_levels.sort_unstable_by(|left, right| right.cmp(left));
+        priority_levels.dedup();
+        oracle_coverage_at_priorities(candidates, selected, &priority_levels)
+    }
+
+    fn oracle_coverage_at_priorities(
+        candidates: &[OracleCandidate],
+        selected: &[usize],
+        priority_levels: &[u8],
+    ) -> Vec<usize> {
+        if !oracle_dependencies_closed(candidates, selected) {
+            return vec![0; priority_levels.len()];
+        }
+        let mut contributions = std::collections::HashMap::new();
+        for index in selected {
+            let candidate = &candidates[*index];
+            for contribution in &candidate.contributions {
+                contributions.insert(contribution.id, contribution.priority);
+            }
+        }
+        priority_levels
+            .iter()
+            .map(|priority| {
+                contributions
+                    .values()
+                    .filter(|contribution_priority| **contribution_priority == *priority)
+                    .count()
+            })
+            .collect()
+    }
+
+    fn oracle_dependencies_closed(candidates: &[OracleCandidate], selected: &[usize]) -> bool {
+        let selected_ids = selected
+            .iter()
+            .map(|index| candidates[*index].id)
+            .collect::<std::collections::HashSet<_>>();
+        selected.iter().all(|index| {
+            candidates[*index]
+                .prerequisites
+                .iter()
+                .all(|required| selected_ids.contains(required))
+        })
+    }
+
+    fn oracle_weakest_authority(candidates: &[OracleCandidate], selected: &[usize]) -> u8 {
+        selected
+            .iter()
+            .filter(|index| !candidates[**index].contributions.is_empty())
+            .map(|index| candidates[*index].authority_rank)
+            .min()
+            .unwrap_or(u8::MAX)
     }
 }

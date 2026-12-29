@@ -2808,6 +2808,11 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 .iter()
                 .all(|witness| witness["delivered"].as_bool() == Some(true))
         };
+        let all_candidate_witnesses_available = |receipt: &[Value]| {
+            receipt
+                .iter()
+                .all(|witness| witness["available"].as_bool() == Some(true))
+        };
         let candidate_witness_receipt =
             |candidates: &[super::Candidate], selected: Option<&[usize]>| {
                 required_witnesses
@@ -2995,8 +3000,9 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             let acquisition_context = super::context::take_acquisition_context_snapshot();
             let (
                 acquired_candidate_witnesses,
-                deliverable_candidate_witnesses,
-                role_only_witnesses,
+                selector_input_candidate_witnesses,
+                adaptive_selected_candidate_witnesses,
+                role_only_selected_candidate_witnesses,
             ) = if let Some(pool) = candidate_pool.as_ref() {
                 let selected =
                     super::context::select_candidates(&pool.deliverable, &entries, context_limits);
@@ -3007,11 +3013,12 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 );
                 (
                     candidate_witness_receipt(&pool.acquired, None),
+                    candidate_witness_receipt(&pool.deliverable, None),
                     candidate_witness_receipt(&pool.deliverable, Some(&selected)),
                     candidate_witness_receipt(&pool.deliverable, Some(&role_only)),
                 )
             } else {
-                (Vec::new(), Vec::new(), Vec::new())
+                (Vec::new(), Vec::new(), Vec::new(), Vec::new())
             };
             let wall_micros = started.elapsed().as_micros();
             let after = linux_process_measurement();
@@ -3019,6 +3026,24 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             let rendered_text = result.render_text();
             let rag_witnesses = witness_receipt(&result.passages, &rendered_text);
             let all_rag_witnesses = all_witnesses_delivered(&rag_witnesses);
+            if id == "rust_reference_trust" && candidate_pool.is_some() {
+                assert!(
+                    all_candidate_witnesses_available(&acquired_candidate_witnesses),
+                    "reference-trust witnesses should be present in the checked acquired pool"
+                );
+                assert!(
+                    all_candidate_witnesses_available(&selector_input_candidate_witnesses),
+                    "reference-trust witnesses should reach context selector input"
+                );
+                assert!(
+                    all_candidate_witnesses_available(&adaptive_selected_candidate_witnesses),
+                    "adaptive selector should retain both reference-trust witnesses"
+                );
+                assert!(
+                    all_rag_witnesses,
+                    "canonical caller-visible render should contain both reference-trust witnesses"
+                );
+            }
             let candidate_trace = candidate_pool
                 .as_ref()
                 .map(|pool| {
@@ -3160,13 +3185,19 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 },
                 "status": result.status,
                 "stop": result.stop,
-                "required_witnesses": rag_witnesses,
+                "required_witnesses": rag_witnesses.clone(),
                 "all_required_witnesses_delivered": all_rag_witnesses,
                 "candidate_pool_capture_enabled": candidate_pool.is_some(),
                 "acquisition_context_snapshot": acquisition_context.as_ref().map(|snapshot| json!({
                     "closed_entries": snapshot.closed_entries,
                     "seen_queries": snapshot.seen_queries,
                     "frontier": snapshot.frontier.iter().map(|(key, cues)| json!({
+                        "path": key.relative_path,
+                        "start": key.start_byte,
+                        "end": key.end_byte,
+                        "cues": cues,
+                    })).collect::<Vec<_>>(),
+                    "acquisition_leads": snapshot.acquisition_leads.iter().map(|(key, cues)| json!({
                         "path": key.relative_path,
                         "start": key.start_byte,
                         "end": key.end_byte,
@@ -3189,9 +3220,13 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 "closed_entry_indices": closed_entry_indices,
                 "candidate_trace": candidate_trace,
                 "context_only_replay": context_only_replay,
-                "acquired_candidate_witnesses": acquired_candidate_witnesses,
-                "new_selector_candidate_witnesses": deliverable_candidate_witnesses,
-                "role_only_selector_candidate_witnesses": role_only_witnesses,
+                "candidate_witness_stages": {
+                    "checked_acquired_pool": acquired_candidate_witnesses,
+                    "context_selector_input": selector_input_candidate_witnesses,
+                    "adaptive_selected": adaptive_selected_candidate_witnesses,
+                    "role_only_selected": role_only_selected_candidate_witnesses,
+                    "canonical_delivered": rag_witnesses,
+                },
                 "query_sequence": result
                     .observations
                     .iter()

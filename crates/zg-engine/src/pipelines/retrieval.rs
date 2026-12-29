@@ -93,6 +93,8 @@ struct RequestState {
     entry_turns: HashMap<usize, usize>,
     closed_entries: HashSet<usize>,
     selected_frontier: Option<HashSet<CandidateKey>>,
+    // Checked descendants may drive follow-up acquisition without delivery credit.
+    acquisition_leads: HashSet<CandidateKey>,
     reserved_intermediate_bytes: usize,
     stop: Option<RetrievalStopReason>,
     verifications: Vec<RetrievalVerification>,
@@ -119,6 +121,7 @@ fn refresh_context_state(
 ) -> bool {
     let context_state = context::acquisition_context_state(request, root, entries, state);
     state.closed_entries = context_state.closed_entries;
+    state.acquisition_leads = context_state.acquisition_leads;
     let has_nonfocal_entry = entries.iter().any(|entry| entry.role != NeedRole::Focal);
     state.selected_frontier = has_nonfocal_entry.then_some(context_state.selected_frontier);
     let all_requested_entries_closed = has_nonfocal_entry
@@ -561,11 +564,11 @@ fn proposals_for(
         .map(|(cue, owners)| (cue, owners.len()))
         .collect::<HashMap<_, _>>();
     for candidate in candidates {
-        if state
-            .selected_frontier
-            .as_ref()
-            .is_some_and(|frontier| candidate.key().is_none_or(|key| !frontier.contains(&key)))
-        {
+        if state.selected_frontier.as_ref().is_some_and(|frontier| {
+            candidate.key().is_none_or(|key| {
+                !frontier.contains(&key) && !state.acquisition_leads.contains(&key)
+            })
+        }) {
             continue;
         }
         let direct_focal_seed = candidate.direct && candidate.roles.contains(&NeedRole::Focal);
