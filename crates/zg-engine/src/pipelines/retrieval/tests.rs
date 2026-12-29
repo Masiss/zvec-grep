@@ -204,6 +204,37 @@ fn need(text: &str) -> RetrievalNeed {
 }
 
 #[test]
+fn retrieval_output_budget_is_a_hard_postcondition() {
+    let minimal = crate::api::retrieval::RetrievalResult {
+        workspace_root: "/workspace".into(),
+        scope: RetrievalScope::default(),
+        refresh: crate::api::retrieval::RetrievalRefreshDisposition::Off,
+        status: crate::api::retrieval::RetrievalStatus::Empty,
+        stop: crate::api::retrieval::RetrievalStopReason::NoUsefulAction,
+        observations: Vec::new(),
+        groups: Vec::new(),
+        links: Vec::new(),
+        passages: Vec::new(),
+        verifications: Vec::new(),
+        gaps: Vec::new(),
+        usage: crate::api::retrieval::RetrievalUsage::default(),
+    };
+    let mut over_budget = minimal;
+    super::context::enforce_output_budget(&mut over_budget, 1);
+    assert!(over_budget.usage.output_bytes > 1);
+    let error = super::ensure_output_budget(over_budget.clone(), 1)
+        .expect_err("an oversized mandatory result must become a typed limit error");
+    assert_eq!(error.code(), crate::EngineError::RESOURCE_BUSY);
+
+    let exact_limit = over_budget.render_text().len();
+    assert_eq!(over_budget.usage.output_bytes, exact_limit);
+    assert!(
+        super::ensure_output_budget(over_budget, exact_limit).is_ok(),
+        "a result at the exact byte limit remains valid"
+    );
+}
+
+#[test]
 fn context_state_refresh_cache_reuses_unchanged_candidate_state() {
     use crate::api::context::result::ContentRange;
 

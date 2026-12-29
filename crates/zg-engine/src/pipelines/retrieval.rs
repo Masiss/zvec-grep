@@ -374,7 +374,7 @@ pub(crate) async fn run(
             .await?;
             result.usage.elapsed_micros =
                 u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-            return Ok(result);
+            return ensure_output_budget(result, request.limits.output_bytes);
         }
     }
 
@@ -398,6 +398,18 @@ pub(crate) async fn run(
     };
     let mut result = context::build_result(&request, &root, &entries, state);
     result.usage.elapsed_micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+    ensure_output_budget(result, request.limits.output_bytes)
+}
+
+fn ensure_output_budget(
+    result: RetrievalResult,
+    max_bytes: usize,
+) -> crate::EngineResult<RetrievalResult> {
+    if result.usage.output_bytes > max_bytes {
+        return Err(crate::EngineError::resource_busy(
+            "the mandatory retrieval result does not fit the requested output budget",
+        ));
+    }
     Ok(result)
 }
 
