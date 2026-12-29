@@ -121,10 +121,57 @@ fn refresh_context_state(
     state.closed_entries = context_state.closed_entries;
     let has_nonfocal_entry = entries.iter().any(|entry| entry.role != NeedRole::Focal);
     state.selected_frontier = has_nonfocal_entry.then_some(context_state.selected_frontier);
-    has_nonfocal_entry
+    let all_requested_entries_closed = has_nonfocal_entry
         && entries.iter().enumerate().all(|(index, entry)| {
             entry.role == NeedRole::Focal || state.closed_entries.contains(&index)
-        })
+        });
+    all_requested_entries_closed && !has_pending_structural_read(state)
+}
+
+fn has_pending_structural_read(state: &RequestState) -> bool {
+    let Some(frontier) = state.selected_frontier.as_ref() else {
+        return false;
+    };
+    let mut first_focal = HashSet::new();
+    state.candidates.iter().any(|candidate| {
+        if candidate.key().is_none_or(|key| !frontier.contains(&key)) {
+            return false;
+        }
+        let direct_focal_seed = candidate.direct && candidate.roles.contains(&NeedRole::Focal);
+        let has_specific_direct_child =
+            direct_focal_seed && has_more_specific_direct_candidate(candidate, &state.candidates);
+        if should_skip_duplicate_focal_unit(
+            candidate,
+            direct_focal_seed,
+            has_specific_direct_child,
+            &mut first_focal,
+        ) {
+            return false;
+        }
+        let Some(unit_range) = candidate.unit_range.as_ref() else {
+            return false;
+        };
+        if offsets(unit_range) == offsets(&candidate.evidence.range) {
+            return false;
+        }
+        let Some(read) = evidence_request_for_range(
+            &candidate.evidence,
+            unit_range,
+            &candidate.evidence.project,
+        ) else {
+            return false;
+        };
+        !state.seen_evidence.contains(&evidence_key(&read))
+    })
+}
+
+fn should_skip_duplicate_focal_unit(
+    candidate: &Candidate,
+    direct_focal_seed: bool,
+    has_specific_direct_child: bool,
+    first_focal: &mut HashSet<usize>,
+) -> bool {
+    direct_focal_seed && !has_specific_direct_child && !first_focal.insert(candidate.subject)
 }
 
 // This is the orchestration boundary for one request and keeps its phases in order.
@@ -524,11 +571,12 @@ fn proposals_for(
         let direct_focal_seed = candidate.direct && candidate.roles.contains(&NeedRole::Focal);
         let has_specific_direct_child =
             direct_focal_seed && has_more_specific_direct_candidate(candidate, candidates);
-        let focal_frontier = direct_focal_seed
-            && !has_specific_direct_child
-            && first_focal.insert(candidate.subject);
-        let skip_duplicate_focal_unit =
-            direct_focal_seed && !has_specific_direct_child && !focal_frontier;
+        let skip_duplicate_focal_unit = should_skip_duplicate_focal_unit(
+            candidate,
+            direct_focal_seed,
+            has_specific_direct_child,
+            &mut first_focal,
+        );
         let open_entries = entries
             .iter()
             .enumerate()

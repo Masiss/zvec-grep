@@ -508,7 +508,7 @@ fixed selector contribution from acquisition and corrects the prior 0/2
 interpretation.
 
 The current measurement uses the ten-source corpus snapshot
-`dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`, FTS-only
+`c182121858e28f643b7ea58882bf2d43522b967b02a26c79bb6ae56a1e0c9146`, FTS-only
 retrieval, three warm repetitions, debug test binary and fixed Core →
 equal-anchor discovery-only → adaptive ordering. The
 discovery-only control runs one direct Core query per explicit caller anchor
@@ -524,12 +524,15 @@ independent semantic grader prevent product or SLA claims.
 
 | Need | Core / equal-anchor discovery / adaptive p50 (ms) | Discovery / adaptive queries and evidence requests | Adaptive source read / retained / rendered bytes | Discovery → adaptive literal groups / stop |
 |---|---:|---:|---:|---:|
-| Rust MCP cancellation and consent | 46.8 / 203.9 / 731.1 | 3/10 → 8/16 | 208,436 / 4,296 / 10,468 | 2/2 → 2/2 · `EvidenceLimit` |
-| Rust resident freshness | 30.6 / 139.4 / 1,235.3 | 3/13 → 10/15 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 · `EvidenceLimit` |
-| Rust reference trust | 32.0 / 56.0 / 1,673.2 | 1/8 → 5/16 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 · `EvidenceLimit` |
-| Markdown evidence instrument | 31.1 / 42.4 / 33.3 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
+| Rust MCP cancellation and consent | 31.8 / 139.6 / 508.9 | 3/10 → 8/16 | 210,057 / 4,296 / 10,468 | 2/2 → 2/2 · `EvidenceLimit` |
+| Rust resident freshness | 21.5 / 106.8 / 884.8 | 3/13 → 10/15 | 334,657 / 6,769 / 14,083 | 1/2 → 2/2 · `EvidenceLimit` |
+| Rust reference trust | 26.8 / 49.5 / 1,394.3 | 1/8 → 5/16 | 209,281 / 12,213 / 17,173 | 0/2 → 2/2 · `EvidenceLimit` |
+| Markdown evidence instrument | 23.3 / 35.4 / 27.0 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
 
-For the frozen-pool replay, adaptive / role-only output was respectively: MCP
+The fixed-pool selector replay below was captured on the earlier `dd8cc568`
+snapshot before the structural early-stop follow-up; the selector implementation
+did not change in that follow-up. For that replay, adaptive / role-only output
+was respectively: MCP
 2/2 / 2/2 (4,296 / 4,869 retained; 10,468 / 11,808 rendered bytes); resident
 2/2 / 2/2 (6,769 / 5,447 retained; 14,083 / 12,758 rendered); reference trust
 2/2 / 0/2 (12,213 / 3,656 retained; 17,173 / 7,568 rendered); and Markdown
@@ -550,12 +553,15 @@ utility grades. The Rust results still remain Partial and resource-bound.
 
 Source words remain acquisition cues, not proof of a qualification. The engine
 does not assign the Qualification role from local lexical co-occurrence. A
-selected local condition cue closes that acquisition branch but leaves an
-`AmbiguousTarget` gap explaining that applicability is unresolved. An acquired
-cue omitted from the selected payload does not close the branch and is reported
-as omitted support. Explicit anchor entries require the checked candidate to
-contain the anchor terms before it can close that entry. This prevents a
-same-role candidate from satisfying an unrelated subject or target.
+selected local condition cue can close that branch while leaving an
+`AmbiguousTarget` gap explaining that applicability is unresolved, but it
+cannot stop before an admissible enclosing-unit read from the selected focal
+candidate is offered. The branch closes after that exact extent is checked or
+no such read can be proposed. An acquired cue omitted from the selected payload
+does not close the branch and is reported as omitted support. Explicit anchor
+entries require the checked candidate to contain the anchor terms before it can
+close that entry. This prevents a same-role candidate from satisfying an
+unrelated subject or target.
 
 Non-direct source cues now expand only against a matching live need entry.
 Direct focal cues can still explore an opaque dependency, but the proposal is
@@ -568,14 +574,17 @@ comparison and stop check.
 
 The marker grader checks source path plus literal markers in the complete
 caller-visible passage. It is a deterministic development probe, not semantic
-grading. The per-run process high-water was 204,904 KiB including the 1,792 ms
-index build; adaptive-sample RSS boundaries were about 160–162 MiB. Coarse
+grading. The latest per-run process high-water was 203,412 KiB including the
+1,289 ms index build; adaptive-sample RSS boundaries were about 157 MiB. Coarse
 adaptive CPU ticks tracked wall time closely in this run, but do not identify a
 hot function. These do not isolate per-request/native peaks or establish
 concurrency capacity. Engine source-byte reads, process logical I/O and coarse
 CPU ticks are recorded separately in the receipt. The latest MCP suite passes
-64/64, including adaptive checked-source delivery and reference round-trip. The C#/Markdown
-integration fixture also passes with `actions=1` Inspect and Verify limits.
+64/64, including adaptive checked-source delivery and reference round-trip. The
+current three-call MCP host-wire receipt contains one 10,468-byte text block per
+call; serialized responses are 30,388 bytes, with 730.552 ms warm p50. The
+C#/Markdown integration fixture also passes with `actions=1` Inspect and Verify
+limits.
 
 See [`receipts/m1-context-stop-20261229/RECEIPT.md`](receipts/m1-context-stop-20261229/RECEIPT.md)
 for exact commands and stage receipts.

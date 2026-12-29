@@ -1743,6 +1743,103 @@ fn local_condition_cue_stops_redundant_acquisition_but_keeps_applicability_gap()
 }
 
 #[test]
+fn local_condition_does_not_stop_before_a_pending_enclosing_unit_read() {
+    use crate::api::context::result::ContentRange;
+
+    let root = Path::new("/workspace");
+    let need = RetrievalNeed {
+        original: "When does this condition apply?".into(),
+        anchors: Vec::new(),
+        emphasis: vec![NeedRole::Qualification],
+    };
+    let entries = vec![
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Focal,
+            anchor: None,
+            priority: 100,
+            target: None,
+            target_origin: None,
+        },
+        super::NeedEntry {
+            subject: 0,
+            role: NeedRole::Qualification,
+            anchor: None,
+            priority: 90,
+            target: Some("this condition applies".into()),
+            target_origin: None,
+        },
+    ];
+    let excerpt = "if this condition applies {\n";
+    let whole_unit = format!("{excerpt}    return;\n}}");
+    let candidate = super::Candidate {
+        subject: 0,
+        roles: vec![NeedRole::Focal],
+        symbol_type: None,
+        outline_member_count: 0,
+        evidence: crate::api::evidence::EvidenceItem {
+            project: root.to_string_lossy().into_owned(),
+            relative_path: "src/focal.rs".into(),
+            source_sha256: "a".repeat(64),
+            range: ContentRange::Text {
+                start_line: 1,
+                end_line: 1,
+                start_byte_offset: 0,
+                end_byte_offset: excerpt.len(),
+                start_byte_column: 0,
+                end_byte_column: excerpt.len(),
+            },
+            content: excerpt.into(),
+        },
+        direct: true,
+        form: crate::api::retrieval::RetrievalForm::Compact,
+        order: 0,
+        unit_range: Some(ContentRange::Text {
+            start_line: 1,
+            end_line: 3,
+            start_byte_offset: 0,
+            end_byte_offset: whole_unit.len(),
+            start_byte_column: 0,
+            end_byte_column: 1,
+        }),
+        cues: Vec::new(),
+        origins: Vec::new(),
+        origin_only: false,
+        origin_parent: None,
+    };
+    let request = request(root, RetrievalAction::Discover { need: need.clone() });
+    let mut state = super::RequestState::default();
+    state.candidates.push(candidate);
+
+    assert!(!super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+    let proposals = super::proposals_for(
+        &need,
+        &entries,
+        &state.candidates,
+        &state.entry_turns,
+        &state,
+    );
+    let enclosing_read = proposals
+        .iter()
+        .find_map(|proposal| match &proposal.work {
+            super::AcquisitionWork::Read(read) => Some(read),
+            super::AcquisitionWork::Search { .. } => None,
+        })
+        .expect("a clipped focal unit keeps its enclosing read live");
+    assert_eq!(enclosing_read.start_byte, 0);
+    assert_eq!(enclosing_read.end_byte, whole_unit.len());
+
+    state
+        .seen_evidence
+        .insert(super::evidence_key(enclosing_read));
+    assert!(super::refresh_context_state(
+        &request, root, &entries, &mut state
+    ));
+}
+
+#[test]
 fn an_acquired_but_undelivered_condition_does_not_close_the_qualification_branch() {
     use crate::api::context::result::ContentRange;
 
