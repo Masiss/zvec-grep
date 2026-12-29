@@ -510,17 +510,20 @@ interpretation.
 The current measurement uses the ten-source corpus snapshot
 `dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`, FTS-only
 retrieval, three warm repetitions, debug test binary and fixed Core →
-discovery-only → adaptive ordering. The test harness and grader are excluded
-from indexed sources. P50 and counters are diagnostic only; the fixed ordering,
-small task family and absence of an independent semantic grader prevent product
-or SLA claims.
+equal-anchor discovery-only → adaptive ordering. The
+discovery-only control attempts one direct Core query per explicit caller
+anchor (one original-need query when anchors are absent), until it reaches the
+same action or evidence ceiling, and performs no source-derived expansion. The
+test harness and grader are excluded from indexed sources. P50 and counters are
+diagnostic only; the fixed ordering, small task family and absence of an
+independent semantic grader prevent product or SLA claims.
 
-| Need | Core / discovery-only / adaptive p50 (ms) | Queries / evidence requests | Source read / retained / rendered bytes | Literal groups / stop |
+| Need | Core / equal-anchor discovery / adaptive p50 (ms) | Discovery / adaptive queries and evidence requests | Adaptive source read / retained / rendered bytes | Discovery → adaptive literal groups / stop |
 |---|---:|---:|---:|---:|
-| Rust MCP cancellation and consent | 42.3 / 65.6 / 704.8 | 8 / 16 | 208,436 / 4,296 / 10,468 | 2/2 · `EvidenceLimit` |
-| Rust resident freshness | 31.7 / 63.9 / 1,533.4 | 10 / 15 | 333,036 / 6,769 / 14,083 | 2/2 · `EvidenceLimit` |
-| Rust reference trust | 41.9 / 78.5 / 2,850.8 | 5 / 16 | 207,660 / 12,213 / 17,173 | 2/2 · `EvidenceLimit` |
-| Markdown evidence instrument | 69.8 / 83.9 / 80.1 | 1 / 1 | 91,255 / 1,212 / 1,951 | 1/1 · `NoUsefulAction` |
+| Rust MCP cancellation and consent | 42.1 / 120.5 / 711.8 | 2/14 → 8/16 | 208,436 / 4,296 / 10,468 | 1/2 → 2/2 · `EvidenceLimit` |
+| Rust resident freshness | 25.7 / 115.1 / 1,154.5 | 3/16 → 10/15 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 · `EvidenceLimit` |
+| Rust reference trust | 29.1 / 54.0 / 1,649.9 | 1/8 → 5/16 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 · `EvidenceLimit` |
+| Markdown evidence instrument | 26.7 / 38.7 / 30.0 | 1/8 → 1/1 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 · `NoUsefulAction` |
 
 For the frozen-pool replay, adaptive / role-only output was respectively: MCP
 2/2 / 2/2 (4,296 / 4,869 retained; 10,468 / 11,808 rendered bytes); resident
@@ -528,10 +531,13 @@ For the frozen-pool replay, adaptive / role-only output was respectively: MCP
 2/2 / 0/2 (12,213 / 3,656 retained; 17,173 / 7,568 rendered); and Markdown
 1/1 / 1/1 (1,212 / 1,212 retained; 1,951 / 1,951 rendered). MCP/resident
 receive three caller anchors with two requested support roles per subject.
-They deliver the literal probes with either selector but remain Partial at the
-16-request ceiling. The replay shows a literal-marker delivery gain only for
-reference trust; additional MCP/resident passages do not yet have independent
-semantic utility grades.
+The equal-anchor discovery control reaches 1/2 marker groups for MCP and
+resident before its evidence allowance is spent; adaptive acquisition reaches
+2/2 on all three Rust tasks. This is an acquisition contribution under matched
+caller input and the same ceilings, measured only by the literal probes. The
+selector replay shows an additional literal-marker gain only for reference
+trust; additional MCP/resident passages do not yet have independent semantic
+utility grades. The Rust results still remain Partial and resource-bound.
 
 Source words remain acquisition cues, not proof of a qualification. The engine
 does not assign the Qualification role from local lexical co-occurrence. A
@@ -553,14 +559,13 @@ comparison and stop check.
 
 The marker grader checks source path plus literal markers in the complete
 caller-visible passage. It is a deterministic development probe, not semantic
-grading. The per-run process high-water was 202,892 KiB including the 1,604 ms
-index build; adaptive-sample RSS boundaries were about 158–159 MiB. Coarse
+grading. The per-run process high-water was 204,744 KiB including the 5,076 ms
+index build; adaptive-sample RSS boundaries were about 159–162 MiB. Coarse
 adaptive CPU ticks tracked wall time closely in this run, but do not identify a
 hot function. These do not isolate per-request/native peaks or establish
-concurrency capacity. Engine
-source-byte reads, process logical I/O and coarse CPU ticks are recorded
-separately in the receipt. The latest MCP suite passes 64/64, including
-adaptive checked-source delivery and reference round-trip. The C#/Markdown
+concurrency capacity. Engine source-byte reads, process logical I/O and coarse
+CPU ticks are recorded separately in the receipt. The latest MCP suite passes
+64/64, including adaptive checked-source delivery and reference round-trip. The C#/Markdown
 integration fixture also passes with `actions=1` Inspect and Verify limits.
 
 See [`receipts/m1-context-stop-20261229/RECEIPT.md`](receipts/m1-context-stop-20261229/RECEIPT.md)
@@ -579,8 +584,8 @@ and concurrency level `c` before fixing those margins.
 For the next engineering diagnostic, use the measured ten-source Rust/Markdown
 profile at one local process and one request at a time, with cold index
 construction separated from warm requests. Keep the current enforceable
-request ceilings as the numerical work envelope below. The observed 202,892
-KiB process high-water and 157,848–158,856 KiB adaptive-sample RSS boundaries
+request ceilings as the numerical work envelope below. The observed 204,744
+KiB process high-water and 159,220–161,860 KiB adaptive-sample RSS boundaries
 are baseline measurements for this fixture, not adopted product caps. Do not infer a
 concurrency envelope from them. Before fixing a RAM or latency margin, measure
 the same host and source snapshot at the intended concurrency alongside current
@@ -596,7 +601,7 @@ reference-trust marker probe is now 2/2, but the marker grader is not independen
 semantic grading and applicability remains unresolved. Keep per-family paired
 latency and host-token ratios as measured outputs until matched baselines,
 independent task grades and external host/model delivery exist. The observed
-adaptive/Core warm p50 ratios (about 16.7x, 48.4x, 68.1x and 1.2x in this debug diagnostic) are noisy and
+adaptive/Core warm p50 ratios (about 16.9x, 44.9x, 56.7x and 1.1x in this debug diagnostic) are noisy and
 task-dependent; the Technical Specification's 1.10 wall-time ratio candidate
 is not adopted as an M2 threshold.
 

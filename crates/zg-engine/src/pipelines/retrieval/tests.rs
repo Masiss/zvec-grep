@@ -229,26 +229,14 @@ async fn discovery_only_control(
     };
     let root = request.root.canonicalize().expect("resolve fixture root");
     let entries = super::interpret_need(need);
-    let focal = entries
+    let focal_entries = entries
         .iter()
-        .find(|entry| entry.role == NeedRole::Focal)
-        .expect("a discovery need has a focal entry");
-    let query = super::query_for(need, focal.anchor.as_deref());
-    let options = super::context_options(
-        &root,
-        &query,
-        &request.scope,
-        request.limits.hits_per_action,
-        &request.routes,
-        request.refresh,
-        request.allow_remote,
-        &request.authorized_remote,
-        request.authorization_model.as_deref(),
+        .filter(|entry| entry.role == NeedRole::Focal)
+        .collect::<Vec<_>>();
+    assert!(
+        !focal_entries.is_empty(),
+        "a discovery need has a focal entry"
     );
-    let context = engine
-        .context(options)
-        .await
-        .expect("run Core discovery control");
     let mut reader = crate::api::evidence::EvidenceReader::with_limits(
         &root,
         request.limits.evidence_requests,
@@ -257,72 +245,116 @@ async fn discovery_only_control(
     )
     .expect("create request-local evidence reader");
     let mut state = super::RequestState::default();
-    state.usage.actions = 1;
-    state.usage.queries = 1;
-    state.observations.push(super::observation_summary(
-        &context,
-        &query,
-        &request.routes,
-    ));
-    let items = if context.group_results.is_empty() {
-        context.items
-    } else {
-        context
-            .group_results
-            .into_iter()
-            .flat_map(|group| group.items)
-            .collect()
-    };
-    state.usage.candidates = items.len();
-    for item in items {
-        if !super::path_in_scope(&item.relative_path, &request.scope) {
-            continue;
+    for focal in focal_entries {
+        if state.usage.actions >= request.limits.actions {
+            state.stop = Some(crate::api::retrieval::RetrievalStopReason::ActionLimit);
+            break;
         }
-        let Some(evidence_request) = super::context_item_request(&root, &item) else {
-            continue;
+        let query = super::query_for(need, focal.anchor.as_deref());
+        let options = super::context_options(
+            &root,
+            &query,
+            &request.scope,
+            request.limits.hits_per_action,
+            &request.routes,
+            request.refresh,
+            request.allow_remote,
+            &request.authorized_remote,
+            request.authorization_model.as_deref(),
+        );
+        let context = engine
+            .context(options)
+            .await
+            .expect("run Core discovery control");
+        state.usage.actions += 1;
+        state.usage.queries += 1;
+        state.observations.push(super::observation_summary(
+            &context,
+            &query,
+            &request.routes,
+        ));
+        let items = if context.group_results.is_empty() {
+            context.items
+        } else {
+            context
+                .group_results
+                .into_iter()
+                .flat_map(|group| group.items)
+                .collect()
         };
-        match reader.read(&evidence_request) {
-            Ok(evidence) if evidence.content == item.content => {
-                let roles = super::roles_for_checked_evidence(
-                    &entries,
-                    focal.subject,
-                    NeedRole::Focal,
-                    &evidence.content,
-                    None,
-                    &state.candidates,
-                );
-                super::retain_candidate(
-                    &request,
-                    &mut state,
-                    super::Candidate {
-                        subject: focal.subject,
-                        roles,
-                        symbol_type: None,
-                        outline_member_count: 0,
-                        cues: super::expansion_cues(&evidence.relative_path, &evidence.content),
-                        origins: Vec::new(),
-                        origin_only: false,
-                        origin_parent: None,
-                        evidence,
-                        direct: true,
-                        form: if super::offsets(&item.range) == super::offsets(&item.content_range)
-                        {
-                            crate::api::retrieval::RetrievalForm::Expanded
-                        } else {
-                            crate::api::retrieval::RetrievalForm::Compact
-                        },
-                        order: 0,
-                        unit_range: Some(item.range),
-                    },
-                );
+        state.usage.candidates = state.usage.candidates.saturating_add(items.len());
+        for item in items {
+            if !super::path_in_scope(&item.relative_path, &request.scope) {
+                continue;
             }
-            Ok(_) => state.gaps.push(super::map_evidence_gap(
-                Some(&query),
-                crate::api::evidence::EvidenceGapCode::StaleCoordinates,
-            )),
-            Err(gap) => state
-                .gaps
-                .push(super::map_evidence_gap(Some(&query), gap.code)),
+            let Some(evidence_request) = super::context_item_request(&root, &item) else {
+                continue;
+            };
+            if reader.usage().requests >= request.limits.evidence_requests {
+                state.gaps.push(crate::api::retrieval::RetrievalGap {
+                    subject: Some(query.clone()),
+                    reason: crate::api::retrieval::RetrievalGapReason::ResourceLimit,
+                    detail: "discovery-only source verification allowance is exhausted".into(),
+                });
+                state.stop = Some(crate::api::retrieval::RetrievalStopReason::EvidenceLimit);
+                break;
+            }
+            match reader.read(&evidence_request) {
+                Ok(evidence) if evidence.content == item.content => {
+                    let roles = super::roles_for_checked_evidence(
+                        &entries,
+                        focal.subject,
+                        NeedRole::Focal,
+                        &evidence.content,
+                        None,
+                        &state.candidates,
+                    );
+                    let order = state.next_order;
+                    super::retain_candidate(
+                        &request,
+                        &mut state,
+                        super::Candidate {
+                            subject: focal.subject,
+                            roles,
+                            symbol_type: None,
+                            outline_member_count: 0,
+                            cues: super::expansion_cues(&evidence.relative_path, &evidence.content),
+                            origins: Vec::new(),
+                            origin_only: false,
+                            origin_parent: None,
+                            evidence,
+                            direct: true,
+                            form: if super::offsets(&item.range)
+                                == super::offsets(&item.content_range)
+                            {
+                                crate::api::retrieval::RetrievalForm::Expanded
+                            } else {
+                                crate::api::retrieval::RetrievalForm::Compact
+                            },
+                            order,
+                            unit_range: Some(item.range),
+                        },
+                    );
+                    state.next_order = state.next_order.saturating_add(1);
+                }
+                Ok(_) => state.gaps.push(super::map_evidence_gap(
+                    Some(&query),
+                    crate::api::evidence::EvidenceGapCode::StaleCoordinates,
+                )),
+                Err(gap) => {
+                    state
+                        .gaps
+                        .push(super::map_evidence_gap(Some(&query), gap.code));
+                    if super::is_evidence_limit(gap.code) {
+                        state.stop =
+                            Some(crate::api::retrieval::RetrievalStopReason::EvidenceLimit);
+                        break;
+                    }
+                }
+            }
+        }
+        if state.stop.is_some() {
+            break;
         }
     }
     state.usage.evidence = reader.usage();

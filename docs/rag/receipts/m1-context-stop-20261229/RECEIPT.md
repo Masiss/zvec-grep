@@ -3,6 +3,7 @@
 **Date:** 2026-12-29  
 **Branch:** `work/rag-intelligence`  
 **Starting HEAD:** `adcde4bc73bbf7047429d7c7933d4bf296d24260`  
+**Checkpoint commit:** `1887deebd0d51e3b66478dd682a746d19baa9dc6`<br>
 **Status:** deterministic engineering evidence; not product or statistical qualification.
 
 ## Changes under test
@@ -17,18 +18,18 @@
 
 ## Corpus and method
 
-The disposable corpus contains ten first-party Rust/Markdown source files. The test harness, witness labels and trace output are not indexed. The current source snapshot SHA-256 is `dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`. Retrieval uses FTS only; a local loopback token-hash fixture is used only to build the disposable index. Measurements use the debug test binary, three warm repetitions and the existing request ceilings. The timing sequence is fixed (Core, discovery-only, adaptive), so timings are diagnostics rather than stable tails.
+The disposable corpus contains ten first-party Rust/Markdown source files. The test harness, witness labels and trace output are not indexed. The current source snapshot SHA-256 is `dd8cc5686601f55899278a30579c91ad3b2b66e9276bee1e050cd5a8a36acfdc`. Retrieval uses FTS only; a local loopback token-hash fixture is used only to build the disposable index. Measurements use the debug test binary, three warm repetitions and the existing request ceilings. The timing sequence is fixed (Core, equal-anchor direct discovery, adaptive), so timings are diagnostics rather than stable tails. The direct control attempts one initial Core query per explicit focal anchor (one original-need query with no anchors), stops at the same action/evidence ceilings, and does not run source-derived expansions.
 
 Work and visible output from the current run:
 
-| Need | Core / discovery-only / adaptive p50 (ms) | Queries / evidence requests | Source bytes / retained bytes / rendered bytes | Marker groups | Stop |
-|---|---:|---:|---:|---:|---|
-| Rust MCP cancellation and consent | 42.285 / 65.561 / 704.770 | 8 / 16 | 208,436 / 4,296 / 10,468 | 2/2 | `EvidenceLimit` |
-| Rust resident freshness | 31.688 / 63.929 / 1,533.427 | 10 / 15 | 333,036 / 6,769 / 14,083 | 2/2 | `EvidenceLimit` |
-| Rust reference trust | 41.852 / 78.535 / 2,850.805 | 5 / 16 | 207,660 / 12,213 / 17,173 | 2/2 | `EvidenceLimit` |
-| Markdown evidence instrument | 69.801 / 83.908 / 80.109 | 1 / 1 | 91,255 / 1,212 / 1,951 | 1/1 | `NoUsefulAction` |
+| Need | Core / equal-anchor direct / adaptive p50 (ms) | Queries direct → adaptive | Evidence requests direct → adaptive | Candidates direct → adaptive | Adaptive source / retained / rendered bytes | Markers direct → adaptive | Stop direct / adaptive |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Rust MCP cancellation and consent | 42.1 / 120.5 / 711.8 | 2 → 8 | 14 → 16 | 16 → 38 | 208,436 / 4,296 / 10,468 | 1/2 → 2/2 | `EvidenceLimit` / `EvidenceLimit` |
+| Rust resident freshness | 25.7 / 115.1 / 1,154.5 | 3 → 10 | 16 → 15 | 24 → 45 | 333,036 / 6,769 / 14,083 | 1/2 → 2/2 | `EvidenceLimit` / `EvidenceLimit` |
+| Rust reference trust | 29.1 / 54.0 / 1,649.9 | 1 → 5 | 8 → 16 | 8 → 19 | 207,660 / 12,213 / 17,173 | 0/2 → 2/2 | `NoUsefulAction` / `EvidenceLimit` |
+| Markdown evidence instrument | 26.7 / 38.7 / 30.0 | 1 → 1 | 8 → 1 | 8 → 8 | 91,255 / 1,212 / 1,951 | 1/1 → 1/1 | `NoUsefulAction` / `NoUsefulAction` |
 
-Reference-trust marker groups are acquired and caller-visible, but the result stays `Partial`: the checked condition text is not treated as proof of applicability, and the current request still reaches its evidence ceiling. All three Rust tasks are resource-bound; this diagnostic did not show a query/evidence-count reduction from the attribution corrections.
+With the same caller input and ceilings, adaptive retrieval adds one marker group for MCP and resident and both reference-trust groups over direct discovery. These are literal marker outcomes, not semantic task grades. The reference-trust result remains `Partial` because checked condition text does not prove applicability; all three Rust adaptive runs remain resource-bound.
 
 ## Fixed-pool context replay
 
@@ -41,23 +42,22 @@ Each selector received the same acquired candidate pool, interpreted entries, ob
 | Reference trust | 2/2 / 5 / 12,213 / 17,173 / 1 | 0/2 / 2 / 3,656 / 7,568 / 3 |
 | Markdown evidence | 1/1 / 1 / 1,212 / 1,951 / 0 | 1/1 / 1 / 1,212 / 1,951 / 0 |
 
-This attributes a literal-marker delivery gain to the context policy for reference trust. It does not isolate acquisition contribution because the frozen pool came from the adaptive acquisition run. MCP/resident both pass the marker probe under both selectors; their extra passages have no independent semantic utility grades.
+This attributes an additional literal-marker delivery gain to the context policy for reference trust. It does not isolate acquisition contribution because the frozen pool came from the adaptive acquisition run; the equal-anchor direct control above provides that comparison. MCP/resident both pass the marker probe under both selectors, and their extra passages have no independent semantic utility grades.
 
-The grader checks exact source markers at expected paths and confirms their full passage is present in canonical output. It is a development probe, not semantic grading. The MCP/resident dogfood tasks each provide three caller anchors and apply two emphasized roles to all three subjects. Both deliver their listed markers but remain Partial at the request ceiling. The capture-enabled receipt is `/home/masis/src/zvec-grep/.tmp/rag-dogfood-unattributed-exploration.log`.
+The grader checks exact source markers at expected paths and confirms their full passage is present in canonical output. It is a development probe, not semantic grading. The MCP/resident dogfood tasks each provide three caller anchors and apply two emphasized roles to all three subjects. Direct control is Partial at its ceiling; adaptive also remains Partial while delivering both marker groups. The capture-enabled receipt is `/home/masis/src/zvec-grep/.tmp/rag-dogfood-equal-anchor-bounded.log`.
 
 ## Resource observations and limits
 
-The disposable index build took 1,603,946 µs. Process-wide high-water after index construction and all dogfood requests was 202,892 KiB. Adaptive-sample RSS boundaries were 157,848–158,856 KiB; these are not isolated per-request peaks. Physical reads were 266,240 bytes across the full measured process. Engine source-byte accounting is separate from process logical I/O. Coarse per-case CPU ticks tracked adaptive wall time at about 0.7 s, 1.5 s and 2.9 s for the three Rust needs; this is consistent with a CPU-bound debug run but does not identify a hot function. These measurements do not set a safe concurrency or deployment envelope.
+The disposable index build took 5,076,008 µs. Process-wide high-water after index construction and all dogfood requests was 204,744 KiB. Adaptive-sample RSS boundaries were 159,220–161,860 KiB; these are not isolated per-request peaks. Physical reads were 33,976,320 bytes across the full measured process. Engine source-byte accounting is separate from process logical I/O. Coarse per-case CPU ticks tracked adaptive wall time at about 0.7 s, 1.2 s and 1.7 s for the three Rust needs; this is consistent with a CPU-bound debug run but does not identify a hot function. These measurements do not set a safe concurrency or deployment envelope.
 
 The current request ceilings remain the measured development envelope: 12 actions, 16 evidence requests, 8 source files, 16 MiB whole-source reads, 64 KiB intermediate text, 12 KiB retained text, 32 KiB canonical output and 1 MiB serialized MCP response. MCP/resident resource-bound results are retained as diagnostic failures for the later independent workload gate; defaults were not raised.
 
 ## Verification
 
-- `cargo fmt --all --check` — pass.
 - `git diff --check` — pass.
 - `cargo fmt --all --check` and `git diff --check` — pass.
 - Retrieval library filter excluding the C#/Markdown integration and ignored dogfood — 47 passed, 0 failed. The local C#/Markdown integrated fixture was run separately — 1 passed; it includes Inspect and Verify with `actions=1`.
-- Ignored Rust/Markdown dogfood fixture — pass, three warm repetitions. Its captured output and fixed-pool replays are in `/home/masis/src/zvec-grep/.tmp/rag-dogfood-unattributed-exploration.log`.
+- Ignored Rust/Markdown dogfood fixture — pass, three warm repetitions. Its same-anchor direct control and fixed-pool replays are in `/home/masis/src/zvec-grep/.tmp/rag-dogfood-equal-anchor-bounded.log`.
 - `cargo test -p zg-transport-mcp --lib -- --test-threads=1` — 64 passed, 0 failed on the current engine, including adaptive checked-source host-wire delivery and stateless reference Follow round-trip.
 - Daemon direct/resident parity filter — 2 passed, including `Off`, `Background`, `Wait` indexed-result parity and reference-verification semantics. The first sandbox attempt could not bind its loopback embedding fixture; the authorized local-loopback rerun passed.
 
@@ -77,7 +77,7 @@ Total apparent space freed: 28,427,301,451 bytes (about 26.5 GiB). The active ve
 ## Remaining gaps
 
 - The literal marker grader is not an independent semantic judge.
-- MCP and resident multi-anchor tasks still reach the 16-request ceiling. Candidate-to-entry attribution and repeated cue analysis are improved, but this run did not reduce the multi-anchor evidence request counts.
+- MCP and resident multi-anchor tasks improve marker coverage over the same-anchor direct control but adaptive runs remain resource-bound at 15–16 evidence requests.
 - Rust/Markdown findings do not qualify C# or a generic domain.
 - Host/model truncation, model tokens, retries, child work, process-tree peaks and target-concurrency limits are unmeasured.
 - Windows safe-source replacement-race parity remains unqualified.
