@@ -9,6 +9,7 @@
 This receipt includes a follow-up on top of `74146b1e`. The source changes in
 that follow-up are not part of the original checkpoint above; the latest
 verification and dogfood snapshot are recorded below.
+**Follow-up implementation commit:** `d0bfe92a`.
 
 ## Changes under test
 
