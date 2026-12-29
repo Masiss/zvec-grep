@@ -3,7 +3,7 @@
 **Date:** 2026-12-29  
 **Branch:** `work/rag-intelligence`  
 **Starting HEAD:** `adcde4bc73bbf7047429d7c7933d4bf296d24260`  
-**Checkpoint commit:** `1887deebd0d51e3b66478dd682a746d19baa9dc6`<br>
+**Checkpoint commit:** `d2bddc5108832d28fdd668ae7c8d4cffb93f5817`<br>
 **Status:** deterministic engineering evidence; not product or statistical qualification.
 
 ## Changes under test
