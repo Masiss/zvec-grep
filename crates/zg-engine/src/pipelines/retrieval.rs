@@ -442,7 +442,11 @@ async fn run_discovery(
             state.stop = Some(RetrievalStopReason::ActionLimit);
             break;
         }
-        let query = query_for(need, entry.anchor.as_deref().or(entry.target.as_deref()));
+        let query = query_for(
+            need,
+            entry.anchor.as_deref().or(entry.target.as_deref()),
+            &request.routes,
+        );
         if state.seen_queries.insert(query.clone()) {
             invalidate_context_state(state);
             *state.subject_turns.entry(entry.subject).or_default() += 1;
@@ -2347,7 +2351,17 @@ fn markdown_reference_cues(text: &str) -> Vec<String> {
     cues
 }
 
-fn query_for(need: &RetrievalNeed, anchor: Option<&str>) -> String {
+fn query_for(need: &RetrievalNeed, anchor: Option<&str>, routes: &[ContextRouteMode]) -> String {
+    // Exact FTS anchors keep the first pass broad; the original need stays in state for
+    // follow-up relevance and is preserved directly on hybrid routes.
+    if matches!(routes, [ContextRouteMode::Fts]) {
+        anchor.map_or_else(|| need.original.clone(), str::to_owned)
+    } else {
+        query_for_with_need(need, anchor)
+    }
+}
+
+fn query_for_with_need(need: &RetrievalNeed, anchor: Option<&str>) -> String {
     anchor.map_or_else(
         || need.original.clone(),
         |anchor| format!("{} {anchor}", need.original),

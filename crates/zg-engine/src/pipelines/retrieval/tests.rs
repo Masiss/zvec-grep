@@ -25,6 +25,33 @@ use crate::{
     },
 };
 
+#[test]
+fn fts_focal_query_uses_the_anchor_and_hybrid_query_keeps_the_need() {
+    use crate::api::context::options::ContextRouteMode;
+
+    let need = RetrievalNeed {
+        original: "What does the Harbor closure procedure require?".into(),
+        anchors: vec!["Harbor".into()],
+        emphasis: Vec::new(),
+    };
+    assert_eq!(
+        super::query_for(&need, Some("Harbor"), &[ContextRouteMode::Fts]),
+        "Harbor"
+    );
+    assert_eq!(
+        super::query_for(&need, None, &[ContextRouteMode::Fts]),
+        need.original
+    );
+    assert_eq!(
+        super::query_for(
+            &need,
+            Some("Harbor"),
+            &[ContextRouteMode::Fts, ContextRouteMode::Vector],
+        ),
+        "What does the Harbor closure procedure require? Harbor"
+    );
+}
+
 struct LocalEmbeddingServer {
     address: SocketAddr,
     stopping: Arc<AtomicBool>,
@@ -350,7 +377,7 @@ async fn discovery_only_control(
             state.stop = Some(crate::api::retrieval::RetrievalStopReason::ActionLimit);
             break;
         }
-        let query = super::query_for(need, focal.anchor.as_deref());
+        let query = super::query_for(need, focal.anchor.as_deref(), &request.routes);
         let options = super::context_options(
             &root,
             &query,
@@ -2978,7 +3005,11 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             .iter()
             .find(|entry| entry.role == NeedRole::Focal)
             .expect("focal need entry");
-        let query = super::query_for(&task_need, focal.anchor.as_deref());
+        let query = super::query_for(
+            &task_need,
+            focal.anchor.as_deref(),
+            &[ContextRouteMode::Fts],
+        );
         let witness_receipt = |passages: &[crate::api::retrieval::RetrievalPassage],
                                rendered: &str| {
             required_witnesses
@@ -3066,7 +3097,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 entry.role != NeedRole::Focal && entry.anchor.is_none() && entry.target.is_some()
             }) {
                 let target = entry.target.as_deref().expect("filtered target");
-                let target_query = super::query_for(&task_need, Some(target));
+                let target_query = super::query_for_with_need(&task_need, Some(target));
                 let mut options = core_options.clone();
                 options.routes = vec![ContextRoute {
                     mode: ContextRouteMode::Fts,
