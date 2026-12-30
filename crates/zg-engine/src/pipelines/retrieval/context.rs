@@ -240,9 +240,9 @@ fn build_result_with_selector(
             if candidate.roles.iter().any(|role| *role != NeedRole::Focal) {
                 group.supporting.push(id.clone());
             }
-            if entries.iter().any(|entry| {
+            if entries.iter().enumerate().any(|(entry_index, entry)| {
                 entry.role != NeedRole::Focal
-                    && candidate_witnesses_entry(candidate, entry, &candidates)
+                    && candidate_witnesses_entry(candidate, entry_index, entry, &candidates)
             }) {
                 group.required.push(id.clone());
             }
@@ -255,12 +255,17 @@ fn build_result_with_selector(
         }
     }
 
-    for entry in entries {
+    for (entry_index, entry) in entries.iter().enumerate() {
         if entry.role == NeedRole::Focal {
             continue;
         }
         let witnessed = selected_ids.iter().any(|(candidate_index, _)| {
-            candidate_witnesses_entry(&candidates[*candidate_index], entry, &candidates)
+            candidate_witnesses_entry(
+                &candidates[*candidate_index],
+                entry_index,
+                entry,
+                &candidates,
+            )
         });
         if !witnessed {
             let delivered_condition = entry.role == NeedRole::Qualification
@@ -462,6 +467,7 @@ pub(super) fn candidate_matches_target(candidate: &Candidate, entry: &NeedEntry)
 
 fn candidate_witnesses_entry(
     candidate: &Candidate,
+    entry_index: usize,
     entry: &NeedEntry,
     candidates: &[Candidate],
 ) -> bool {
@@ -475,7 +481,10 @@ fn candidate_witnesses_entry(
         return candidate_matches_entry(candidate, entry);
     }
     if entry.target.is_none() {
-        return anchor_is_checked_in_candidate(target, candidate);
+        if anchor_is_checked_in_candidate(target, candidate) {
+            return true;
+        }
+        return super::candidate_has_entry_lineage(candidate, entry_index, entry, candidates);
     }
     let Some((purpose_terms, object_terms)) = super::acquisition::target_aspects(target) else {
         return candidate_matches_entry(candidate, entry);
@@ -848,7 +857,7 @@ pub(super) fn acquisition_context_state(
             let group_id = format!("G{}", entry.subject + 1);
             let group = result.groups.iter().find(|group| group.id == group_id)?;
             let delivered_candidate = candidates.iter().find(|candidate| {
-                candidate_witnesses_entry(candidate, entry, candidates)
+                candidate_witnesses_entry(candidate, entry_index, entry, candidates)
                     && result
                         .passages
                         .iter()
@@ -1592,7 +1601,7 @@ fn collect_new_entries(
         {
             continue;
         }
-        if candidate_witnesses_entry(candidate, entry, candidates) {
+        if candidate_witnesses_entry(candidate, entry_index, entry, candidates) {
             new_entries.insert(entry_index);
         }
     }
@@ -1679,8 +1688,9 @@ fn base_marginal_gain(
         .roles
         .iter()
         .filter(|role| {
-            entries.iter().any(|entry| {
-                entry.role == **role && candidate_witnesses_entry(candidate, entry, candidates)
+            entries.iter().enumerate().any(|(entry_index, entry)| {
+                entry.role == **role
+                    && candidate_witnesses_entry(candidate, entry_index, entry, candidates)
             })
         })
         .filter_map(|role| {
@@ -1693,7 +1703,7 @@ fn base_marginal_gain(
                 .filter(|(entry_index, entry)| {
                     entry.role == *role
                         && !selected_entries.contains(entry_index)
-                        && candidate_witnesses_entry(candidate, entry, candidates)
+                        && candidate_witnesses_entry(candidate, *entry_index, entry, candidates)
                 })
                 .count();
             let selected_count = selected_witnesses
@@ -1759,7 +1769,7 @@ fn record_selected_witnesses(
         return;
     };
     for (entry_index, entry) in entries.iter().enumerate() {
-        if candidate_witnesses_entry(candidate, entry, candidates) {
+        if candidate_witnesses_entry(candidate, entry_index, entry, candidates) {
             selected_entries.insert(entry_index);
             selected_witnesses.insert((entry.role, key.clone()));
         }
@@ -2334,10 +2344,10 @@ mod tests {
         ];
         assert!(candidate_matches_entry(&object_only, &entry));
         assert!(
-            !candidate_witnesses_entry(&object_only, &entry, &candidates),
+            !candidate_witnesses_entry(&object_only, 0, &entry, &candidates),
             "shared object nouns alone do not establish the requested behavior"
         );
-        assert!(candidate_witnesses_entry(&behavior, &entry, &candidates));
+        assert!(candidate_witnesses_entry(&behavior, 0, &entry, &candidates));
 
         let mut separated = test_candidate(
             0,
@@ -2350,7 +2360,7 @@ mod tests {
         let candidates = vec![separated.clone()];
         assert!(candidate_matches_entry(&separated, &entry));
         assert!(
-            !candidate_witnesses_entry(&separated, &entry, &candidates),
+            !candidate_witnesses_entry(&separated, 0, &entry, &candidates),
             "purpose and object terms on unrelated source lines do not make a witness"
         );
     }
@@ -2497,6 +2507,45 @@ mod tests {
             }),
             "the expanded parent is not needed when its checked mention closes the dependency"
         );
+    }
+
+    #[test]
+    fn checked_entry_lineage_can_support_a_derived_candidate_without_repeating_the_anchor() {
+        use crate::api::retrieval::RetrievalLinkAuthority;
+
+        let entry = oracle_entry(NeedRole::RelatedSupport, Some("NextDelay"));
+        let parent = test_candidate(
+            0,
+            NeedRole::Focal,
+            "NextDelay uses a configured cap",
+            true,
+            0,
+        );
+        let parent_key = parent.key().expect("parent has a stable source interval");
+        let mut target = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "RetryCapSeconds = 90",
+            false,
+            1,
+        );
+        target.origins.push(super::super::CandidateOrigin {
+            entry: Some(0),
+            key: parent_key.clone(),
+            parent_key: Some(parent_key),
+            cue: Some("RetryCapSeconds".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let entries = vec![entry];
+        let candidates = vec![parent, target];
+
+        assert!(candidate_witnesses_entry(
+            &candidates[1],
+            0,
+            &entries[0],
+            &candidates,
+        ));
     }
 
     #[test]
@@ -3417,12 +3466,14 @@ mod tests {
         assert!(!candidate_matches_entry(&unrelated, &entry));
         assert!(!candidate_witnesses_entry(
             &unrelated,
+            0,
             &entry,
             std::slice::from_ref(&unrelated)
         ));
         assert!(candidate_matches_entry(&matching, &entry));
         assert!(candidate_witnesses_entry(
             &matching,
+            0,
             &entry,
             std::slice::from_ref(&matching)
         ));
