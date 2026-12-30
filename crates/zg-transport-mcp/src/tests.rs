@@ -1421,11 +1421,12 @@ fn serve_local_embeddings(mut stream: TcpStream) -> std::io::Result<()> {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)] // Keep the host-wire payload and reference round-trip evidence together.
 async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
     use rmcp::{ServiceExt, model::CallToolRequestParams};
     use sha2::{Digest, Sha256};
     use zg_engine::api::retrieval::{
-        RetrievalAction, RetrievalExtent, RetrievalReference, RetrievalRequest, RetrievalResult,
+        RetrievalAction, RetrievalExtent, RetrievalNeed, RetrievalReference, RetrievalRequest,
         RetrievalScope,
     };
 
@@ -1501,15 +1502,22 @@ async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
         let structured = reply
             .structured_content
             .clone()
-            .expect("retrieval response carries typed reference data");
-        let inspected: RetrievalResult =
-            serde_json::from_value(structured).expect("decode caller-visible retrieval result");
-        let delivered_reference = inspected
-            .passages
-            .first()
-            .expect("Inspect returns the referenced source passage")
-            .reference
-            .clone();
+            .expect("retrieval response carries compact reference data");
+        assert_eq!(structured["schemaVersion"], 1);
+        let passage = structured["passages"]
+            .as_array()
+            .and_then(|passages| passages.first())
+            .expect("Inspect returns the referenced source passage");
+        assert!(passage.get("evidence").is_none());
+        assert!(passage.get("content").is_none());
+        assert!(
+            !structured.to_string().contains(content.trim_end()),
+            "structured content must not repeat source passage text"
+        );
+        let delivered_reference: RetrievalReference = serde_json::from_value(
+            passage["reference"].clone(),
+        )
+        .expect("compact payload reference decodes to the typed request reference");
         assert_eq!(delivered_reference.workspace, root);
         assert_eq!(delivered_reference.scope, RetrievalScope::default());
         assert_eq!(delivered_reference.relative_path, Path::new("notes.md"));
@@ -1544,14 +1552,41 @@ async fn opt_in_retrieval_delivers_source_context_through_the_mcp_host_wire() {
             panic!("Follow returns canonical rendered context");
         };
         assert!(follow_text.text.contains(content.trim_end()));
-        let followed: RetrievalResult = serde_json::from_value(
-            follow_reply
-                .structured_content
-                .clone()
-                .expect("Follow returns typed reference data"),
+        let followed = follow_reply
+            .structured_content
+            .clone()
+            .expect("Follow returns compact reference data");
+        assert_eq!(followed["schemaVersion"], 1);
+        let followed_reference: RetrievalReference = serde_json::from_value(
+            followed["passages"][0]["reference"].clone(),
         )
-        .expect("decode Follow retrieval result");
-        assert_eq!(followed.passages[0].reference, delivered_reference);
+        .expect("Follow payload reference decodes to the typed request reference");
+        assert_eq!(followed_reference, delivered_reference);
+        let invalid = RetrievalRequest::new(
+            &root,
+            RetrievalAction::Discover {
+                need: RetrievalNeed {
+                    original: " ".into(),
+                    anchors: Vec::new(),
+                    emphasis: Vec::new(),
+                },
+            },
+        );
+        let mut invalid_request = CallToolRequestParams::new(RETRIEVAL_TOOL_NAME);
+        invalid_request.arguments = serde_json::to_value(invalid)
+            .expect("serialize invalid typed request")
+            .as_object()
+            .cloned();
+        let invalid_reply = client
+            .call_tool(invalid_request)
+            .await
+            .expect("invalid request receives a structured tool error");
+        assert!(invalid_reply.is_error.unwrap_or(false));
+        let ContentBlock::Text(invalid_text) = &invalid_reply.content[0] else {
+            panic!("invalid retrieval error is rendered as text");
+        };
+        assert!(invalid_text.text.contains("retrieval need must contain"));
+        assert!(!invalid_text.text.contains("context requires a non-empty query or route"));
         let delivered_text_bytes = text.text.len();
         let serialized_response_bytes =
             serde_json::to_vec(&reply).expect("serialize host response").len();

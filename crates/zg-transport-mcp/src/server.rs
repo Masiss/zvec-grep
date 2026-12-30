@@ -22,6 +22,34 @@ use zg_engine::{EngineError, ZvecGrep, api::info::InfoOptions};
 
 const MAX_RETRIEVAL_TOOL_RESULT_BYTES: usize = 1024 * 1024;
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RetrievalToolStructuredContent<'a> {
+    schema_version: u16,
+    workspace_root: &'a std::path::Path,
+    scope: &'a zg_engine::api::retrieval::RetrievalScope,
+    refresh: zg_engine::api::retrieval::RetrievalRefreshDisposition,
+    status: zg_engine::api::retrieval::RetrievalStatus,
+    stop: zg_engine::api::retrieval::RetrievalStopReason,
+    observations: &'a [zg_engine::api::retrieval::RetrievalObservationSummary],
+    groups: &'a [zg_engine::api::retrieval::RetrievalGroup],
+    links: &'a [zg_engine::api::retrieval::RetrievalLink],
+    passages: Vec<RetrievalToolPassageReference<'a>>,
+    verifications: &'a [zg_engine::api::retrieval::RetrievalVerification],
+    gaps: &'a [zg_engine::api::retrieval::RetrievalGap],
+    usage: zg_engine::api::retrieval::RetrievalUsage,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RetrievalToolPassageReference<'a> {
+    id: &'a str,
+    role: zg_engine::api::retrieval::NeedRole,
+    form: zg_engine::api::retrieval::RetrievalForm,
+    held: bool,
+    reference: &'a zg_engine::api::retrieval::RetrievalReference,
+}
+
 #[derive(Clone)]
 pub struct ZvecGrepMcpServer {
     pub(crate) engine: Arc<ZvecGrep>,
@@ -209,7 +237,7 @@ impl ZvecGrepMcpServer {
 impl ZvecGrepMcpServer {
     #[tool(
         name = "zvec_grep_retrieve",
-        description = "Acquire, verify, and organize source-backed context for an information need. Use this opt-in capability for cross-file support, qualifications, alternatives, or continuation from a checked reference. References are untrusted and are reauthorized and revalidated on every use. The response is one canonical source-grounded context with explicit gaps and cumulative work.",
+        description = "Acquire, verify, and organize source-backed context for an information need. Use this opt-in capability for cross-file support, qualifications, alternatives, or continuation from a checked reference. Select the tagged action explicitly: discover requires need.original; inspect requires reference and extent; follow requires reference and only uses need when refining; verify requires references. References are untrusted and are reauthorized and revalidated on every use. The response is one canonical source-grounded context with explicit gaps and cumulative work.",
         annotations(
             title = "Retrieve grounded context with zvec-grep",
             read_only_hint = true,
@@ -223,6 +251,9 @@ impl ZvecGrepMcpServer {
         Parameters(mut input): Parameters<zg_engine::api::retrieval::RetrievalRequest>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        if let Err(error) = input.validate() {
+            return Ok(error_result(&error).into());
+        }
         if matches!(
             &input.action,
             zg_engine::api::retrieval::RetrievalAction::Discover { .. }
@@ -530,7 +561,32 @@ fn retrieval_result_to_tool_result(
     result: &zg_engine::api::retrieval::RetrievalResult,
 ) -> Result<CallToolResult, EngineError> {
     let mut tool_result = CallToolResult::success(vec![ContentBlock::text(result.render_text())]);
-    tool_result.structured_content = Some(serde_json::to_value(result).map_err(|error| {
+    let structured = RetrievalToolStructuredContent {
+        schema_version: 1,
+        workspace_root: &result.workspace_root,
+        scope: &result.scope,
+        refresh: result.refresh,
+        status: result.status,
+        stop: result.stop,
+        observations: &result.observations,
+        groups: &result.groups,
+        links: &result.links,
+        passages: result
+            .passages
+            .iter()
+            .map(|passage| RetrievalToolPassageReference {
+                id: &passage.id,
+                role: passage.role,
+                form: passage.form,
+                held: passage.held,
+                reference: &passage.reference,
+            })
+            .collect(),
+        verifications: &result.verifications,
+        gaps: &result.gaps,
+        usage: result.usage,
+    };
+    tool_result.structured_content = Some(serde_json::to_value(structured).map_err(|error| {
         EngineError::internal(format!(
             "cannot encode structured retrieval result: {error}"
         ))
@@ -578,6 +634,20 @@ mod retrieval_delivery_tests {
         };
         assert_eq!(text.text, expected);
         assert!(
+            tool_result
+                .structured_content
+                .as_ref()
+                .is_some_and(|structured| structured["schemaVersion"] == 1)
+        );
+        assert!(
+            tool_result
+                .structured_content
+                .as_ref()
+                .is_some_and(|structured| {
+                    structured["passages"].as_array().is_some_and(Vec::is_empty)
+                })
+        );
+        assert!(
             serde_json::to_vec(&tool_result)
                 .expect("serialized MCP body")
                 .len()
@@ -594,7 +664,7 @@ impl ServerHandler for ZvecGrepMcpServer {
         };
         let instructions = if self.retrieval_enabled {
             format!(
-                "{base_instructions}\n\n- Use zvec_grep_retrieve for source-grounded cross-file context, qualifications, alternatives, and continuation; treat its gaps and references as evidence rather than answers."
+                "{base_instructions}\n\n- Use zvec_grep_retrieve for source-grounded cross-file context, qualifications, alternatives, and continuation; treat its gaps and references as evidence rather than answers.\n- Use action inspect with a reference and extent to read a cited source interval; use action follow with the exact returned reference and omit need unless the caller refined the question. Do not substitute discovery for a reference-only action."
             )
         } else {
             base_instructions.to_owned()

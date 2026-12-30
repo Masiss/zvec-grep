@@ -9,6 +9,7 @@ use zg_engine::api::{
     files::FilesOptions,
     index::{IndexOptions, options::EmbeddingModelSpec},
     info::InfoOptions,
+    retrieval::RetrievalRequest,
 };
 
 use super::args::{
@@ -48,6 +49,7 @@ pub enum CliPlan {
         check_ready: bool,
         output: OutputOptions,
     },
+    Retrieve(Box<RetrievalRequest>),
     Auth(AuthArgs),
     Config(ConfigArgs),
     Server(ServerPlan),

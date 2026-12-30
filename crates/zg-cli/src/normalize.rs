@@ -15,6 +15,7 @@ fn action_for_flag(value: &OsStr) -> Option<&'static str> {
         "--auth" => Some("auth"),
         "--server" => Some("server"),
         "--observability" => Some("observability"),
+        "--retrieve-json" => Some("retrieve"),
         _ => None,
     }
 }
@@ -107,6 +108,7 @@ pub(crate) fn management_option_with_value(text: &str) -> bool {
             | "--mcp-transport"
             | "--mcp-tool-timeout"
             | "--mcp-token-env"
+            | "--retrieve-json"
             | "--capability"
             | "--scope"
     )

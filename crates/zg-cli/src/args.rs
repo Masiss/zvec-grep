@@ -37,6 +37,9 @@ pub enum CommandLine {
     Index(IndexArgs),
     /// Show workspace and index status.
     Status(StatusArgs),
+    /// Run one bounded, typed retrieval request and emit its structured result.
+    #[command(hide = true)]
+    Retrieve(RetrieveArgs),
     /// Manage the resident MCP daemon.
     Server(ServerArgs),
     /// Configure provider credentials and model defaults.
@@ -55,6 +58,13 @@ pub enum CommandLine {
     BuildInfo,
     /// Summarize local observability events.
     Observability(ObservabilityArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct RetrieveArgs {
+    /// Complete `RetrievalRequest` JSON. The engine applies normal validation and limits.
+    #[arg(value_name = "JSON", required = true)]
+    pub request_json: String,
 }
 
 #[derive(Clone, Debug, Args)]
@@ -241,6 +251,10 @@ pub enum CliError {
     InvalidToolsetEnvironment,
     #[error("ZVEC_GREP_MODE must be direct, server, or auto")]
     InvalidModeEnvironment,
+    #[error("retrieval request JSON exceeds the 32 KiB CLI envelope")]
+    RetrievalRequestTooLarge,
+    #[error("invalid retrieval request JSON: {0}")]
+    InvalidRetrievalRequest(String),
     #[error("--mcp-token-env requires --mcp-transport http")]
     InstallTokenRequiresHttp,
     #[error(transparent)]

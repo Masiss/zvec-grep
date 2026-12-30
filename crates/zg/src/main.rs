@@ -16,9 +16,9 @@ use zg_engine::EngineError;
 use crate::exec::server::{cli_home, execute_server_plan};
 use crate::exec::{DAEMON_LOGGING, OUTPUT_OPTIONS};
 use crate::exec::{
-    engine_error_report, execute_config, execute_files, execute_index, execute_install_plan,
-    execute_request, execute_status, init_tracing, is_engine_error, output_options, report_error,
-    report_warning,
+    engine_error_report, execute_agent_retrieval, execute_config, execute_files, execute_index,
+    execute_install_plan, execute_request, execute_status, init_tracing, is_engine_error,
+    output_options, report_error, report_warning,
 };
 
 mod exec;
@@ -239,6 +239,7 @@ async fn execute_plan(plan: CliPlan) -> Result<ExitCode, Box<dyn Error>> {
             check_ready,
             output,
         } => execute_status(mode, home.as_deref(), request, check_ready, output).await,
+        CliPlan::Retrieve(request) => execute_agent_retrieval(*request).await,
         CliPlan::Observability(args) => {
             let home = args
                 .home

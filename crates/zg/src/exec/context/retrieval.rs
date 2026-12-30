@@ -1,6 +1,19 @@
-//! Retrieval event recording (extracted from context.rs).
+//! Retrieval event recording and one-shot agent retrieval (extracted from context.rs).
 
 use super::*;
+
+pub(crate) async fn execute_agent_retrieval(
+    request: zg_engine::api::retrieval::RetrievalRequest,
+) -> Result<(), Box<dyn Error>> {
+    let engine = ZvecGrep::new();
+    let result = engine.retrieve(request).await;
+    engine.close();
+    let result = result?;
+    let mut stdout = zg_cli::stdout();
+    serde_json::to_writer(&mut stdout, &result)?;
+    writeln!(stdout)?;
+    Ok(())
+}
 
 pub(crate) fn record_retrieval_event(
     request: &ContextOptions,

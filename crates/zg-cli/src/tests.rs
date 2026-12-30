@@ -15,6 +15,25 @@ fn plan(arguments: &[&str]) -> CliPlan {
 }
 
 #[test]
+fn retrieve_cli_accepts_a_bounded_typed_request() {
+    let json = r#"{"root":"/tmp/workspace","action":{"action":"discover","need":{"original":"find the checked witness"}}}"#;
+    let cli = Cli::try_parse_from(["zg", "--retrieve-json", json]).expect("retrieve syntax");
+    let CliPlan::Retrieve(request) = cli.into_plan(std::env::temp_dir()).expect("retrieve plan")
+    else {
+        panic!("typed retrieval plan");
+    };
+    assert_eq!(request.root, PathBuf::from("/tmp/workspace"));
+
+    let oversized = " ".repeat(32 * 1024 + 1);
+    let error = Cli::try_parse_from(["zg", "--retrieve-json", &oversized])
+        .expect("argument syntax")
+        .into_plan(std::env::temp_dir())
+        .expect_err("oversized retrieval request is rejected before JSON parsing");
+    assert!(matches!(error, CliError::RetrievalRequestTooLarge));
+    assert!(matches!(plan(&["zg", "retrieve"]), CliPlan::Query { .. }));
+}
+
+#[test]
 fn managed_files_plan_uses_all_positionals_as_inputs_and_preserves_filters() {
     for arguments in [
         vec!["zg", "--rg", "--files"],

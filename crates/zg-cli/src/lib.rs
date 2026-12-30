@@ -208,6 +208,14 @@ impl Cli {
                     ..OutputOptions::default()
                 },
             }),
+            CommandLine::Retrieve(args) => {
+                if args.request_json.len() > 32 * 1024 {
+                    return Err(CliError::RetrievalRequestTooLarge);
+                }
+                let request = serde_json::from_str(&args.request_json)
+                    .map_err(|error| CliError::InvalidRetrievalRequest(error.to_string()))?;
+                Ok(CliPlan::Retrieve(Box::new(request)))
+            }
             CommandLine::Server(args) => server_plan(args).map(CliPlan::Server),
             CommandLine::Help(args) => Ok(CliPlan::Help(args.topic)),
             CommandLine::Version => Ok(CliPlan::Version),

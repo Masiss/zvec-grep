@@ -70,6 +70,8 @@ pub(crate) async fn execute_request(
     }
 }
 
+pub(crate) use retrieval::execute_agent_retrieval;
+
 pub(crate) fn query_identity(request: &ContextOptions) -> (String, usize, Vec<serde_json::Value>) {
     let mut entries = Vec::new();
     if let Some(query) = &request.query {

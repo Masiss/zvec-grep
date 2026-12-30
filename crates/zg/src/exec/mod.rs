@@ -12,7 +12,7 @@ pub(crate) mod report;
 pub(crate) mod server;
 
 pub(crate) use config::execute_config;
-pub(crate) use context::execute_request;
+pub(crate) use context::{execute_agent_retrieval, execute_request};
 pub(crate) use files::execute_files;
 pub(crate) use index::execute_index;
 pub(crate) use install::execute_install_plan;

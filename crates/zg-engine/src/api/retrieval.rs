@@ -203,7 +203,14 @@ impl RetrievalAction {
 }
 
 impl RetrievalRequest {
-    pub(crate) fn validate(&self) -> crate::EngineResult<()> {
+    /// Validates a retrieval request before a host performs consent or other side effects.
+    ///
+    /// Engine operations validate the request again before executing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine error when a field, limit, reference, route or action is invalid.
+    pub fn validate(&self) -> crate::EngineResult<()> {
         if self.root.as_os_str().is_empty()
             || self.root.as_os_str().as_encoded_bytes().len() > MAX_PATH_BYTES
         {
