@@ -2537,7 +2537,7 @@ mod tests {
             role: NeedRole::RelatedSupport,
             authority: RetrievalLinkAuthority::CheckedSourceCue,
         });
-        let entries = vec![entry];
+        let entries = [entry];
         let candidates = vec![parent, target];
 
         assert!(candidate_witnesses_entry(
