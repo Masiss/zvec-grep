@@ -476,6 +476,45 @@ async fn run_discovery(
             ))
             .await?;
             state.reserved_intermediate_bytes = 0;
+            let has_direct_focal = state.candidates.iter().any(|candidate| {
+                candidate.subject == entry.subject
+                    && candidate.direct
+                    && candidate.roles.contains(&NeedRole::Focal)
+            });
+            if let Some(anchor_query) =
+                focal_anchor_fallback_query(&query, entry.anchor.as_deref(), has_direct_focal)
+            {
+                if state.usage.actions >= request.limits.actions {
+                    state.stop = Some(RetrievalStopReason::ActionLimit);
+                } else if state.seen_queries.insert(anchor_query.to_owned()) {
+                    invalidate_context_state(state);
+                    *state.subject_turns.entry(entry.subject).or_default() += 1;
+                    for (served_entry, need_entry) in entries.iter().enumerate() {
+                        if need_entry.subject == entry.subject {
+                            *state.entry_turns.entry(served_entry).or_default() += 1;
+                        }
+                    }
+                    state.reserved_intermediate_bytes =
+                        protected.map_or(0, |reservation| reservation.intermediate_bytes);
+                    Box::pin(search_and_acquire(
+                        service,
+                        request,
+                        root,
+                        &entries,
+                        anchor_query,
+                        entry.subject,
+                        NeedRole::Focal,
+                        None,
+                        None,
+                        true,
+                        reader,
+                        state,
+                        protected,
+                    ))
+                    .await?;
+                    state.reserved_intermediate_bytes = 0;
+                }
+            }
         }
     }
 
@@ -2311,6 +2350,9 @@ fn is_type_cue(identifier: &str) -> bool {
         .is_some_and(|character| character.is_ascii_uppercase())
         && characters.any(|character| character.is_ascii_lowercase())
         && !leaf.contains('_')
+        // A root namespace is not a useful source target: following `System`
+        // fans out to unrelated framework types such as Action and Console.
+        && !leaf.eq_ignore_ascii_case("System")
 }
 
 fn markdown_reference_cues(text: &str) -> Vec<String> {
@@ -2351,6 +2393,15 @@ fn query_for(need: &RetrievalNeed, anchor: Option<&str>) -> String {
         || need.original.clone(),
         |anchor| format!("{} {anchor}", need.original),
     )
+}
+
+fn focal_anchor_fallback_query<'a>(
+    full_query: &str,
+    anchor: Option<&'a str>,
+    has_direct_focal: bool,
+) -> Option<&'a str> {
+    let anchor = anchor?.trim();
+    (!has_direct_focal && !anchor.is_empty() && full_query != anchor).then_some(anchor)
 }
 
 fn offsets(range: &ContentRange) -> Option<(usize, usize)> {

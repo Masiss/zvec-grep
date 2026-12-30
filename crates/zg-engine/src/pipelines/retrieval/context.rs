@@ -471,7 +471,18 @@ fn candidate_witnesses_entry(
     entry: &NeedEntry,
     candidates: &[Candidate],
 ) -> bool {
-    if candidate.subject != entry.subject || !candidate.roles.contains(&entry.role) {
+    if candidate.subject != entry.subject {
+        return false;
+    }
+    if entry.role == NeedRole::Effect
+        && entry
+            .target
+            .as_deref()
+            .is_some_and(|action| candidate_origin_mentions_action(candidate, action, candidates))
+    {
+        return true;
+    }
+    if !candidate.roles.contains(&entry.role) {
         return false;
     }
     let Some(target) = entry.target.as_deref().or(entry.anchor.as_deref()) else {
@@ -514,6 +525,73 @@ fn candidate_witnesses_entry(
         purpose_context.extend(super::retrieval_terms(&parent.evidence.content));
     }
     has_object && !purpose_terms.is_disjoint(&purpose_context)
+}
+
+fn candidate_origin_mentions_action(
+    candidate: &Candidate,
+    action: &str,
+    candidates: &[Candidate],
+) -> bool {
+    candidate.origins.iter().any(|origin| {
+        checked_origin_line_mentions_action(origin, candidate.subject, action, candidates)
+    })
+}
+
+fn candidate_visible_from_selected_action_line(
+    candidate: &Candidate,
+    action: &str,
+    selected_roots: &[&Candidate],
+    candidates: &[Candidate],
+) -> bool {
+    candidate.origins.iter().any(|origin| {
+        selected_roots
+            .iter()
+            .any(|root| candidate_covers_origin(root, &origin.key))
+            && checked_origin_line_mentions_action(origin, candidate.subject, action, candidates)
+    })
+}
+
+fn checked_origin_line_mentions_action(
+    origin: &super::CandidateOrigin,
+    subject: usize,
+    action: &str,
+    candidates: &[Candidate],
+) -> bool {
+    if origin.authority != RetrievalLinkAuthority::CheckedSourceCue {
+        return false;
+    }
+    let Some(parent_key) = &origin.parent_key else {
+        return false;
+    };
+    let parent = candidates
+        .iter()
+        .find(|parent| {
+            parent.subject == subject
+                && parent.key().as_ref() == Some(parent_key)
+                && candidate_covers_origin(parent, &origin.key)
+        })
+        .or_else(|| {
+            candidates.iter().find(|parent| {
+                parent.subject == subject && candidate_covers_origin(parent, &origin.key)
+            })
+        });
+    let Some(parent) = parent else {
+        return false;
+    };
+    let Some((parent_start, _)) = offsets(&parent.evidence.range) else {
+        return false;
+    };
+    let Some(start) = origin.key.start_byte.checked_sub(parent_start) else {
+        return false;
+    };
+    let Some(end) = origin.key.end_byte.checked_sub(parent_start) else {
+        return false;
+    };
+    let Some(origin_text) = parent.evidence.content.get(start..end) else {
+        return false;
+    };
+    let action_terms = super::retrieval_terms(action);
+    !action_terms.is_disjoint(&super::retrieval_terms(origin_text))
 }
 
 fn anchor_is_checked_in_candidate(anchor: &str, candidate: &Candidate) -> bool {
@@ -1078,16 +1156,32 @@ fn extend_selected_frontier_to_source_candidates(
         let Some(key) = candidate.key() else {
             continue;
         };
-        let visible_in_selected_root = selected_roots
-            .iter()
-            .any(|root_candidate| candidate_covers_origin(root_candidate, &key));
+        let visible_in_selected_root = selected_roots.iter().any(|root_candidate| {
+            candidate
+                .origins
+                .iter()
+                .any(|origin| candidate_covers_origin(root_candidate, &origin.key))
+        });
         let serves_live_entry = entries.iter().enumerate().any(|(entry_index, entry)| {
             entry.role != NeedRole::Focal
-                && !closed_entries.contains(&entry_index)
-                && (candidate_matches_entry(candidate, entry)
-                    || (candidate.direct
-                        && candidate.roles.contains(&NeedRole::Focal)
-                        && candidate_matches_target(candidate, entry)))
+                && ((entry.role == NeedRole::Effect
+                    && entry.target.as_deref().is_some_and(|action| {
+                        candidate_visible_from_selected_action_line(
+                            candidate,
+                            action,
+                            &selected_roots,
+                            source_candidates,
+                        )
+                    }))
+                    || (!closed_entries.contains(&entry_index)
+                        && (candidate_witnesses_entry(
+                            candidate,
+                            entry_index,
+                            entry,
+                            source_candidates,
+                        ) || (candidate.direct
+                            && candidate.roles.contains(&NeedRole::Focal)
+                            && candidate_matches_target(candidate, entry)))))
         });
         if visible_in_selected_root && serves_live_entry {
             selected_frontier.insert(key);
@@ -2546,6 +2640,104 @@ mod tests {
             &entries[0],
             &candidates,
         ));
+    }
+
+    #[test]
+    fn selected_frontier_keeps_related_support_from_checked_action_lineage() {
+        use crate::api::retrieval::RetrievalLinkAuthority;
+
+        let entries = [
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Focal,
+                anchor: Some("PlaceOrder".into()),
+                priority: 100,
+                target: None,
+                target_origin: None,
+            },
+            NeedEntry {
+                subject: 0,
+                role: NeedRole::Effect,
+                anchor: Some("PlaceOrder".into()),
+                target: Some("send".into()),
+                priority: 60,
+                target_origin: None,
+            },
+        ];
+        let parent = test_candidate(
+            0,
+            NeedRole::Focal,
+            "PlaceOrder() {\noutbox.Send(Topics.Allocation, units);\nLimits.BatchSize;\n}",
+            true,
+            0,
+        );
+        let parent_key = parent.key().expect("selected focal is addressable");
+        let mut merged_parent_key = parent_key.clone();
+        merged_parent_key.start_byte = merged_parent_key.start_byte.saturating_add(1);
+        merged_parent_key.end_byte = merged_parent_key.end_byte.saturating_sub(1);
+        let send_line = super::super::cue_line_key(&parent, "Allocation")
+            .expect("the source cue is in the send statement");
+        let unrelated_line = super::super::cue_line_key(&parent, "BatchSize")
+            .expect("the unrelated cue is on a separate statement");
+        let mut effect = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "public const string Allocation = hold.placed;",
+            false,
+            1,
+        );
+        effect.origins.push(super::super::CandidateOrigin {
+            entry: Some(1),
+            key: send_line,
+            parent_key: Some(merged_parent_key.clone()),
+            cue: Some("Allocation".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let mut unrelated = test_candidate(
+            0,
+            NeedRole::RelatedSupport,
+            "public const int BatchSize = 24;",
+            false,
+            2,
+        );
+        unrelated.origins.push(super::super::CandidateOrigin {
+            entry: Some(1),
+            key: unrelated_line,
+            parent_key: Some(merged_parent_key),
+            cue: Some("BatchSize".into()),
+            role: NeedRole::RelatedSupport,
+            authority: RetrievalLinkAuthority::CheckedSourceCue,
+        });
+        let effect_key = effect.key().expect("checked effect is addressable");
+        let unrelated_key = unrelated.key().expect("unrelated effect is addressable");
+        let source_candidates = [parent.clone(), effect, unrelated];
+        assert!(candidate_witnesses_entry(
+            &source_candidates[1],
+            1,
+            &entries[1],
+            &source_candidates
+        ));
+        let selected = select_candidates_with_held(
+            &source_candidates,
+            &entries,
+            RetrievalLimits::default(),
+            &HashSet::new(),
+        );
+        assert!(selected.contains(&1));
+        assert!(!selected.contains(&2));
+        let mut frontier = HashSet::from([parent_key]);
+
+        extend_selected_frontier_to_source_candidates(
+            &mut frontier,
+            &[parent],
+            &source_candidates,
+            &entries,
+            &HashSet::from([1]),
+        );
+
+        assert!(frontier.contains(&effect_key));
+        assert!(!frontier.contains(&unrelated_key));
     }
 
     #[test]

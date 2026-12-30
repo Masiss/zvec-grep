@@ -1380,6 +1380,29 @@ fn code_expansion_keeps_observed_pascal_case_type_cues() {
         reference_types.iter().any(|cue| cue == "EvidenceReader"),
         "expanded code cues: {reference_types:?}"
     );
+    let framework = super::expansion_cues(
+        Path::new("src/consumer.cs"),
+        "var result = System.Math.Min(value, Limits.RetryCapSeconds);",
+    );
+    assert!(!framework.iter().any(|cue| cue == "System"));
+}
+
+#[test]
+fn focal_anchor_fallback_runs_only_when_full_query_has_no_direct_evidence() {
+    let query = "What is the definition of AlertThreshold in Depot? AlertThreshold";
+    assert_eq!(
+        super::focal_anchor_fallback_query(query, Some("AlertThreshold"), false),
+        Some("AlertThreshold")
+    );
+    assert_eq!(
+        super::focal_anchor_fallback_query(query, Some("AlertThreshold"), true),
+        None
+    );
+    assert_eq!(
+        super::focal_anchor_fallback_query("AlertThreshold", Some("AlertThreshold"), false),
+        None
+    );
+    assert_eq!(super::focal_anchor_fallback_query(query, None, false), None);
 }
 
 #[test]

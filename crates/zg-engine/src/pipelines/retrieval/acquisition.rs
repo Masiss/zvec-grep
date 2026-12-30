@@ -13,7 +13,7 @@ pub(super) struct NeedEntry {
     pub(super) subject: usize,
     pub(super) role: NeedRole,
     pub(super) anchor: Option<String>,
-    /// Exact target opened by an observed source cue, if this is a derived need.
+    /// Requested aspect, including a caller action cue or observed source cue.
     pub(super) target: Option<String>,
     /// Checked source location that introduced the target.
     pub(super) target_origin: Option<CandidateKey>,
@@ -131,6 +131,12 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
         ("changes", NeedRole::Effect),
         ("write", NeedRole::Effect),
         ("writes", NeedRole::Effect),
+        ("send", NeedRole::Effect),
+        ("sends", NeedRole::Effect),
+        ("publish", NeedRole::Effect),
+        ("publishes", NeedRole::Effect),
+        ("emit", NeedRole::Effect),
+        ("emits", NeedRole::Effect),
         ("when", NeedRole::Qualification),
         ("skip", NeedRole::Qualification),
         ("how", NeedRole::RelatedSupport),
@@ -143,7 +149,8 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
                         subject,
                         role,
                         anchor: need.anchors.get(subject).cloned(),
-                        target,
+                        target: target
+                            .or_else(|| effect_action_target(role, cue).map(str::to_owned)),
                         target_origin: None,
                         priority: 60,
                     });
@@ -152,6 +159,19 @@ pub(super) fn interpret_need(need: &RetrievalNeed) -> Vec<NeedEntry> {
         }
     }
     deduplicate_entries(entries)
+}
+
+fn effect_action_target(role: NeedRole, cue: &str) -> Option<&'static str> {
+    if role != NeedRole::Effect {
+        return None;
+    }
+    Some(match cue {
+        "write" | "writes" => "write",
+        "send" | "sends" => "send",
+        "publish" | "publishes" => "publish",
+        "emit" | "emits" => "emit",
+        _ => return None,
+    })
 }
 
 fn targets_for_subject(targets: &[Option<String>]) -> Vec<Option<String>> {
@@ -583,6 +603,21 @@ mod tests {
 
         let writes = interpret_need(&need("What does a service write?", &[]));
         assert!(writes.iter().any(|entry| entry.role == NeedRole::Effect));
+
+        let sends = interpret_need(&need("What does Checkout send, and when?", &["Checkout"]));
+        assert!(sends.iter().any(|entry| entry.role == NeedRole::Effect));
+        assert_eq!(
+            sends
+                .iter()
+                .find(|entry| entry.role == NeedRole::Effect)
+                .and_then(|entry| entry.target.as_deref()),
+            Some("send")
+        );
+        assert!(
+            sends
+                .iter()
+                .any(|entry| entry.role == NeedRole::Qualification)
+        );
     }
 
     #[test]
