@@ -442,11 +442,7 @@ async fn run_discovery(
             state.stop = Some(RetrievalStopReason::ActionLimit);
             break;
         }
-        let query = query_for(
-            need,
-            entry.anchor.as_deref().or(entry.target.as_deref()),
-            &request.routes,
-        );
+        let query = query_for(need, entry.anchor.as_deref().or(entry.target.as_deref()));
         if state.seen_queries.insert(query.clone()) {
             invalidate_context_state(state);
             *state.subject_turns.entry(entry.subject).or_default() += 1;
@@ -1392,10 +1388,9 @@ async fn search_and_acquire(
                             request, root, entries, state, subject,
                         )
                     {
+                        // Keep checking the already bounded Core hit set. One focal
+                        // witness does not make competing or complementary hits redundant.
                         focal_delivered = true;
-                        if target_slots.is_empty() {
-                            break;
-                        }
                     }
                 }
                 Ok(_) => state.gaps.push(RetrievalGap {
@@ -2351,17 +2346,7 @@ fn markdown_reference_cues(text: &str) -> Vec<String> {
     cues
 }
 
-fn query_for(need: &RetrievalNeed, anchor: Option<&str>, routes: &[ContextRouteMode]) -> String {
-    // Exact FTS anchors keep the first pass broad; the original need stays in state for
-    // follow-up relevance and is preserved directly on hybrid routes.
-    if matches!(routes, [ContextRouteMode::Fts]) {
-        anchor.map_or_else(|| need.original.clone(), str::to_owned)
-    } else {
-        query_for_with_need(need, anchor)
-    }
-}
-
-fn query_for_with_need(need: &RetrievalNeed, anchor: Option<&str>) -> String {
+fn query_for(need: &RetrievalNeed, anchor: Option<&str>) -> String {
     anchor.map_or_else(
         || need.original.clone(),
         |anchor| format!("{} {anchor}", need.original),

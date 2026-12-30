@@ -25,33 +25,6 @@ use crate::{
     },
 };
 
-#[test]
-fn fts_focal_query_uses_the_anchor_and_hybrid_query_keeps_the_need() {
-    use crate::api::context::options::ContextRouteMode;
-
-    let need = RetrievalNeed {
-        original: "What does the Harbor closure procedure require?".into(),
-        anchors: vec!["Harbor".into()],
-        emphasis: Vec::new(),
-    };
-    assert_eq!(
-        super::query_for(&need, Some("Harbor"), &[ContextRouteMode::Fts]),
-        "Harbor"
-    );
-    assert_eq!(
-        super::query_for(&need, None, &[ContextRouteMode::Fts]),
-        need.original
-    );
-    assert_eq!(
-        super::query_for(
-            &need,
-            Some("Harbor"),
-            &[ContextRouteMode::Fts, ContextRouteMode::Vector],
-        ),
-        "What does the Harbor closure procedure require? Harbor"
-    );
-}
-
 struct LocalEmbeddingServer {
     address: SocketAddr,
     stopping: Arc<AtomicBool>,
@@ -230,6 +203,61 @@ fn need(text: &str) -> RetrievalNeed {
     }
 }
 
+#[tokio::test]
+async fn focal_discovery_checks_the_bounded_core_hit_set() {
+    use crate::api::context::options::ContextRouteMode;
+
+    let workspace = tempfile::tempdir().expect("temporary workspace");
+    let root = workspace.path();
+    let server = LocalEmbeddingServer::start().expect("local embedding fixture");
+    configure_workspace(root, server.address).expect("configure test model endpoint");
+    fs::write(
+        root.join("alpha.md"),
+        "# Asterion alpha\nThe asterion marker identifies the first source.\n",
+    )
+    .expect("write first source hit");
+    fs::write(
+        root.join("beta.md"),
+        "# Asterion beta\nThe asterion marker identifies the second source.\n",
+    )
+    .expect("write second source hit");
+
+    let engine = ZvecGrep::new();
+    let indexed = engine
+        .index(IndexOptions {
+            root: Some(root.to_path_buf()),
+            allow_remote: true,
+            api_key: Some("loopback-only".into()),
+            ..IndexOptions::default()
+        })
+        .await
+        .expect("build disposable fixture index");
+    assert_eq!(indexed.files_failed, 0);
+
+    let mut request = request(
+        root,
+        RetrievalAction::Discover {
+            need: RetrievalNeed {
+                original: "List distinct Asterion source mentions".into(),
+                anchors: vec!["Asterion".into()],
+                emphasis: Vec::new(),
+            },
+        },
+    );
+    request.routes = vec![ContextRouteMode::Fts];
+    request.limits.hits_per_action = 8;
+    let result = engine
+        .retrieve(request)
+        .await
+        .expect("retrieve the bounded focal hit set");
+
+    assert_eq!(result.usage.queries, 1);
+    assert!(
+        result.usage.evidence.requests >= 2,
+        "the focal witness must not stop verification of other hits already returned by Core"
+    );
+}
+
 #[test]
 fn retrieval_output_budget_is_a_hard_postcondition() {
     let minimal = crate::api::retrieval::RetrievalResult {
@@ -377,7 +405,7 @@ async fn discovery_only_control(
             state.stop = Some(crate::api::retrieval::RetrievalStopReason::ActionLimit);
             break;
         }
-        let query = super::query_for(need, focal.anchor.as_deref(), &request.routes);
+        let query = super::query_for(need, focal.anchor.as_deref());
         let options = super::context_options(
             &root,
             &query,
@@ -3005,11 +3033,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
             .iter()
             .find(|entry| entry.role == NeedRole::Focal)
             .expect("focal need entry");
-        let query = super::query_for(
-            &task_need,
-            focal.anchor.as_deref(),
-            &[ContextRouteMode::Fts],
-        );
+        let query = super::query_for(&task_need, focal.anchor.as_deref());
         let witness_receipt = |passages: &[crate::api::retrieval::RetrievalPassage],
                                rendered: &str| {
             required_witnesses
@@ -3097,7 +3121,7 @@ async fn rust_markdown_dogfood_records_utility_and_resource_receipts() {
                 entry.role != NeedRole::Focal && entry.anchor.is_none() && entry.target.is_some()
             }) {
                 let target = entry.target.as_deref().expect("filtered target");
-                let target_query = super::query_for_with_need(&task_need, Some(target));
+                let target_query = super::query_for(&task_need, Some(target));
                 let mut options = core_options.clone();
                 options.routes = vec![ContextRoute {
                     mode: ContextRouteMode::Fts,
