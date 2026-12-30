@@ -1704,7 +1704,9 @@ fn base_marginal_gain(
                 .count();
             let base_gain = if new_entries > 0 {
                 role_value(*role).saturating_mul(new_entries)
-            } else if *role == NeedRole::Focal || candidate.direct || candidate.origins.is_empty() {
+            } else if *role == NeedRole::Focal && candidate.direct {
+                role_value(*role) / selected_count.saturating_add(1)
+            } else if candidate.direct || candidate.origins.is_empty() {
                 return None;
             } else {
                 role_value(*role) / selected_count.saturating_add(1)
@@ -2495,6 +2497,23 @@ mod tests {
             }),
             "the expanded parent is not needed when its checked mention closes the dependency"
         );
+    }
+
+    #[test]
+    fn independent_focal_candidates_contribute_after_one_is_reserved() {
+        let entries = vec![oracle_entry(NeedRole::Focal, Some("Asterion"))];
+        let candidates = vec![
+            test_candidate(0, NeedRole::Focal, "Asterion first passage", true, 0),
+            test_candidate(0, NeedRole::Focal, "Asterion second passage", true, 1),
+        ];
+        let limits = RetrievalLimits {
+            passages: 2,
+            retained_bytes: 512,
+            output_bytes: 1024,
+            ..RetrievalLimits::default()
+        };
+
+        assert_eq!(select_candidates(&candidates, &entries, limits), vec![0, 1]);
     }
 
     #[test]
